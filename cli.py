@@ -43,19 +43,27 @@ def cmd_chat(args) -> int:
     from memoire import MemoireManager
     from sessions import SessionManager, SessionError
 
+    # Garde-fou "sujet sensible" : local-only (pas de fallback API externe),
+    # pas de cache, et la session n'est PAS persistée sur disque.
+    sensible = getattr(args, "sensible", False)
+    if sensible:
+        ia_manager.mistral.api_key = None
+        print("[mode sensible : local-only, sans cache, session non persistée]", file=sys.stderr)
+
     messages = []
-    session_id = args.session
-    if args.new_session or not session_id:
-        session = SessionManager().create(name=args.message[:40])
-        session_id = session["id"]
-        print(f"[session: {session_id}]", file=sys.stderr)
-    else:
-        try:
-            messages = SessionManager().messages(session_id, roles=["system", "user", "assistant"])
-        except SessionError:
-            print(f"Session {session_id} introuvable, nouvelle session créée.", file=sys.stderr)
-            session_id = SessionManager().create(name=args.message[:40])["id"]
+    session_id = None if sensible else args.session
+    if not sensible:
+        if args.new_session or not session_id:
+            session = SessionManager().create(name=args.message[:40])
+            session_id = session["id"]
             print(f"[session: {session_id}]", file=sys.stderr)
+        else:
+            try:
+                messages = SessionManager().messages(session_id, roles=["system", "user", "assistant"])
+            except SessionError:
+                print(f"Session {session_id} introuvable, nouvelle session créée.", file=sys.stderr)
+                session_id = SessionManager().create(name=args.message[:40])["id"]
+                print(f"[session: {session_id}]", file=sys.stderr)
 
     if args.system:
         messages.insert(0, {"role": "system", "content": args.system})
@@ -69,17 +77,18 @@ def cmd_chat(args) -> int:
         messages,
         model=args.model,
         temperature=args.temperature,
-        use_cache=not args.no_cache
+        use_cache=not args.no_cache and not sensible
     )
     if response is None:
         print("Échec : aucun service disponible (Ollama arrêté, pas de clé API).", file=sys.stderr)
         return 1
-    sm = SessionManager()
-    sm.append(session_id, "user", args.message)
-    sm.append(session_id, "assistant", response)
+    if session_id and not sensible:
+        sm = SessionManager()
+        sm.append(session_id, "user", args.message)
+        sm.append(session_id, "assistant", response)
     print(response)
     if args.verbose:
-        print(f"\n[source: {source}, session: {session_id}]", file=sys.stderr)
+        print(f"\n[source: {source}, session: {session_id or 'sensible (non persistée)'}]", file=sys.stderr)
     return 0
 
 
@@ -163,6 +172,9 @@ def cmd_kb_search(args) -> int:
 
 def cmd_kb_ask(args) -> int:
     kb = _get_kb(args)
+    if getattr(args, "sensible", False):
+        ia_manager.mistral.api_key = None
+        print("[mode sensible : pas de fallback API externe]", file=sys.stderr)
     response, source = kb.ask(args.question, top_k=args.top_k)
     if response is None:
         print("Aucun contexte trouvé dans la base.", file=sys.stderr)
@@ -1114,6 +1126,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--session", help="ID de session existante à reprendre")
     p.add_argument("--new-session", action="store_true", help="Crée une session neuve (par défaut)")
     p.add_argument("--memoire", action="store_true", help="Injecte les mémoires pertinentes dans le contexte")
+    p.add_argument("--sensible", action="store_true",
+                   help="Sujet sensible (fiscal/bancaire/médical) : local-only, sans cache, session non persistée")
     p.set_defaults(func=cmd_chat)
 
     p = sub.add_parser("translate", help="Traduire un texte")
@@ -1150,6 +1164,8 @@ def build_parser() -> argparse.ArgumentParser:
     kb_ask.add_argument("question")
     kb_ask.add_argument("--top-k", type=int, default=3)
     kb_ask.add_argument("--collection", default="hermes_kb")
+    kb_ask.add_argument("--sensible", action="store_true",
+                        help="Sujet sensible : aucun fallback API externe pour cette question")
     kb_ask.set_defaults(func=cmd_kb_ask)
     kb_stats = kb_sub.add_parser("stats", help="Statistiques de la base")
     kb_stats.add_argument("--collection", default="hermes_kb")
