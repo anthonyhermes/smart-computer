@@ -22,7 +22,7 @@ Pipelines IA personnels d'Anthony Palairet avec **fallback automatique** :
 - `hermes_integration.py` : Pont entre Hermes et l'exécution locale
 - `knowledge_base.py` : Base de connaissances RAG locale (ChromaDB si dispo, sinon vector store SQLite maison, embeddings bge-m3 via Ollama)
 - `taches.py` : Gestionnaire de tâches de l'espace privé (JSON local dans `~/.hermes_local/espace_prive/taches/`)
-- `crypto.py` : Chiffrement local Fernet/AES (`cryptography`), clé maître `~/.hermes_local/.master_key` (chmod 600, jamais commitée) ou mot de passe PBKDF2
+- `crypto.py` : Chiffrement local Fernet/AES (`cryptography`), clé maître `~/.hermes_local/.master_key` (chmod 600, jamais commitée) ou mot de passe PBKDF2 ; binaires (PDF/images) chiffrés avec préfixe HBIN (rétrocompatible texte), clair recréé en 600 ; accès à la demande : `cli.py decrypt --fichier x.enc --stdout` (aucun fichier créé) et `cli.py grep-enc "terme" [--dossier ...]` (recherche dans les .enc, déchiffrement en mémoire, aucun clair écrit)
 - `cli.py` : CLI unifiée (`python cli.py status|init|espaces|classer|chat|translate|analyse|kb|taches|notes|encrypt|decrypt`)
 - `server.py` : API HTTP **loopback uniquement** (127.0.0.1, refus de 0.0.0.0) avec token (`~/.hermes_local/.api_token`, chmod 600), contrôle Host/Origin, pas de CORS, écriture désactivée par défaut (`Config.LOCAL_API_ALLOW_WRITE=False`) + mini UI web sur `GET /`
 - `memoire.py` : mémoire long terme (JSON + collection KB `hermes_memoire`), injectée via `chat --memoire`
