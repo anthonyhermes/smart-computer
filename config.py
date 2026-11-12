@@ -58,6 +58,13 @@ class Config:
         "vision": "qwen2.5vl:3b"
     }
     
+    # Modèles Ollama requis (install.sh / update.sh / verify.sh s'appuient dessus)
+    OLLAMA_MODELS_REQUIRED = [
+        "qwen2.5:3b-instruct-q4_K_M",
+        "bge-m3",
+        "qwen2.5vl:3b"
+    ]
+    
     # ========================================================================
     # API EXTERNES
     # ========================================================================

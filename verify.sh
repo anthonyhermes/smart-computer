@@ -46,6 +46,14 @@ check_with_message() {
     fi
 }
 
+echo "Versions des outils..."
+echo "-------------------------------------------"
+echo "  Python : $(python3 --version 2>&1)"
+echo "  uv     : $(uv --version 2>&1 || echo 'non installé')"
+echo "  git    : $(git --version 2>&1 || echo 'non installé')"
+echo "  Ollama : $(ollama --version 2>&1 || echo 'non installé')"
+echo "  (dernières versions connues : uv 0.13.x, git 2.56.x, Ollama 0.40.x - voir ./update.sh)"
+echo ""
 echo "Vérification des dépendances..."
 echo "-------------------------------------------"
 
@@ -76,6 +84,17 @@ check "Ollama CLI" "command -v ollama"
 check "Ollama serveur" "curl -s http://127.0.0.1:11434/api/tags | grep -q models"
 
 if command -v ollama &> /dev/null; then
+    echo ""
+    echo "Modèles Ollama requis (config.py) :"
+    REQUIRED_MODELS=$(python3 -c "from config import Config; print('\n'.join(Config.OLLAMA_MODELS_REQUIRED))" 2>/dev/null || echo "qwen2.5:3b-instruct-q4_K_M\nbge-m3\nqwen2.5vl:3b")
+    echo "$REQUIRED_MODELS" | while read -r model; do
+        if [ -z "$model" ]; then continue; fi
+        if curl -s http://127.0.0.1:11434/api/tags 2>/dev/null | grep -q "\"name\": \"$model\""; then
+            echo -e "  ${GREEN}✓${NC} $model"
+        else
+            echo -e "  ${RED}✗${NC} $model manquant (ollama pull $model)"
+        fi
+    done
     echo ""
     echo "Modèles Ollama disponibles :"
     models=$(curl -s http://127.0.0.1:11434/api/tags 2>/dev/null | python3 -c "import sys, json; data=json.load(sys.stdin); print('\n'.join([m['name'] for m in data.get('models', [])]))" 2>/dev/null || echo "Indisponible")

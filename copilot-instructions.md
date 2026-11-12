@@ -34,7 +34,7 @@ Pipelines IA personnels d'Anthony Palairet avec **fallback automatique** :
 - **Deux environnements Python strictement isolés** :
   - Interpréteur système « Hermes » : Python 3.14, **sans** dépendances pipeline. Ne jamais l'utiliser pour exécuter les scripts du projet.
   - **Venv projet** : `C:/Users/antho/iCloudDrive/ia/.venv` (Python 3.12, toutes les dépendances pipeline). Tout script passe par `ia.sh`.
-- **Gestionnaire de paquets** : `uv 0.6.14`. **`pip` est absent** : utiliser `uv pip install <pkg>` ou `uv add <pkg>`.
+- **Gestionnaire de paquets** : `uv` récent (>= 0.9 ; dernière connue 0.13.7, nov. 2026 — mise à jour via `uv self update`). **`pip` est absent** du venv pipeline : utiliser `uv pip install <pkg>` ou `uv add <pkg>`.
 - **Chemins** : les outils Python natifs exigent des chemins Windows (`C:/...`). **Jamais** de chemin MSYS (`/c/...`) dans un appel Python natif. `ia.sh` convertit automatiquement `/c/...` en `C:/...`.
 
 ## Exécution des scripts
@@ -46,6 +46,13 @@ Pipelines IA personnels d'Anthony Palairet avec **fallback automatique** :
 python3 ia_local.py  # Tester le module
 python3 examples/professionnel/traduction_document.py --fichier document.txt --lang fr-en
 python3 examples/prive/organisateur_notes.py --dossier ~/Notes --tout
+```
+
+### Mises à jour
+
+```bash
+./update.sh           # check : versions actuelles + mises à jour disponibles, sans rien modifier
+./update.sh --apply   # applique uv, deps Python, modèles Ollama (Config.OLLAMA_MODELS_REQUIRED), puis verify.sh
 ```
 
 ### Système existant (compatible)
@@ -68,10 +75,11 @@ Options fréquentes de `bulk_translate.py` : `--config`, `--dry-run`, `--simulat
 6. **Chiffrement** : les données sensibles de l'espace privé passent par `crypto.py` ; jamais de clé maître, mot de passe ou `.env` commité (`.gitignore` couvre `.hermes_local/`, `*.key`, `config_local.py`, `.env`)
 7. **Tests** : toute évolution de pipeline est accompagnée de tests dans `tests/` (`python -m pytest tests/ -q`) ; les tests ne doivent pas dépendre d'Ollama/ChromaDB (utiliser des embeddings simulés et le backend SQLite)
 8. **CLI** : les nouvelles fonctionnalités doivent être exposées dans `cli.py` (sous-commandes) en plus de leur module
+9. **Mises à jour non bloquantes** : lancer `./update.sh` (mode check par défaut, `--apply` pour appliquer) en début de session ; **jamais de pin `==` dans `requirements.txt`** (planchers `>=` uniquement, test `tests/test_requirements.py`) ; la CI vérifie la résolution des dépendances à chaque PR ; uv/git/Ollama se mettent à jour via leurs canaux officiels
 
 ## Intégrations externes
 
-- **Ollama (local)** : `http://127.0.0.1:11434`, binaire `C:\Users\antho\AppData\Local\Programs\Ollama\ollama.exe` (v0.40.14). Modèles : `qwen2.5:3b-instruct-q4_K_M` (génération), `qwen2.5vl:3b` (vision), `bge-m3` (embedding, appelé via API HTTP avec `requests`, **pas** de module Python `ollama`). Le service est souvent arrêté par l'updater : vérifier avec `curl http://127.0.0.1:11434/api/tags`, sinon relancer `ollama.exe serve` en arrière-plan.
+- **Ollama (local)** : `http://127.0.0.1:11434`, binaire `C:\Users\antho\AppData\Local\Programs\Ollama\ollama.exe` (v0.40.16, nov. 2026). Modèles : `qwen2.5:3b-instruct-q4_K_M` (génération), `qwen2.5vl:3b` (vision), `bge-m3` (embedding, appelé via API HTTP avec `requests`, **pas** de module Python `ollama`). Le service est souvent arrêté par l'updater : vérifier avec `curl http://127.0.0.1:11434/api/tags`, sinon relancer `ollama.exe serve` en arrière-plan.
 - **API Mistral** : payante, dernier recours uniquement dans la chaîne de fallback. Ne jamais l'appeler en premier.
 - **OmegaT 6.1.1** : intégration prévue des services Mistral ; outil batch séparé : `bulk_translate.py`.
 

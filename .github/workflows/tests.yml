@@ -16,7 +16,10 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Install dependencies
+      - name: Check dependency resolution (no conflicts, non-blocking pins)
+        run: pip install --dry-run -r requirements.txt
+
+      - name: Install test dependencies
         run: |
           python -m pip install --upgrade pip
           pip install pytest requests cryptography

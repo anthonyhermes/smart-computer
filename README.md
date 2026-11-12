@@ -122,6 +122,21 @@ chmod +x verify.sh
 ./verify.sh
 ```
 
+### 5. Mises à jour (non bloquantes)
+
+```bash
+./update.sh           # mode check (défaut) : liste les mises à jour SANS rien modifier
+./update.sh --apply   # applique : uv, dépendances Python, modèles Ollama, puis verify.sh
+```
+
+Politique de versions du projet :
+
+- `requirements.txt` n'utilise que des **planchers `>=`** (jamais de pin `==`) : les mises à jour de dépendances ne bloquent jamais l'installation
+- la CI vérifie à chaque PR que les dépendances se **résolvent sans conflit** (`pip install --dry-run -r requirements.txt`)
+- **Python 3.12+** requis ; `uv`, `git` et **Ollama** se mettent à jour via leurs canaux officiels (voir `update.sh`)
+- modèles Ollama : `ollama pull <tag>` met à jour le digest du tag (liste centralisée dans `config.py` : `OLLAMA_MODELS_REQUIRED`)
+- un test (`tests/test_requirements.py`) garantit qu'aucun pin bloquant n'est réintroduit
+
 ## 🔧 Configuration
 
 ### Variables d'environnement
