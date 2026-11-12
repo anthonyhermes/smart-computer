@@ -66,3 +66,43 @@ def test_grep_enc_trouve_sans_ecrire_de_clair(tmp_path):
     assert "Cholestérol" in data["resultats"][0]["texte"]
     assert data["resultats"][0]["fichier"].endswith("analyse.txt.enc")
     assert not analyse.exists()  # aucun clair recréé
+
+
+def test_decrypt_dir_puis_encrypt_dir_roundtrip(tmp_path):
+    import stat
+    prive = tmp_path / "base" / "espace_prive" / "banque"
+    (prive / "sous").mkdir(parents=True)
+    (prive / "releve.txt").write_text("IBAN FR76 solde 1234", encoding="utf-8")
+    (prive / "sous" / "scan.pdf").write_bytes(b"%PDF-\x00\xff\x80 binaire")
+    for f in (prive / "releve.txt", prive / "sous" / "scan.pdf"):
+        r = _run_cli("encrypt", "--fichier", str(f), tmp_path=tmp_path)
+        assert r.returncode == 0, r.stderr
+        f.unlink()
+
+    # répertoire de travail dédié, existant et non vide -> refus sans --force
+    work = tmp_path / "work"
+    work.mkdir()
+    (work / "deja_la.txt").write_text("x", encoding="utf-8")
+    r = _run_cli("decrypt-dir", "--dossier", str(prive), "--sortie", str(work), tmp_path=tmp_path)
+    assert r.returncode == 2
+
+    r = _run_cli("decrypt-dir", "--dossier", str(prive), "--sortie", str(work),
+                 "--force", tmp_path=tmp_path)
+    assert r.returncode == 0, r.stderr
+    assert (work / "releve.txt").read_text(encoding="utf-8") == "IBAN FR76 solde 1234"
+    assert (work / "sous" / "scan.pdf").read_bytes() == b"%PDF-\x00\xff\x80 binaire"
+    assert stat.S_IMODE((work / "releve.txt").stat().st_mode) == 0o600
+    assert not list(work.rglob("*.enc"))  # que du clair dans le dossier de travail
+
+    # on rechiffre le dossier de travail en supprimant les clairs
+    r = _run_cli("encrypt-dir", "--dossier", str(work), "--supprimer-clair", tmp_path=tmp_path)
+    assert r.returncode == 0, r.stderr
+    encs = sorted(p.name for p in work.rglob("*.enc"))
+    assert encs == ["deja_la.txt.enc", "releve.txt.enc", "scan.pdf.enc"]
+    assert not (work / "releve.txt").exists()
+
+    # et on peut tout rouvrir ensuite
+    r = _run_cli("decrypt-dir", "--dossier", str(work), "--sortie", str(tmp_path / "work2"),
+                 tmp_path=tmp_path)
+    assert r.returncode == 0, r.stderr
+    assert (tmp_path / "work2" / "releve.txt").read_text(encoding="utf-8") == "IBAN FR76 solde 1234"
