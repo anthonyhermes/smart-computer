@@ -6,6 +6,7 @@ Point d'entrée unique pour toutes les fonctionnalités :
     python cli.py status
     python cli.py init               # crée l'arborescence des espaces pro/privé
     python cli.py espaces            # affiche l'arborescence (pro/privé + communs)
+    python cli.py classer rapport.pdf   # classe par le contenu, sans déplacer
     python cli.py chat "Bonjour"
     python cli.py translate --text "Hello" --lang en-fr
     python cli.py analyse --fichier rapport.pdf --sortie analyse.md
@@ -59,6 +60,33 @@ def cmd_espaces(args) -> int:
     else:
         print(arborescence())
     return 0
+
+
+def cmd_classer(args) -> int:
+    from ingestion import classer_fichier, toutes_regles
+    if args.regles:
+        _print_json(toutes_regles())
+        return 0
+    if not args.fichiers:
+        print("Précisez des fichiers à classer, ou --regles pour lister les règles.", file=sys.stderr)
+        return 2
+    lignes = []
+    rc = 0
+    for f in args.fichiers:
+        try:
+            cls = classer_fichier(f, use_ia=not args.no_ia)
+        except Exception as e:
+            print(f"✗ {f} : {e}", file=sys.stderr)
+            rc = 1
+            continue
+        if args.json:
+            lignes.append({"fichier": str(f), **cls})
+        else:
+            print(f"{Path(f).name}  →  [{cls['espace']}/{cls['categorie']}]"
+                  f"{'  SENSIBLE' if cls['sensible'] else ''}  via {cls['methode']}")
+    if args.json:
+        _print_json(lignes)
+    return rc
 
 
 def cmd_chat(args) -> int:
@@ -1186,6 +1214,14 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("espaces", help="Afficher l'arborescence des espaces pro/privé")
     p.add_argument("--json", action="store_true")
     p.set_defaults(func=cmd_espaces)
+
+    p = sub.add_parser("classer", help="Classer des fichiers par leur contenu, sans les déplacer")
+    p.add_argument("fichiers", nargs="*", help="Fichiers à classer (contenu extrait)")
+    p.add_argument("--regles", action="store_true",
+                   help="Afficher les règles actives (défaut + ~/.hermes_local/regles_classement.json) et quitter")
+    p.add_argument("--no-ia", action="store_true", help="Mots-clés uniquement (pas d'appel au modèle)")
+    p.add_argument("--json", action="store_true")
+    p.set_defaults(func=cmd_classer)
 
     p = sub.add_parser("chat", help="Discuter avec le modèle local")
     p.add_argument("message")

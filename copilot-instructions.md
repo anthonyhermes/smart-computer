@@ -23,7 +23,7 @@ Pipelines IA personnels d'Anthony Palairet avec **fallback automatique** :
 - `knowledge_base.py` : Base de connaissances RAG locale (ChromaDB si dispo, sinon vector store SQLite maison, embeddings bge-m3 via Ollama)
 - `taches.py` : Gestionnaire de tâches de l'espace privé (JSON local dans `~/.hermes_local/espace_prive/taches/`)
 - `crypto.py` : Chiffrement local Fernet/AES (`cryptography`), clé maître `~/.hermes_local/.master_key` (chmod 600, jamais commitée) ou mot de passe PBKDF2
-- `cli.py` : CLI unifiée (`python cli.py status|init|espaces|chat|translate|analyse|kb|taches|notes|encrypt|decrypt`)
+- `cli.py` : CLI unifiée (`python cli.py status|init|espaces|classer|chat|translate|analyse|kb|taches|notes|encrypt|decrypt`)
 - `server.py` : API HTTP **loopback uniquement** (127.0.0.1, refus de 0.0.0.0) avec token (`~/.hermes_local/.api_token`, chmod 600), contrôle Host/Origin, pas de CORS, écriture désactivée par défaut (`Config.LOCAL_API_ALLOW_WRITE=False`) + mini UI web sur `GET /`
 - `memoire.py` : mémoire long terme (JSON + collection KB `hermes_memoire`), injectée via `chat --memoire`
 - `sessions.py` : sessions de chat persistantes (`chat --session <id>`)
@@ -209,5 +209,5 @@ result = hermes_translate(text, from_lang="fr", to_lang="en")
 result = hermes_generate(prompt, temperature=0.7)
 ```
 - Garde-fou anti-fuite : `HERMES_LOCAL_ONLY=1` (Config.LOCAL_ONLY / IAConfig.LOCAL_ONLY) désactive l'API Mistral partout et refuse tout réseau (web/veille) ; `--local-only` par commande, `--sensible` sur `chat`/`kb ask` (no-cache + session non persistée)
-- `ingestion.py` : inbox unique `~/.hermes_local/inbox` (Config.INGEST_DIR), `cli.py ingest` scanne le CONTENU (OCR si PDF scanné) pour classer pro/privé, déplacer, indexer (KB) et chiffrer les sensibles (fiscal/banque/paie/médical -> .enc, non indexés)
+- `ingestion.py` : inbox unique `~/.hermes_local/inbox` (Config.INGEST_DIR), `cli.py ingest` scanne le CONTENU (OCR si PDF scanné) pour classer pro/privé, déplacer, indexer (KB) et chiffrer les sensibles (fiscal/banque/paie/médical -> .enc, non indexés) ; règles de classement = REGLES par défaut + règles perso prioritaires dans `<BASE_DIR>/regles_classement.json` (jamais committé), `cli.py classer <fichiers>` prévisualise sans déplacer, `cli.py classer --regles` liste les règles actives, `espaces.py` crée aussi les dossiers des catégories perso
 - `espaces.py` : arborescence des espaces pro/privé (`cli.py init` la crée sous `~/.hermes_local`, `cli.py espaces` l'affiche) + collections KB séparées par espace (`hermes_kb_pro` / `hermes_kb_prive`, `kb ... --espace pro|prive` ; `ingest` y route par défaut, `--collection` force une collection unique)
