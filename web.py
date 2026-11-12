@@ -19,6 +19,7 @@ from urllib.parse import quote_plus
 
 import requests
 
+from config import Config
 from ia_local import ia_manager
 
 logger = logging.getLogger(__name__)
@@ -49,8 +50,8 @@ def fetch_url(url: str, timeout: int = DEFAULT_TIMEOUT,
     Télécharge une page et retourne son texte.
     local_only=True -> lève ValueError (aucun appel réseau).
     """
-    if local_only:
-        raise ValueError("mode --local-only : aucun appel réseau autorisé")
+    if local_only or Config.LOCAL_ONLY:
+        raise ValueError("mode local-only (--local-only ou HERMES_LOCAL_ONLY=1) : aucun appel réseau autorisé")
     if not re.match(r"^https?://", url, re.IGNORECASE):
         raise ValueError(f"URL invalide (http/https attendu) : {url}")
     r = requests.get(url, timeout=timeout, headers={"User-Agent": USER_AGENT}, stream=True)
@@ -67,8 +68,8 @@ def fetch_url(url: str, timeout: int = DEFAULT_TIMEOUT,
 def search_web(query: str, max_results: int = 5,
                local_only: bool = False) -> List[Dict[str, str]]:
     """Recherche web (DuckDuckGo HTML) ; résultats parsés en local."""
-    if local_only:
-        raise ValueError("mode --local-only : aucun appel réseau autorisé")
+    if local_only or Config.LOCAL_ONLY:
+        raise ValueError("mode local-only (--local-only ou HERMES_LOCAL_ONLY=1) : aucun appel réseau autorisé")
     url = f"https://html.duckduckgo.com/html/?q={quote_plus(query)}"
     r = requests.post(url, timeout=DEFAULT_TIMEOUT,
                       headers={"User-Agent": USER_AGENT},

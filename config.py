@@ -148,9 +148,14 @@ class Config:
     
     # Utiliser le cache par défaut
     USE_CACHE = True
-    
+
     # Escalade automatique vers l'API
     FALLBACK_TO_API = True
+
+    # GARDE-FOU GLOBAL local-only : HERMES_LOCAL_ONLY=1 désactive TOUT appel
+    # externe (API Mistral) et refuse tout appel réseau (web, veille).
+    # Recommandé pour les données sensibles (fiscal, bancaire, médical...).
+    LOCAL_ONLY = os.environ.get("HERMES_LOCAL_ONLY", "").lower() in ("1", "true", "yes", "oui")
     
     # Taille maximale des chunks pour la traduction
     TRANSLATION_CHUNK_SIZE = 2000
@@ -215,6 +220,8 @@ class Config:
             cls._update_paths()
         if os.environ.get("LOG_LEVEL"):
             cls.LOG_LEVEL = os.environ["LOG_LEVEL"]
+        if os.environ.get("HERMES_LOCAL_ONLY", "").lower() in ("1", "true", "yes", "oui"):
+            cls.LOCAL_ONLY = True
     
     @classmethod
     def _update_paths(cls):
@@ -273,6 +280,7 @@ class Config:
             "argos_enabled": cls.ARGOS_ENABLED,
             "use_cache": cls.USE_CACHE,
             "fallback_to_api": cls.FALLBACK_TO_API,
+            "local_only": cls.LOCAL_ONLY,
             "log_level": cls.LOG_LEVEL,
             "local_api": {
                 "enabled": cls.LOCAL_API_ENABLED,

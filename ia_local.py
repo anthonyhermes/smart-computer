@@ -49,6 +49,10 @@ class IAConfig:
     # API externe (Mistral)
     API_MISTRAL_URL = "https://api.mistral.ai/v1/chat/completions"
     API_MISTRAL_KEY = None  # À configurer via environnement
+
+    # Garde-fou global local-only (HERMES_LOCAL_ONLY=1) : l'API externe est
+    # considérée comme INDISPONIBLE, même si une clé est définie.
+    LOCAL_ONLY = False
     
     # Argos Translate
     ARGOS_AVAILABLE = True  # Désactiver si argostranslate non installé
@@ -64,6 +68,8 @@ class IAConfig:
         if os.environ.get("CACHE_DIR"):
             cls.CACHE_DIR = Path(os.environ["CACHE_DIR"])
             cls.CACHE_DB = cls.CACHE_DIR / "ia_cache.db"
+        if os.environ.get("HERMES_LOCAL_ONLY", "").lower() in ("1", "true", "yes", "oui"):
+            cls.LOCAL_ONLY = True
 
 
 class IACache:
@@ -482,8 +488,12 @@ class MistralAPIClient:
         self.url = IAConfig.API_MISTRAL_URL
     
     def is_available(self) -> bool:
-        """Vérifie si l'API est configurable (ne teste pas la connexion)"""
-        return self.api_key is not None
+        """Vérifie si l'API est configurable (ne teste pas la connexion).
+
+        Garde-fou : en mode local-only (HERMES_LOCAL_ONLY=1), l'API externe
+        est toujours considérée comme indisponible, même avec une clé valide.
+        """
+        return self.api_key is not None and not IAConfig.LOCAL_ONLY
     
     def chat(self, messages: List[Dict[str, Any]], model: str = "mistral-tiny",
              temperature: float = 0.7, max_tokens: int = 2048) -> Optional[str]:
@@ -729,6 +739,7 @@ class IAManager:
             "mistral": {
                 "available": self.mistral.is_available()
             },
+            "local_only": IAConfig.LOCAL_ONLY,
             "cache": {
                 "path": str(self.cache.db_path),
                 "exists": self.cache.db_path.exists()

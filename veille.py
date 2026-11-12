@@ -36,7 +36,12 @@ def _nettoyer_html(html: str) -> str:
 
 
 def fetch_flux(url: str, max_items: int = 10) -> List[Dict[str, str]]:
-    """Récupère et parse un flux RSS/Atom. Retourne [{titre, lien, date, resume}]."""
+    """Récupère et parse un flux RSS/Atom. Retourne [{titre, lien, date, resume}].
+
+    Garde-fou : en mode local-only (HERMES_LOCAL_ONLY=1), refuse tout appel réseau.
+    """
+    if Config.LOCAL_ONLY:
+        raise ValueError("mode local-only (HERMES_LOCAL_ONLY=1) : aucun appel réseau autorisé")
     import requests
     r = requests.get(url, timeout=20, headers={"User-Agent": "HermesLocal/1.0"})
     r.raise_for_status()

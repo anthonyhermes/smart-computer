@@ -153,6 +153,10 @@ export BASE_DIR="chemin/vers/votre/dossier"
 
 # Niveau de log (DEBUG, INFO, WARNING, ERROR)
 export LOG_LEVEL="INFO"
+
+# GARDE-FOU GLOBAL local-only : aucun appel API externe (Mistral) ni réseau (web/veille).
+# Recommandé pour les données sensibles (fiscal, bancaire, médical...).
+export HERMES_LOCAL_ONLY=1
 ```
 
 ### Fichier de configuration
@@ -693,6 +697,29 @@ response, source = ia_manager.generate("Test")
 - ✅ **Pas de coût** : Pas de frais d'API pour les tâches locales
 - ✅ **Rapidité** : Pas de latence réseau pour les appels locaux
 - ✅ **Contrôle** : Vous maîtrisez complètement votre infrastructure
+
+### Mode local-only et sujets sensibles (garde-fou anti-fuite)
+
+Trois niveaux, du plus global au plus ponctuel :
+
+| Niveau | Comment activer | Effet |
+|---|---|---|
+| **Global** | `export HERMES_LOCAL_ONLY=1` (ou `Config.LOCAL_ONLY = True`) | L'API Mistral est considérée comme indisponible **partout** (même avec une clé valide) et tout appel réseau est refusé (`web`, `veille`) |
+| **Par commande** | `--local-only` sur `translate`, `web fetch/search/resume` | Coupe le fallback API / refuse le réseau pour cette commande uniquement |
+| **Sujet sensible** | `--sensible` sur `chat` et `kb ask` | Local-only (pas de fallback API) + pas de cache + session **non persistée** sur disque |
+
+```bash
+# Recommandé pour fiscal/bancaire/médical : rien ne sort jamais de la machine
+export HERMES_LOCAL_ONLY=1
+python cli.py chat "Ma déclaration 2042..." --sensible
+python cli.py kb ask "Quels montants en case 1AJ ?" --sensible
+python cli.py kb add cerfa_2042.pdf avis_imposition.pdf   # indexé 100 % en local
+python cli.py encrypt --fichier releve_bancaire.pdf       # chiffré au repos (.enc)
+```
+
+Vérification : `python cli.py status` affiche `local_only: true` et `mistral.available: false`
+quand le garde-fou est actif. Les tests (`tests/test_local_only.py`) prouvent qu'avec
+`HERMES_LOCAL_ONLY=1`, aucune fonction ne peut appeler l'API externe ni le réseau.
 
 ### API locale (`cli.py serve`) — règles de sécurité
 
