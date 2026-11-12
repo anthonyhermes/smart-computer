@@ -196,7 +196,8 @@ smart-computer/
 │   ├── 01-espaces-pro-prive.md     # Organisation espace pro / privé
 │   ├── 02-pipelines.md             # Chaînes de fallback (code vérifié)
 │   ├── 03-prototype-local.md       # Prototype PC <-> modules du dépôt
-│   └── 04-vigilance-securite.md    # Règles non négociables (chemins, iCloud, secrets)
+│   ├── 04-vigilance-securite.md    # Règles non négociables (chemins, iCloud, secrets)
+│   └── 05-prototype-fonctionnement-detail.md  # Lecture complète des 51 .py + ia.sh (PC)
 └── README.md               # Documentation
 ```
 

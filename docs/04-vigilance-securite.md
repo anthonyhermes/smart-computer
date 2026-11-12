@@ -12,12 +12,16 @@
 | Piège | Cause | Règle |
 |---|---|---|
 | Chemins `/c/...` qui échouent avec les outils natifs (git, python, node) | MSYS vs chemins natifs | Chemins Windows natifs `C:/...` pour tout appel Python natif ; `ia.sh` fait la conversion pour bash |
-| `shutil.move()` échoue silencieusement sur `C:\Users\antho\iCloudDrive` | iCloud restaure le fichier à sa place | Procédure obligatoire : **copier → vérifier SHA-256 fichier par fichier → supprimer la source**. Jamais de `move()` seul |
+| `shutil.move()` échoue silencieusement sur `C:\Users\antho\iCloudDrive` | iCloud restaure le fichier à sa place | Procédure obligatoire : **copier → vérifier SHA-256 fichier par fichier → supprimer la source**. Jamais de `move()` seul. C'est ce que font `dispatch.py move_safe`, `orchestrator.py move_to_done`, `kb_worker.py move_verified` (prototype PC) |
+| Bases SQLite sur iCloud | verrouillage (WinError 32) | Les bases `.db` vivent dans `C:/ia_runtime/00_lourd` (**hors iCloud**) ; sauvegardes via l'API backup de `sqlite3`, pas de copie à chaud |
+| Orchestrateur qui écrirait en production | jobs automatiques | `orchestrator.py` lance toujours `--dry-run` pour `finance/input/` et `traduction/inputs/` (jamais `--apply`, jamais d'appel API) ; seul `kb/raw_pdfs/` et `kb/audio_inbox/` sont en AUTO ; lancé via `pythonw.exe` |
 | Deux environnements Python | Hermes : Python 3.14 sans dépendances ; venv projet : Python 3.12 avec toutes les dépendances | Isolation stricte : jamais de dépendances pipeline dans l'environnement Hermes, et tout script pipeline passe par `ia.sh` (venv 3.12). `pip` est absent du venv : utiliser `uv pip install` |
 | Service Ollama arrêté | souvent tué par l'updater | Vérifier `curl http://127.0.0.1:11434/api/tags`, sinon relancer `ollama serve` en arrière-plan |
 | Module Python `ollama` absent du venv | dépendances volontairement limitées | Appels HTTP directs via `requests` sur `http://127.0.0.1:11434/api/*` (déjà le cas dans `OllamaClient`) |
 
 ## Mémoire Hermes (côté interface, 3 couches)
+
+Budget ~2 200 caractères (96 % utilisés côté PC, selon l'état déclaré) : nettoyer/raccourcir avant toute nouvelle entrée.
 
 | Couche | Stockage | Contenu | Persistance |
 |---|---|---|---|
