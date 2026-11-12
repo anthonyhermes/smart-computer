@@ -1,0 +1,23 @@
+# Dépendances pour le projet Hermes Local
+# Installation : uv pip install -r requirements.txt
+
+# Client HTTP
+requests>=2.31.0
+
+# Pour la traduction locale
+argostranslate>=1.9.0
+
+# Pour la gestion des documents
+pymupdf>=0.10.0
+python-docx>=1.1.0
+python-pptx>=0.6.21
+beautifulsoup4>=4.12.0
+
+# Pour les embeddings et vector store
+chromadb>=0.4.0
+
+# Pour l'OCR (optionnel)
+pytesseract>=0.3.10
+
+# Pour la gestion des PDF
+reportlab>=4.0.0

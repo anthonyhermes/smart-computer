@@ -1,0 +1,764 @@
+"""
+Module de gestion des appels IA avec fallback intelligent : Local -> API
+
+Architecture :
+1. Essaye d'abord Ollama local (modèles configurés)
+2. Si échec ou indisponible, essaye Argos Translate pour la traduction
+3. En dernier recours, appelle l'API externe (Mistral)
+4. Cache les résultats pour éviter les appels répétitifs
+
+Compatibilité : Python 3.12+
+Dépendances : requests
+"""
+
+import json
+import hashlib
+import sqlite3
+import time
+from pathlib import Path
+from typing import Optional, Dict, Any, List, Tuple
+import requests
+import logging
+
+# Configuration du logging
+logging.basicConfig(
+    level=logging.INFO,
+    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
+)
+logger = logging.getLogger(__name__)
+
+
+class IAConfig:
+    """Configuration centralisée pour les appels IA"""
+    
+    # Chemins
+    CACHE_DIR = Path.home() / ".hermes_cache"
+    CACHE_DB = CACHE_DIR / "ia_cache.db"
+    
+    # Ollama
+    OLLAMA_HOST = "http://127.0.0.1:11434"
+    OLLAMA_TIMEOUT = 120  # secondes
+    
+    # Modèles par défaut
+    MODELES = {
+        "generation": "qwen2.5:3b-instruct-q4_K_M",
+        "embedding": "bge-m3",
+        "vision": "qwen2.5vl:3b"
+    }
+    
+    # API externe (Mistral)
+    API_MISTRAL_URL = "https://api.mistral.ai/v1/chat/completions"
+    API_MISTRAL_KEY = None  # À configurer via environnement
+    
+    # Argos Translate
+    ARGOS_AVAILABLE = True  # Désactiver si argostranslate non installé
+    
+    @classmethod
+    def load_from_env(cls):
+        """Charge la configuration depuis les variables d'environnement"""
+        import os
+        if os.environ.get("MISTRAL_API_KEY"):
+            cls.API_MISTRAL_KEY = os.environ["MISTRAL_API_KEY"]
+        if os.environ.get("OLLAMA_HOST"):
+            cls.OLLAMA_HOST = os.environ["OLLAMA_HOST"]
+        if os.environ.get("CACHE_DIR"):
+            cls.CACHE_DIR = Path(os.environ["CACHE_DIR"])
+            cls.CACHE_DB = cls.CACHE_DIR / "ia_cache.db"
+
+
+class IACache:
+    """Gestion du cache SQLite pour éviter les appels répétitifs"""
+    
+    def __init__(self, db_path: Path = IAConfig.CACHE_DB):
+        self.db_path = db_path
+        self._init_db()
+    
+    def _init_db(self):
+        """Initialise la base de données SQLite"""
+        IAConfig.CACHE_DIR.mkdir(parents=True, exist_ok=True)
+        
+        with sqlite3.connect(self.db_path) as conn:
+            cursor = conn.cursor()
+            
+            # Table pour les réponses textuelles (génération, traduction)
+            cursor.execute("""
+                CREATE TABLE IF NOT EXISTS text_responses (
+                    hash TEXT PRIMARY KEY,
+                    prompt TEXT,
+                    response TEXT,
+                    model TEXT,
+                    source TEXT,  -- 'ollama', 'argos', 'mistral'
+                    timestamp REAL,
+                    metadata TEXT
+                )
+            """)
+            
+            # Table pour les embeddings
+            cursor.execute("""
+                CREATE TABLE IF NOT EXISTS embeddings (
+                    hash TEXT PRIMARY KEY,
+                    text TEXT,
+                    embedding BLOB,
+                    model TEXT,
+                    timestamp REAL
+                )
+            """)
+            
+            # Table pour le cache fuzzy (traduction)
+            cursor.execute("""
+                CREATE TABLE IF NOT EXISTS fuzzy_cache (
+                    lang_pair TEXT,
+                    source_hash TEXT,
+                    source_text TEXT,
+                    target_text TEXT,
+                    similarity REAL,
+                    PRIMARY KEY (lang_pair, source_hash)
+                )
+            """)
+            
+            conn.commit()
+    
+    def get_text(self, prompt: str, model: str = "default") -> Optional[str]:
+        """Récupère une réponse textuelle depuis le cache"""
+        prompt_hash = self._hash_text(prompt + model)
+        
+        with sqlite3.connect(self.db_path) as conn:
+            cursor = conn.cursor()
+            cursor.execute(
+                "SELECT response FROM text_responses WHERE hash = ?",
+                (prompt_hash,)
+            )
+            result = cursor.fetchone()
+            return result[0] if result else None
+    
+    def set_text(self, prompt: str, response: str, model: str, 
+                 source: str, metadata: Dict = None):
+        """Stocke une réponse textuelle dans le cache"""
+        prompt_hash = self._hash_text(prompt + model)
+        
+        with sqlite3.connect(self.db_path) as conn:
+            cursor = conn.cursor()
+            cursor.execute("""
+                INSERT OR REPLACE INTO text_responses 
+                (hash, prompt, response, model, source, timestamp, metadata)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
+            """, (
+                prompt_hash,
+                prompt,
+                response,
+                model,
+                source,
+                time.time(),
+                json.dumps(metadata) if metadata else None
+            ))
+            conn.commit()
+    
+    def get_embedding(self, text: str, model: str = "bge-m3") -> Optional[List[float]]:
+        """Récupère un embedding depuis le cache"""
+        text_hash = self._hash_text(text + model)
+        
+        with sqlite3.connect(self.db_path) as conn:
+            cursor = conn.cursor()
+            cursor.execute(
+                "SELECT embedding FROM embeddings WHERE hash = ?",
+                (text_hash,)
+            )
+            result = cursor.fetchone()
+            if result:
+                import pickle
+                return pickle.loads(result[0])
+            return None
+    
+    def set_embedding(self, text: str, embedding: List[float], model: str = "bge-m3"):
+        """Stocke un embedding dans le cache"""
+        text_hash = self._hash_text(text + model)
+        
+        import pickle
+        with sqlite3.connect(self.db_path) as conn:
+            cursor = conn.cursor()
+            cursor.execute("""
+                INSERT OR REPLACE INTO embeddings 
+                (hash, text, embedding, model, timestamp)
+                VALUES (?, ?, ?, ?, ?)
+            """, (
+                text_hash,
+                text,
+                pickle.dumps(embedding),
+                model,
+                time.time()
+            ))
+            conn.commit()
+    
+    @staticmethod
+    def _hash_text(text: str) -> str:
+        """Génère un hash SHA-256 pour du texte"""
+        return hashlib.sha256(text.encode('utf-8')).hexdigest()
+
+
+class OllamaClient:
+    """Client pour interagir avec Ollama local"""
+    
+    def __init__(self, host: str = IAConfig.OLLAMA_HOST, timeout: int = IAConfig.OLLAMA_TIMEOUT):
+        self.host = host.rstrip('/')
+        self.timeout = timeout
+    
+    def is_available(self) -> bool:
+        """Vérifie si Ollama est disponible"""
+        try:
+            response = requests.get(f"{self.host}/api/tags", timeout=5)
+            return response.status_code == 200
+        except Exception as e:
+            logger.warning(f"Ollama non disponible : {e}")
+            return False
+    
+    def list_models(self) -> List[str]:
+        """Liste les modèles disponibles localement"""
+        try:
+            response = requests.get(f"{self.host}/api/tags", timeout=10)
+            if response.status_code == 200:
+                data = response.json()
+                return [m['name'] for m in data.get('models', [])]
+            return []
+        except Exception as e:
+            logger.error(f"Erreur lors de la liste des modèles : {e}")
+            return []
+    
+    def generate(self, prompt: str, model: str = None, 
+                 system: str = None, temperature: float = 0.7,
+                 max_tokens: int = 2048) -> Optional[str]:
+        """
+        Génère du texte avec Ollama
+        
+        Args:
+            prompt: Le prompt utilisateur
+            model: Modèle à utiliser (par défaut : MODELES['generation'])
+            system: Prompt système optionnel
+            temperature: Température de génération
+            max_tokens: Nombre maximum de tokens
+            
+        Returns:
+            Texte généré ou None en cas d'erreur
+        """
+        model = model or IAConfig.MODELES.get("generation")
+        
+        payload = {
+            "model": model,
+            "prompt": prompt,
+            "stream": False,
+            "options": {
+                "temperature": temperature,
+                "num_predict": max_tokens
+            }
+        }
+        
+        if system:
+            payload["system"] = system
+        
+        try:
+            response = requests.post(
+                f"{self.host}/api/generate",
+                json=payload,
+                timeout=self.timeout
+            )
+            
+            if response.status_code == 200:
+                data = response.json()
+                return data.get('response', '').strip()
+            else:
+                logger.error(f"Ollama error {response.status_code}: {response.text}")
+                return None
+                
+        except Exception as e:
+            logger.error(f"Erreur Ollama generate : {e}")
+            return None
+    
+    def chat(self, messages: List[Dict[str, Any]], model: str = None,
+             temperature: float = 0.7, max_tokens: int = 2048) -> Optional[str]:
+        """
+        Génération en mode chat avec Ollama
+        
+        Args:
+            messages: Liste de messages au format {"role": "user"|"assistant", "content": "..."}
+            model: Modèle à utiliser
+            temperature: Température de génération
+            max_tokens: Nombre maximum de tokens
+            
+        Returns:
+            Réponse de l'assistant ou None
+        """
+        model = model or IAConfig.MODELES.get("generation")
+        
+        payload = {
+            "model": model,
+            "messages": messages,
+            "stream": False,
+            "options": {
+                "temperature": temperature,
+                "num_predict": max_tokens
+            }
+        }
+        
+        try:
+            response = requests.post(
+                f"{self.host}/api/chat",
+                json=payload,
+                timeout=self.timeout
+            )
+            
+            if response.status_code == 200:
+                data = response.json()
+                return data.get('message', {}).get('content', '').strip()
+            else:
+                logger.error(f"Ollama chat error {response.status_code}: {response.text}")
+                return None
+                
+        except Exception as e:
+            logger.error(f"Erreur Ollama chat : {e}")
+            return None
+    
+    def embeddings(self, text: str, model: str = None) -> Optional[List[float]]:
+        """
+        Génère des embeddings avec Ollama
+        
+        Args:
+            text: Texte à embedder
+            model: Modèle d'embedding (par défaut : bge-m3)
+            
+        Returns:
+            Liste de floats (embedding) ou None
+        """
+        model = model or IAConfig.MODELES.get("embedding")
+        
+        payload = {
+            "model": model,
+            "prompt": text
+        }
+        
+        try:
+            response = requests.post(
+                f"{self.host}/api/embeddings",
+                json=payload,
+                timeout=self.timeout
+            )
+            
+            if response.status_code == 200:
+                data = response.json()
+                return data.get('embedding', [])
+            else:
+                logger.error(f"Ollama embeddings error {response.status_code}: {response.text}")
+                return None
+                
+        except Exception as e:
+            logger.error(f"Erreur Ollama embeddings : {e}")
+            return None
+
+
+class ArgosTranslateClient:
+    """Client pour Argos Translate (traduction locale)"""
+    
+    def __init__(self):
+        self.available = IAConfig.ARGOS_AVAILABLE
+        self._from_lang = None
+        self._to_lang = None
+        self._translator = None
+    
+    def is_available(self) -> bool:
+        """Vérifie si Argos Translate est disponible"""
+        if not IAConfig.ARGOS_AVAILABLE:
+            return False
+        
+        try:
+            import argostranslate.package
+            import argostranslate.translate
+            return True
+        except ImportError:
+            return False
+    
+    def set_languages(self, from_lang: str, to_lang: str):
+        """Configure les langues source et cible"""
+        self._from_lang = from_lang
+        self._to_lang = to_lang
+        self._translator = None
+    
+    def _get_translator(self):
+        """Récupère ou crée le traducteur"""
+        if self._translator and self._from_lang and self._to_lang:
+            return self._translator
+        
+        if not self.is_available():
+            return None
+        
+        try:
+            import argostranslate.package
+            import argostranslate.translate
+            
+            # Charger les packages de langue
+            from_lang_code = self._get_lang_code(self._from_lang)
+            to_lang_code = self._get_lang_code(self._to_lang)
+            
+            if not from_lang_code or not to_lang_code:
+                return None
+            
+            # Installer les packages si nécessaire
+            installed_languages = argostranslate.translate.get_installed_languages()
+            
+            from_lang_obj = next((l for l in installed_languages if l.code == from_lang_code), None)
+            to_lang_obj = next((l for l in installed_languages if l.code == to_lang_code), None)
+            
+            if not from_lang_obj or not to_lang_obj:
+                # Essayer d'installer
+                try:
+                    argostranslate.package.update_package_index()
+                    available = argostranslate.package.get_packages()
+                    
+                    from_pkg = next((p for p in available if p.from_code == from_lang_code and p.to_code == to_lang_code), None)
+                    to_pkg = next((p for p in available if p.from_code == to_lang_code and p.to_code == from_lang_code), None)
+                    
+                    if from_pkg:
+                        argostranslate.package.install_from_path(from_pkg.download())
+                    if to_pkg:
+                        argostranslate.package.install_from_path(to_pkg.download())
+                        
+                    installed_languages = argostranslate.translate.get_installed_languages()
+                    from_lang_obj = next((l for l in installed_languages if l.code == from_lang_code), None)
+                    to_lang_obj = next((l for l in installed_languages if l.code == to_lang_code), None)
+                except Exception as e:
+                    logger.error(f"Erreur installation Argos : {e}")
+                    return None
+            
+            if from_lang_obj and to_lang_obj:
+                self._translator = from_lang_obj.get_translation(to_lang_obj)
+                return self._translator
+            
+            return None
+            
+        except Exception as e:
+            logger.error(f"Erreur Argos Translate : {e}")
+            return None
+    
+    @staticmethod
+    def _get_lang_code(lang: str) -> str:
+        """Convertit un code langue en code Argos"""
+        lang_map = {
+            'fr': 'fr', 'en': 'en', 'es': 'es', 'de': 'de', 'it': 'it',
+            'pt': 'pt', 'nl': 'nl', 'ru': 'ru', 'zh': 'zh', 'ja': 'ja',
+            'ar': 'ar', 'hi': 'hi', 'ko': 'ko', 'sv': 'sv', 'fi': 'fi',
+        }
+        return lang_map.get(lang.lower(), lang.lower())
+    
+    def translate(self, text: str, from_lang: str, to_lang: str) -> Optional[str]:
+        """
+        Traduit du texte avec Argos Translate
+        
+        Args:
+            text: Texte à traduire
+            from_lang: Langue source (code 2 lettres)
+            to_lang: Langue cible (code 2 lettres)
+            
+        Returns:
+            Texte traduit ou None
+        """
+        self.set_languages(from_lang, to_lang)
+        translator = self._get_translator()
+        
+        if not translator:
+            logger.error("Argos Translate non disponible ou langues non configurées")
+            return None
+        
+        try:
+            result = translator.translate(text)
+            return result
+        except Exception as e:
+            logger.error(f"Erreur de traduction Argos : {e}")
+            return None
+
+
+class MistralAPIClient:
+    """Client pour l'API Mistral (dernier recours)"""
+    
+    def __init__(self, api_key: str = None):
+        self.api_key = api_key or IAConfig.API_MISTRAL_KEY
+        self.url = IAConfig.API_MISTRAL_URL
+    
+    def is_available(self) -> bool:
+        """Vérifie si l'API est configurable (ne teste pas la connexion)"""
+        return self.api_key is not None
+    
+    def chat(self, messages: List[Dict[str, Any]], model: str = "mistral-tiny",
+             temperature: float = 0.7, max_tokens: int = 2048) -> Optional[str]:
+        """
+        Appelle l'API Mistral en mode chat
+        
+        Args:
+            messages: Liste de messages
+            model: Modèle Mistral à utiliser
+            temperature: Température
+            max_tokens: Max tokens
+            
+        Returns:
+            Réponse ou None
+        """
+        if not self.api_key:
+            logger.error("Clé API Mistral non configurée")
+            return None
+        
+        headers = {
+            "Authorization": f"Bearer {self.api_key}",
+            "Content-Type": "application/json"
+        }
+        
+        payload = {
+            "model": model,
+            "messages": messages,
+            "temperature": temperature,
+            "max_tokens": max_tokens
+        }
+        
+        try:
+            response = requests.post(
+                self.url,
+                headers=headers,
+                json=payload,
+                timeout=60
+            )
+            
+            if response.status_code == 200:
+                data = response.json()
+                return data.get('choices', [{}])[0].get('message', {}).get('content', '').strip()
+            else:
+                logger.error(f"API Mistral error {response.status_code}: {response.text}")
+                return None
+                
+        except Exception as e:
+            logger.error(f"Erreur API Mistral : {e}")
+            return None
+
+
+class IAManager:
+    """
+    Gestionnaire principal avec fallback intelligent
+    
+    Stratégie :
+    1. Vérifier le cache
+    2. Essayer Ollama local
+    3. Si traduction : essayer Argos Translate
+    4. En dernier recours : API externe (Mistral)
+    """
+    
+    def __init__(self):
+        IAConfig.load_from_env()
+        self.cache = IACache()
+        self.ollama = OllamaClient()
+        self.argos = ArgosTranslateClient()
+        self.mistral = MistralAPIClient()
+    
+    def chat(self, messages: List[Dict[str, Any]], model: str = None,
+             temperature: float = 0.7, max_tokens: int = 2048,
+             use_cache: bool = True) -> Tuple[Optional[str], str]:
+        """
+        Génération en mode chat avec fallback
+        
+        Args:
+            messages: Liste de messages
+            model: Modèle à utiliser
+            temperature: Température
+            max_tokens: Max tokens
+            use_cache: Utiliser le cache
+            
+        Returns:
+            Tuple de (réponse, source) où source est 'cache', 'ollama', ou 'mistral'
+        """
+        # Créer une clé de cache
+        cache_key = json.dumps(messages, ensure_ascii=False, sort_keys=True)
+        model_key = model or IAConfig.MODELES.get("generation", "default")
+        
+        # 1. Vérifier le cache
+        if use_cache:
+            cached = self.cache.get_text(cache_key, model_key)
+            if cached:
+                return cached, "cache"
+        
+        # 2. Essayer Ollama
+        if self.ollama.is_available():
+            result = self.ollama.chat(messages, model, temperature, max_tokens)
+            if result:
+                if use_cache:
+                    self.cache.set_text(cache_key, result, model_key, "ollama")
+                return result, "ollama"
+        
+        # 3. Essayer Mistral API
+        if self.mistral.is_available():
+            result = self.mistral.chat(messages, model, temperature, max_tokens)
+            if result:
+                if use_cache:
+                    self.cache.set_text(cache_key, result, model_key, "mistral")
+                return result, "mistral"
+        
+        return None, "unavailable"
+    
+    def generate(self, prompt: str, system: str = None, model: str = None,
+                 temperature: float = 0.7, max_tokens: int = 2048,
+                 use_cache: bool = True) -> Tuple[Optional[str], str]:
+        """
+        Génération simple avec fallback
+        
+        Args:
+            prompt: Prompt utilisateur
+            system: Prompt système
+            model: Modèle
+            temperature: Température
+            max_tokens: Max tokens
+            use_cache: Utiliser le cache
+            
+        Returns:
+            Tuple de (réponse, source)
+        """
+        messages = []
+        if system:
+            messages.append({"role": "system", "content": system})
+        messages.append({"role": "user", "content": prompt})
+        
+        return self.chat(messages, model, temperature, max_tokens, use_cache)
+    
+    def translate(self, text: str, from_lang: str, to_lang: str,
+                  use_cache: bool = True) -> Tuple[Optional[str], str]:
+        """
+        Traduction avec fallback intelligent
+        
+        Stratégie :
+        1. Cache exact (SHA-256 du texte)
+        2. Ollama local
+        3. Argos Translate
+        4. API Mistral
+        
+        Args:
+            text: Texte à traduire
+            from_lang: Langue source
+            to_lang: Langue cible
+            use_cache: Utiliser le cache
+            
+        Returns:
+            Tuple de (traduction, source)
+        """
+        cache_key = f"translate:{from_lang}:{to_lang}:{text}"
+        
+        # 1. Vérifier le cache
+        if use_cache:
+            cached = self.cache.get_text(cache_key, "translation")
+            if cached:
+                return cached, "cache"
+        
+        # 2. Essayer Ollama
+        if self.ollama.is_available():
+            prompt = f"Traduis ce texte du {from_lang} vers le {to_lang}. " \
+                     f"Ne retourne que la traduction, sans explication.\n\n{text}"
+            result = self.ollama.generate(prompt, temperature=0.3)
+            if result:
+                if use_cache:
+                    self.cache.set_text(cache_key, result, "translation", "ollama")
+                return result, "ollama"
+        
+        # 3. Essayer Argos Translate
+        if self.argos.is_available():
+            result = self.argos.translate(text, from_lang, to_lang)
+            if result:
+                if use_cache:
+                    self.cache.set_text(cache_key, result, "translation", "argos")
+                return result, "argos"
+        
+        # 4. Essayer API Mistral
+        if self.mistral.is_available():
+            messages = [
+                {
+                    "role": "system",
+                    "content": f"Tu es un traducteur professionnel. Traduis du {from_lang} vers le {to_lang}."
+                },
+                {"role": "user", "content": text}
+            ]
+            result = self.mistral.chat(messages, temperature=0.3)
+            if result:
+                if use_cache:
+                    self.cache.set_text(cache_key, result, "translation", "mistral")
+                return result, "mistral"
+        
+        return None, "unavailable"
+    
+    def embeddings(self, text: str, model: str = None,
+                   use_cache: bool = True) -> Tuple[Optional[List[float]], str]:
+        """
+        Génération d'embeddings avec fallback
+        
+        Args:
+            text: Texte à embedder
+            model: Modèle d'embedding
+            use_cache: Utiliser le cache
+            
+        Returns:
+            Tuple de (embedding, source)
+        """
+        model = model or IAConfig.MODELES.get("embedding", "bge-m3")
+        
+        # 1. Vérifier le cache
+        if use_cache:
+            cached = self.cache.get_embedding(text, model)
+            if cached:
+                return cached, "cache"
+        
+        # 2. Essayer Ollama
+        if self.ollama.is_available():
+            result = self.ollama.embeddings(text, model)
+            if result:
+                if use_cache:
+                    self.cache.set_embedding(text, result, model)
+                return result, "ollama"
+        
+        # 3. Pour l'instant, pas d'autres options pour les embeddings
+        return None, "unavailable"
+    
+    def get_status(self) -> Dict[str, Any]:
+        """Retourne l'état des différents services"""
+        return {
+            "ollama": {
+                "available": self.ollama.is_available(),
+                "models": self.ollama.list_models()
+            },
+            "argos": {
+                "available": self.argos.is_available()
+            },
+            "mistral": {
+                "available": self.mistral.is_available()
+            },
+            "cache": {
+                "path": str(self.cache.db_path),
+                "exists": self.cache.db_path.exists()
+            }
+        }
+
+
+# Instance globale pour faciliter l'utilisation
+ia_manager = IAManager()
+
+
+def chat(messages, **kwargs):
+    """Fonction raccourci pour ia_manager.chat()"""
+    return ia_manager.chat(messages, **kwargs)
+
+
+def generate(prompt, **kwargs):
+    """Fonction raccourci pour ia_manager.generate()"""
+    return ia_manager.generate(prompt, **kwargs)
+
+
+def translate(text, from_lang, to_lang, **kwargs):
+    """Fonction raccourci pour ia_manager.translate()"""
+    return ia_manager.translate(text, from_lang, to_lang, **kwargs)
+
+
+def embeddings(text, **kwargs):
+    """Fonction raccourci pour ia_manager.embeddings()"""
+    return ia_manager.embeddings(text, **kwargs)
+
+
+def get_status():
+    """Fonction raccourci pour ia_manager.get_status()"""
+    return ia_manager.get_status()
