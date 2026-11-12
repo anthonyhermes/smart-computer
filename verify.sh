@@ -46,6 +46,14 @@ check_with_message() {
     fi
 }
 
+echo "Versions des outils..."
+echo "-------------------------------------------"
+echo "  Python : $(python3 --version 2>&1)"
+echo "  uv     : $(uv --version 2>&1 || echo 'non installé')"
+echo "  git    : $(git --version 2>&1 || echo 'non installé')"
+echo "  Ollama : $(ollama --version 2>/dev/null || echo 'non installé')"
+echo "  (dernières versions connues : uv 0.13.x, git 2.56.x, Ollama 0.40.x - voir ./update.sh)"
+echo ""
 echo "Vérification des dépendances..."
 echo "-------------------------------------------"
 
@@ -64,7 +72,9 @@ check "pymupdf" "python3 -c 'import pymupdf'"
 check "python-docx" "python3 -c 'import python_docx'"
 check "python-pptx" "python3 -c 'import python_pptx'"
 check "beautifulsoup4" "python3 -c 'import bs4'"
-check "chromadb" "python3 -c 'import chromadb'"
+check "chromadb (optionnel, fallback SQLite sinon)" "python3 -c 'import chromadb' || true"
+check "cryptography" "python3 -c 'import cryptography'"
+check "pytest" "python3 -c 'import pytest'"
 
 echo ""
 echo "Vérification d'Ollama..."
@@ -74,6 +84,17 @@ check "Ollama CLI" "command -v ollama"
 check "Ollama serveur" "curl -s http://127.0.0.1:11434/api/tags | grep -q models"
 
 if command -v ollama &> /dev/null; then
+    echo ""
+    echo "Modèles Ollama requis (config.py) :"
+    REQUIRED_MODELS=$(python3 -c "from config import Config; print('\n'.join(Config.OLLAMA_MODELS_REQUIRED))" 2>/dev/null || echo "qwen2.5:3b-instruct-q4_K_M\nbge-m3\nqwen2.5vl:3b")
+    echo "$REQUIRED_MODELS" | while read -r model; do
+        if [ -z "$model" ]; then continue; fi
+        if curl -s http://127.0.0.1:11434/api/tags 2>/dev/null | grep -q "\"name\": \"$model\""; then
+            echo -e "  ${GREEN}✓${NC} $model"
+        else
+            echo -e "  ${RED}✗${NC} $model manquant (ollama pull $model)"
+        fi
+    done
     echo ""
     echo "Modèles Ollama disponibles :"
     models=$(curl -s http://127.0.0.1:11434/api/tags 2>/dev/null | python3 -c "import sys, json; data=json.load(sys.stdin); print('\n'.join([m['name'] for m in data.get('models', [])]))" 2>/dev/null || echo "Indisponible")
@@ -99,6 +120,26 @@ echo "-------------------------------------------"
 check "ia_local" "python3 -c 'import sys; sys.path.insert(0, \".\"); from ia_local import ia_manager'"
 check "hermes_integration" "python3 -c 'import sys; sys.path.insert(0, \".\"); from hermes_integration import bridge'"
 check "config" "python3 -c 'import sys; sys.path.insert(0, \".\"); from config import Config'"
+check "knowledge_base" "python3 -c 'import sys; sys.path.insert(0, \".\"); from knowledge_base import KnowledgeBase, chunk_text'"
+check "taches" "python3 -c 'import sys; sys.path.insert(0, \".\"); from taches import TaskManager'"
+check "crypto" "python3 -c 'import sys; sys.path.insert(0, \".\"); from crypto import LocalCrypto'"
+check "cli" "python3 cli.py status > /dev/null"
+
+echo ""
+echo "Exécution des tests unitaires..."
+echo "-------------------------------------------"
+
+if python3 -c "import pytest" 2> /dev/null; then
+    if python3 -m pytest tests/ -q > /tmp/hermes_pytest.log 2>&1; then
+        echo -e "${GREEN}✓${NC} Tests unitaires réussis"
+        ((PASS++))
+    else
+        echo -e "${RED}✗${NC} Tests unitaires échoués (voir /tmp/hermes_pytest.log)"
+        ((FAIL++))
+    fi
+else
+    echo -e "  ${YELLOW}⚠${NC} pytest non installé, tests ignorés (uv pip install pytest)"
+fi
 
 echo ""
 echo "Vérification de la configuration..."

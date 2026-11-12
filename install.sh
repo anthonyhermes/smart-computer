@@ -65,10 +65,11 @@ fi
 
 echo ""
 
-# Vérifier les modèles
+# Vérifier les modèles requis (liste centralisée dans config.py)
 echo "Vérification des modèles Ollama..."
+REQUIRED_MODELS=$($PYTHON -c "from config import Config; print(' '.join(Config.OLLAMA_MODELS_REQUIRED))" 2>/dev/null || echo "qwen2.5:3b-instruct-q4_K_M bge-m3 qwen2.5vl:3b")
 MISSING_MODELS=0
-for model in "qwen2.5:3b-instruct-q4_K_M" "bge-m3"; do
+for model in $REQUIRED_MODELS; do
     if curl -s http://127.0.0.1:11434/api/tags | grep -q "\"name\": \"$model\""; then
         echo "  ✓ $model est disponible"
     else
@@ -80,8 +81,9 @@ done
 if [ $MISSING_MODELS -eq 1 ]; then
     echo ""
     echo "Pour installer les modèles manquants :"
-    echo "  ollama pull qwen2.5:3b-instruct-q4_K_M"
-    echo "  ollama pull bge-m3"
+    for model in $REQUIRED_MODELS; do
+        echo "  ollama pull $model"
+    done
 fi
 
 echo ""
@@ -123,8 +125,14 @@ echo ""
 echo "Création des dossiers..."
 mkdir -p "${HOME}/.hermes_local/cache"
 mkdir -p "${HOME}/.hermes_local/logs"
+mkdir -p "${HOME}/.hermes_local/kb/vector_db"
 mkdir -p "${HOME}/.hermes_local/espace_pro/documents"
+mkdir -p "${HOME}/.hermes_local/espace_pro/notes"
+mkdir -p "${HOME}/.hermes_local/espace_pro/projets"
 mkdir -p "${HOME}/.hermes_local/espace_prive/notes"
+mkdir -p "${HOME}/.hermes_local/espace_prive/taches"
+mkdir -p "${HOME}/.hermes_local/espace_prive/idees"
+chmod 700 "${HOME}/.hermes_local"
 
 echo ""
 echo "=========================================="

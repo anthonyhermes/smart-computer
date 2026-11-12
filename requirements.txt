@@ -1,5 +1,7 @@
 # Dépendances pour le projet Hermes Local
 # Installation : uv pip install -r requirements.txt
+# Politique de version : planchers "min" uniquement (>=), jamais de pin "==" :
+# les mises à jour restent non bloquantes (voir update.sh --check / --apply)
 
 # Client HTTP
 requests>=2.31.0
@@ -21,3 +23,9 @@ pytesseract>=0.3.10
 
 # Pour la gestion des PDF
 reportlab>=4.0.0
+
+# Chiffrement local (crypto.py)
+cryptography>=42.0.0
+
+# Tests (développement)
+pytest>=8.0.0

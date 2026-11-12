@@ -37,6 +37,9 @@ class Config:
     KB_DIR = BASE_DIR / "kb"
     VECTOR_DB_DIR = KB_DIR / "vector_db"
     
+    # Chiffrement local (clé maître Fernet, jamais commitée)
+    MASTER_KEY_FILE = BASE_DIR / ".master_key"
+    
     # Logs
     LOGS_DIR = BASE_DIR / "logs"
     LOG_FILE = LOGS_DIR / "hermes_local.log"
@@ -54,6 +57,13 @@ class Config:
         "embedding": "bge-m3",
         "vision": "qwen2.5vl:3b"
     }
+    
+    # Modèles Ollama requis (install.sh / update.sh / verify.sh s'appuient dessus)
+    OLLAMA_MODELS_REQUIRED = [
+        "qwen2.5:3b-instruct-q4_K_M",
+        "bge-m3",
+        "qwen2.5vl:3b"
+    ]
     
     # ========================================================================
     # API EXTERNES
@@ -152,6 +162,7 @@ class Config:
         cls.MODELS_DIR = cls.BASE_DIR / "models"
         cls.KB_DIR = cls.BASE_DIR / "kb"
         cls.VECTOR_DB_DIR = cls.KB_DIR / "vector_db"
+        cls.MASTER_KEY_FILE = cls.BASE_DIR / ".master_key"
         cls.LOGS_DIR = cls.BASE_DIR / "logs"
         cls.LOG_FILE = cls.LOGS_DIR / "hermes_local.log"
         cls.PRO_DIR = cls.BASE_DIR / "espace_pro"
