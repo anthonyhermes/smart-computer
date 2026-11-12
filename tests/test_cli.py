@@ -75,3 +75,35 @@ def test_cli_kb_stats_vide(tmp_path):
     data = json.loads(r.stdout)
     assert data["documents"] == 0
     assert data["chunks"] == 0
+
+
+def test_cli_translate_dry_run(tmp_path):
+    r = _run_cli("translate", "--text", "Hello world", "--lang", "en-fr", "--dry-run", tmp_path=tmp_path)
+    assert r.returncode == 0, r.stderr
+    data = json.loads(r.stdout)
+    assert data["mode"] == "dry-run"
+    assert data["caracteres"] == len("Hello world")
+    assert data["chunks_estimes"] >= 1
+
+
+def test_cli_translate_simulate_no_backend(tmp_path):
+    out = tmp_path / "out.txt"
+    r = _run_cli(
+        "translate", "--text", "Hello world", "--lang", "en-fr",
+        "--simulate", "--sortie", str(out), tmp_path=tmp_path,
+    )
+    assert r.returncode == 0, r.stderr
+    assert out.exists()
+    contenu = out.read_text(encoding="utf-8")
+    assert "SIMULATION en->fr" in contenu and "Hello world" in contenu
+
+
+def test_cli_privacy(tmp_path):
+    f = tmp_path / "contrat_confidentiel.txt"
+    f.write_text("Contact jean.dupont@example.com", encoding="utf-8")
+    r = _run_cli("privacy", "--fichier", str(f), "--json", tmp_path=tmp_path)
+    assert r.returncode == 0, r.stderr
+    data = json.loads(r.stdout)
+    assert data["confidentiel"] is True
+    assert data["nb_pii"] >= 1
+    assert all("jean.dupont@example.com" not in str(p["valeur_masquee"]) for p in data["pii"])

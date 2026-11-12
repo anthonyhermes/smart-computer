@@ -9,6 +9,7 @@ Principe directeur : **Hermes (NOUS) comme interface**, tout le travail récurre
 - [03 — Prototype local (PC)](03-prototype-local.md) : cartographie entre le prototype installé sur le PC (`ia/`, `ia.sh`, ChromaDB, Ollama, MCP) et les modules de ce dépôt
 - [04 — Vigilance et sécurité](04-vigilance-securite.md) : règles non négociables (chemins Windows, iCloud, isolation des environnements, secrets, mémoire Hermes)
 - [05 — Prototype PC : fonctionnement détaillé](05-prototype-fonctionnement-detail.md) : lecture complète des 51 fichiers `.py` + `ia.sh` sur le PC (traduction, RAG, orchestrateur, MCP, maintenance KB)
+- [06 — Intégration du prototype dans le dépôt](06-integration-prototype.md) : `prototype/` (miroir du dossier `ia/` du PC + lanceur `ia.sh`) + fonctionnalités portées dans le cœur propre (cache flou, `--dry-run`/`--simulate`, `privacy.py`)
 
 ## Règle de vérité
 

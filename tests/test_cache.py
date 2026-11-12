@@ -20,3 +20,22 @@ def test_cache_embedding_roundtrip(tmp_path):
 def test_hash_stable():
     assert IACache._hash_text("abc") == IACache._hash_text("abc")
     assert IACache._hash_text("abc") != IACache._hash_text("abd")
+
+
+def test_cache_fuzzy_roundtrip(tmp_path):
+    cache = IACache(db_path=tmp_path / "c.db")
+    assert cache.get_fuzzy("en-fr", "Hello world") is None
+    cache.set_fuzzy("en-fr", "Hello world", "Bonjour le monde")
+    hit = cache.get_fuzzy("en-fr", "Hello world")
+    assert hit is not None and hit[0] == "Bonjour le monde"
+
+
+def test_cache_fuzzy_threshold(tmp_path):
+    cache = IACache(db_path=tmp_path / "c.db")
+    base = "Le contrat est signé entre les deux parties."
+    cache.set_fuzzy("en-fr", base, "Le contrat traduit.")
+    variante = base.replace("signé", "signX")  # un seul caractère changé
+    hit = cache.get_fuzzy("en-fr", variante, threshold=0.97)
+    assert hit is not None and hit[0] == "Le contrat traduit."
+    assert cache.get_fuzzy("en-fr", "zzz contenu sans aucun rapport ici", threshold=0.97) is None
+    assert cache.get_fuzzy("fr-en", variante, threshold=0.97) is None
