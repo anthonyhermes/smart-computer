@@ -2,9 +2,12 @@
 
 import json
 import os
+import stat
 import subprocess
 import sys
 from pathlib import Path
+
+import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -106,3 +109,48 @@ def test_decrypt_dir_puis_encrypt_dir_roundtrip(tmp_path):
                  tmp_path=tmp_path)
     assert r.returncode == 0, r.stderr
     assert (tmp_path / "work2" / "releve.txt").read_text(encoding="utf-8") == "IBAN FR76 solde 1234"
+
+
+def test_decrypt_dir_sortie_permissions_0700(tmp_path):
+    """Red team : le répertoire de travail --sortie doit être 0700 (noms de fichiers non listables)."""
+    prive = tmp_path / "base" / "espace_prive" / "medical"
+    prive.mkdir(parents=True)
+    f = prive / "avis_imposition_2024.txt"
+    f.write_text("donnée fiscale", encoding="utf-8")
+    assert _run_cli("encrypt", "--fichier", str(f), tmp_path=tmp_path).returncode == 0
+    f.unlink()
+    work = tmp_path / "work"
+    r = _run_cli("decrypt-dir", "--dossier", str(prive), "--sortie", str(work), tmp_path=tmp_path)
+    assert r.returncode == 0, r.stderr
+    assert stat.S_IMODE(work.stat().st_mode) == 0o700
+    assert stat.S_IMODE((work / "avis_imposition_2024.txt").stat().st_mode) == 0o600
+
+
+def test_decrypt_dir_echec_partiel_code_retour_1(tmp_path):
+    """Red team : un .enc corrompu ne doit pas faire retourner 0 (échec partiel visible)."""
+    prive = tmp_path / "base" / "espace_prive" / "medical"
+    prive.mkdir(parents=True)
+    good = prive / "good.txt"
+    good.write_text("ok", encoding="utf-8")
+    assert _run_cli("encrypt", "--fichier", str(good), tmp_path=tmp_path).returncode == 0
+    good.unlink()
+    (prive / "corrompu.txt.enc").write_text("gAAAAAcorrompu", encoding="ascii")
+    r = _run_cli("decrypt-dir", "--dossier", str(prive), "--sortie", str(tmp_path / "w"),
+                 tmp_path=tmp_path)
+    assert r.returncode == 1
+    assert (tmp_path / "w" / "good.txt").read_text(encoding="utf-8") == "ok"  # le bon est déchiffré
+
+
+def test_decrypt_dir_ignore_symlink_hors_dossier(tmp_path):
+    """Red team : un symlink .enc pointant hors du dossier ne doit pas être suivi."""
+    if not hasattr(os, "symlink"):
+        pytest.skip("symlink indisponible sur cette plateforme")
+    prive = tmp_path / "base" / "espace_prive" / "medical"
+    prive.mkdir(parents=True)
+    exterieur = tmp_path / "exterieur.enc"
+    exterieur.write_text("gAAAAAxxxx", encoding="ascii")  # token invalide : échouerait si suivi
+    os.symlink(exterieur, prive / "lien.enc")
+    r = _run_cli("decrypt-dir", "--dossier", str(prive), "--sortie", str(tmp_path / "w2"),
+                 tmp_path=tmp_path)
+    assert r.returncode == 0  # le lien a été ignoré, pas suivi (sinon échec de déchiffrement)
+    assert not list((tmp_path / "w2").rglob("lien*"))

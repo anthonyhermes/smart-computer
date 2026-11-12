@@ -472,19 +472,27 @@ def cmd_decrypt_dir(args) -> int:
         sortie.mkdir(parents=True, exist_ok=True)
     else:
         sortie = Path(tempfile.mkdtemp(prefix="hermes_session_"))
-        sortie.chmod(0o700)
+    sortie.chmod(0o700)  # le répertoire de travail ne doit jamais être listable par d'autres
     n = 0
+    erreurs = 0
+    liens = 0
     for enc in sorted(dossier.rglob(f"*{ENC_SUFFIX}")):
+        if enc.is_symlink():  # ne jamais suivre un lien hors du dossier
+            liens += 1
+            continue
         dst = sortie / enc.relative_to(dossier).with_suffix("")
         dst.parent.mkdir(parents=True, exist_ok=True)
+        dst.parent.chmod(0o700)
         try:
             c.decrypt_file(enc, dst=dst, password=args.password)
             n += 1
         except (CryptoError, OSError) as e:
+            erreurs += 1
             print(f"✗ {enc} : {e}", file=sys.stderr)
-    print(f"✓ {n} fichier(s) déchiffré(s) dans {sortie} (répertoire 0700, fichiers 0600)")
+    print(f"✓ {n} fichier(s) déchiffré(s) dans {sortie} (répertoire 0700, fichiers 0600)"
+          + (f" — {erreurs} échec(s), {liens} lien(s) ignoré(s)" if (erreurs or liens) else ""))
     print("⚠️  du clair est présent dans ce répertoire : supprimez-le après usage.", file=sys.stderr)
-    return 0
+    return 1 if erreurs else 0
 
 
 def cmd_encrypt_dir(args) -> int:
@@ -496,8 +504,13 @@ def cmd_encrypt_dir(args) -> int:
         print(f"Dossier introuvable : {dossier}", file=sys.stderr)
         return 2
     n = 0
+    erreurs = 0
+    liens = 0
     for f in sorted(dossier.rglob("*")):
         if not f.is_file() or f.name.endswith(ENC_SUFFIX) or f.name.startswith("."):
+            continue
+        if f.is_symlink():  # ne jamais chiffrer/supprimer via un lien hors du dossier
+            liens += 1
             continue
         try:
             c.encrypt_file(f, password=args.password)
@@ -505,9 +518,11 @@ def cmd_encrypt_dir(args) -> int:
             if args.supprimer_clair:
                 f.unlink()
         except (CryptoError, OSError) as e:
+            erreurs += 1
             print(f"✗ {f} : {e}", file=sys.stderr)
-    print(f"✓ {n} fichier(s) chiffré(s) dans {dossier}" + (" (clairs supprimés)" if args.supprimer_clair else ""))
-    return 0
+    print(f"✓ {n} fichier(s) chiffré(s) dans {dossier}" + (" (clairs supprimés)" if args.supprimer_clair else "")
+          + (f" — {erreurs} échec(s), {liens} lien(s) ignoré(s)" if (erreurs or liens) else ""))
+    return 1 if erreurs else 0
 
 
 def cmd_serve(args) -> int:
