@@ -406,13 +406,19 @@ python cli.py scan --dossier ~/Documents --dossier ~/iCloudDrive --usage kb
 python cli.py scan --ext pdf,md --taille-max 100 --profondeur 6
 python cli.py scan --contenu --json               # classement aussi par le contenu (plus lent)
 python cli.py scan --nouveaux                     # seulement les nouveaux/modifiés depuis le dernier scan
+python cli.py scan --copier-inbox                 # COPIE les fichiers trouvés vers l'inbox (jamais de déplacement)
 python cli.py scan --rapport scan.json --json     # rapport machine aussi écrit dans un fichier
 ```
 
+Le scan **ne déplace et ne supprime jamais rien** : il se contente de lister, et
+la copie éventuelle n'intervient que sur ton choix explicite (`--copier-inbox`,
+copie `shutil.copy2` vers `~/.hermes_local/inbox` — les originaux restent en
+place, y compris sur une clé USB ou un disque externe). Pour ingérer ensuite,
+lancez `python cli.py ingest` : il ne traitera que la **copie** placée dans
+l'inbox.
+
 Le catalogue du dernier scan est persisté dans `~/.hermes_local/scan/scan.json`
 (`--no-sauvegarde` pour ne pas l'écrire), ce qui rend `--nouveaux` incrémental.
-Pour ingérer ensuite les fichiers trouvés, copiez-les dans l'inbox
-(`~/.hermes_local/inbox`) puis lancez `python cli.py ingest`.
 
 ### 1. Utilisation basique
 

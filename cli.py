@@ -9,6 +9,7 @@ Point d'entrée unique pour toutes les fonctionnalités :
     python cli.py classer rapport.pdf   # classe par le contenu, sans déplacer
     python cli.py scan                  # scanne le dossier utilisateur (lecture seule) : fichiers utiles KB + suivi perso
     python cli.py scan --dossier ~/Documents --usage kb --nouveaux --json
+    python cli.py scan --copier-inbox   # COPIE (jamais de déplacement) les fichiers trouvés vers l'inbox
     python cli.py chat "Bonjour"
     python cli.py translate --text "Hello" --lang en-fr
     python cli.py analyse --fichier rapport.pdf --sortie analyse.md
@@ -1327,16 +1328,22 @@ def cmd_scan(args) -> int:
                   taille_max_mo=args.taille_max, extensions=exts,
                   contenu=args.contenu, usage=args.usage,
                   nouveaux=args.nouveaux, verifier_kb=not args.no_kb)
+    copie = None
+    if args.copier_inbox:
+        from scan import copier_vers_inbox
+        copie = copier_vers_inbox(res.fichiers)
     chemin_catalog = None
     if not args.no_sauvegarde:
         chemin_catalog = sauvegarder_catalog(res)
+    d = res.to_dict()
+    if copie is not None:
+        d["copie"] = copie
     if args.rapport:
-        Path(args.rapport).write_text(json.dumps(res.to_dict(), indent=2, ensure_ascii=False),
+        Path(args.rapport).write_text(json.dumps(d, indent=2, ensure_ascii=False),
                                       encoding="utf-8")
     if args.json:
-        _print_json(res.to_dict())
+        _print_json(d)
         return 0
-    d = res.to_dict()
     print(f"--- SCAN {d['date']} : {len(d['racines'])} racine(s), "
           f"{d['nb_parcourus']} fichier(s) parcouru(s), {d['nb_trouves']} trouvé(s) "
           f"(usage={d['usage']}) ---")
@@ -1364,6 +1371,18 @@ def cmd_scan(args) -> int:
         print(ligne)
     if len(d["fichiers"]) > args.max:
         print(f"  ... et {len(d['fichiers']) - args.max} autre(s) (--max N ou --json pour tout voir)")
+    if copie is not None:
+        print(f"  → {len(copie['copies'])} fichier(s) COPIÉ(s) vers {copie['dossier']} "
+              f"(copie uniquement : originaux conservés, aucun déplacement ni suppression)")
+        for c in copie["copies"][:args.max]:
+            print(f"    {c['source']}  →  {c['destination']}")
+        for src, why in copie["ignores"][:args.max]:
+            print(f"    - {src} : {why}")
+        for e in copie["erreurs"][:10]:
+            print(f"    ! {e}", file=sys.stderr)
+    else:
+        print("  scan en lecture seule : aucun fichier copié ni déplacé "
+              "(--copier-inbox pour copier vers l'inbox)")
     if chemin_catalog:
         print(f"→ catalogue sauvegardé : {chemin_catalog} (prochain scan : --nouveaux)")
     return 0
@@ -2055,6 +2074,8 @@ def build_parser() -> argparse.ArgumentParser:
                    help="Ne pas vérifier quels fichiers sont déjà indexés dans la KB")
     p.add_argument("--no-sauvegarde", action="store_true",
                    help="Ne pas persister le catalogue du scan (~/.hermes_local/scan/scan.json)")
+    p.add_argument("--copier-inbox", action="store_true",
+                   help="Copier (shutil.copy2, JAMAIS déplacer/supprimer la source) les fichiers trouvés vers l'inbox (~/.hermes_local/inbox)")
     p.add_argument("--max", type=int, default=100,
                    help="Nombre max de fichiers affichés en mode texte (défaut: 100)")
     p.add_argument("--json", action="store_true")

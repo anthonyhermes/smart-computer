@@ -27,6 +27,11 @@ Le catalogue du dernier scan est persisté dans Config.SCAN_FILE
 (~/.hermes_local/scan/scan.json) : `nouveaux=True` (`--nouveaux`) ne
 rapporte que les fichiers apparus ou modifiés depuis le scan précédent.
 
+Sur choix explicite (`--copier-inbox`), les fichiers trouvés peuvent être
+COPIÉS (shutil.copy2) vers l'inbox (Config.INGEST_DIR) pour un futur
+`ingest` — JAMAIS déplacés ni supprimés : la source (y compris sur une clé
+USB ou un disque externe) reste intacte.
+
 Compatibilité : Python 3.12+, bibliothèque standard uniquement.
 """
 
@@ -34,6 +39,7 @@ import json
 import logging
 import os
 import re
+import shutil
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
@@ -285,3 +291,50 @@ def scanner(racines: Optional[List[Any]] = None,
                 })
     res.fichiers.sort(key=lambda f: ("kb" not in f["usages"], f["espace"], f["chemin"]))
     return res
+
+
+def copier_vers_inbox(fichiers: List[Dict[str, Any]], dossier_inbox=None) -> Dict[str, Any]:
+    """
+    COPIE (shutil.copy2 — jamais de déplacement ni de suppression de la source)
+    les fichiers trouvés vers l'inbox (Config.INGEST_DIR) pour un futur `ingest`.
+
+    Les fichiers .enc sont ignorés (déjà chiffrés au repos). Un fichier déjà
+    présent dans l'inbox (même taille + même mtime) n'est pas recopié ; en cas
+    de collision de nom, un suffixe __1, __2... est ajouté.
+    """
+    dest_dir = Path(dossier_inbox or Config.INGEST_DIR)
+    dest_dir.mkdir(parents=True, exist_ok=True)
+    copies: List[Dict[str, str]] = []
+    ignores: List[tuple] = []
+    erreurs: List[str] = []
+    for f in fichiers:
+        src = Path(f["chemin"])
+        if f.get("extension") == ".enc":
+            ignores.append((str(src), "déjà chiffré (.enc) : non copié vers l'inbox"))
+            continue
+        if not src.is_file():
+            erreurs.append(f"{src} : introuvable")
+            continue
+        try:
+            st = src.stat()
+        except OSError as e:
+            erreurs.append(f"{src} : {e}")
+            continue
+        dest = dest_dir / src.name
+        if dest.exists():
+            try:
+                if dest.stat().st_size == st.st_size and dest.stat().st_mtime == st.st_mtime:
+                    ignores.append((str(src), "déjà présent dans l'inbox"))
+                    continue
+            except OSError:
+                pass
+            i = 1
+            while dest.exists():
+                dest = dest_dir / f"{src.stem}__{i}{src.suffix}"
+                i += 1
+        try:
+            shutil.copy2(src, dest)  # copie uniquement : la source n'est jamais modifiée
+            copies.append({"source": str(src), "destination": str(dest)})
+        except OSError as e:
+            erreurs.append(f"{src} : {e}")
+    return {"dossier": str(dest_dir), "copies": copies, "ignores": ignores, "erreurs": erreurs}

@@ -253,3 +253,66 @@ def test_cli_scan_rapport_fichier(tmp_path):
     assert r.returncode == 0, r.stderr
     data = json.loads(rapport.read_text(encoding="utf-8"))
     assert data["nb_trouves"] == len(data["fichiers"]) > 0
+
+
+def test_copier_inbox_copie_mais_ne_supprime_rien(tmp_path, monkeypatch):
+    import scan
+    base = _patch_config(tmp_path, monkeypatch)
+    monkeypatch.setattr(Config, "INGEST_DIR", base / "inbox")
+    tree = tmp_path / "cle_usb"  # simule une clé USB
+    _arborescence(tree)
+
+    res = scan.scanner(racines=[tree], verifier_kb=False)
+    out = scan.copier_vers_inbox(res.fichiers)
+
+    # les originaux sont toujours là, intacts
+    assert (tree / "Documents" / "rapport_annuel.md").is_file()
+    assert (tree / "Notes" / "todo.txt").is_file()
+    assert (tree / "secret.txt.enc").is_file()
+    # les copies sont dans l'inbox
+    inbox = base / "inbox"
+    assert (inbox / "rapport_annuel.md").read_text(encoding="utf-8").startswith("# Rapport annuel")
+    assert (inbox / "todo.txt").is_file()
+    assert len(out["copies"]) == len(res.fichiers) - 1  # le .enc est ignoré
+    assert any(".enc" in src and "chiffr" in why for src, why in out["ignores"])
+    assert not (inbox / "secret.txt.enc").exists()
+
+    # re-copie : aucun doublon (même taille + même mtime -> ignoré)
+    out2 = scan.copier_vers_inbox(res.fichiers)
+    assert out2["copies"] == []
+    assert not (inbox / "rapport_annuel__1.md").exists()
+
+
+def test_cli_scan_sans_copier_inbox_ne_touche_rien(tmp_path):
+    tree = tmp_path / "cle_usb"
+    _arborescence(tree)
+    avant = {str(p): (p.stat().st_mtime_ns, p.stat().st_size) for p in tree.rglob("*") if p.is_file()}
+    r = _run_cli("scan", "--dossier", str(tree), "--no-kb", tmp_path=tmp_path)
+    assert r.returncode == 0, r.stderr
+    apres = {str(p): (p.stat().st_mtime_ns, p.stat().st_size) for p in tree.rglob("*") if p.is_file()}
+    assert avant == apres  # aucun fichier modifié/supprimé sur la "clé"
+    assert "lecture seule" in r.stdout
+    assert "aucun fichier copié ni déplacé" in r.stdout
+    inbox = tmp_path / "base" / "inbox"
+    assert not inbox.exists() or not any(inbox.iterdir())  # rien copié sans --copier-inbox
+    data = json.loads(_run_cli("scan", "--dossier", str(tree), "--no-kb", "--json", tmp_path=tmp_path).stdout)
+    assert "copie" not in data
+
+
+def test_cli_scan_copier_inbox_conserve_les_originaux(tmp_path):
+    tree = tmp_path / "cle_usb"
+    _arborescence(tree)
+    r = _run_cli("scan", "--dossier", str(tree), "--no-kb", "--copier-inbox", "--json", tmp_path=tmp_path)
+    assert r.returncode == 0, r.stderr
+    data = json.loads(r.stdout)
+    assert data["copie"]["dossier"].endswith("inbox")
+    dests = {c["destination"] for c in data["copie"]["copies"]}
+    assert any(d.endswith("rapport_annuel.md") for d in dests)
+    # originaux intacts sur la source
+    assert (tree / "Documents" / "rapport_annuel.md").is_file()
+    assert (tree / "secret.txt.enc").is_file()
+    # copie présente dans l'inbox
+    assert (tmp_path / "base" / "inbox" / "rapport_annuel.md").is_file()
+    assert "COPIÉ" not in r.stdout  # mode --json : pas de ligne humaine, juste le JSON
+    r2 = _run_cli("scan", "--dossier", str(tree), "--no-kb", "--copier-inbox", tmp_path=tmp_path)
+    assert "aucun déplacement ni suppression" in r2.stdout
