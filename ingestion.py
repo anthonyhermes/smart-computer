@@ -12,7 +12,8 @@ Un seul dossier d'entrée : Config.INGEST_DIR (~/.hermes_local/inbox).
        indicateur "sensible" (fiscal/banque/paie/médical)
     3. DÉPLACEMENT vers espace_pro/documents/<categorie>/ ou
        espace_prive/<categorie>/
-    4. INDEXATION dans la base de connaissances (sauf si sensible)
+    4. INDEXATION dans la base de connaissances (sauf si sensible) : collection
+       `hermes_kb_pro` ou `hermes_kb_prive` selon l'espace (ou collection explicite)
     5. CHIFFREMENT au repos (.enc, LocalCrypto) des fichiers sensibles
        (non indexés par défaut : kb add manuel si besoin)
 
@@ -202,12 +203,14 @@ def _destination(path: Path, espace: str, categorie: str) -> Path:
 
 def ingerer(dossier: Optional[Path] = None, dry_run: bool = False,
             indexer: bool = True, chiffrer_sensibles: bool = True,
-            use_ia: bool = True, collection: str = "hermes_kb",
+            use_ia: bool = True, collection: Optional[str] = None,
             crypto=None) -> List[ResultatTri]:
     """
     Traite tout le contenu du dossier d'ingestion (défaut : Config.INGEST_DIR).
 
     dry_run=True : classe et rapporte sans rien déplacer.
+    collection=None : routage par espace (hermes_kb_pro / hermes_kb_prive) ;
+    sinon collection explicite pour tous les fichiers non sensibles.
     """
     dossier = Path(dossier or DEFAULT_INGEST_DIR)
     resultats: List[ResultatTri] = []
@@ -215,10 +218,17 @@ def ingerer(dossier: Optional[Path] = None, dry_run: bool = False,
         logger.warning("Dossier d'ingestion inexistant : %s", dossier)
         return resultats
 
-    kb = None
-    if indexer:
+    kbs: Dict[str, Any] = {}
+
+    def _kb_pour(espace: str):
+        if not indexer:
+            return None
         from knowledge_base import KnowledgeBase
-        kb = KnowledgeBase(collection=collection)
+        from espaces import collection_pour_espace
+        col = collection or collection_pour_espace(espace)
+        if col not in kbs:
+            kbs[col] = KnowledgeBase(collection=col)
+        return kbs[col]
 
     for f in sorted(dossier.iterdir()):
         if not f.is_file() or f.name.startswith("."):
@@ -259,7 +269,8 @@ def ingerer(dossier: Optional[Path] = None, dry_run: bool = False,
         else:
             shutil.move(str(f), str(dest))
             res.destination = str(dest)
-            if indexer and kb is not None:
+            kb = _kb_pour(cls["espace"])
+            if kb is not None:
                 try:
                     kb.add_file(dest, metadata={"espace": cls["espace"],
                                                 "categorie": cls["categorie"]})

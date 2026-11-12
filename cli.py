@@ -4,6 +4,8 @@ CLI unifiée de Hermes Local.
 
 Point d'entrée unique pour toutes les fonctionnalités :
     python cli.py status
+    python cli.py init               # crée l'arborescence des espaces pro/privé
+    python cli.py espaces            # affiche l'arborescence (pro/privé + communs)
     python cli.py chat "Bonjour"
     python cli.py translate --text "Hello" --lang en-fr
     python cli.py analyse --fichier rapport.pdf --sortie analyse.md
@@ -36,6 +38,26 @@ def _print_json(data) -> None:
 
 def cmd_status(args) -> int:
     _print_json(ia_manager.get_status())
+    return 0
+
+
+def cmd_init(args) -> int:
+    from espaces import arborescence, creer_structure
+    crees = creer_structure(dry_run=args.dry_run)
+    if args.dry_run:
+        print(f"--- SIMULATION : {len(crees)} dossier(s) à créer ---")
+    else:
+        print(f"✓ {len(crees)} dossier(s) créé(s) (les autres existaient déjà)")
+    print(arborescence())
+    return 0
+
+
+def cmd_espaces(args) -> int:
+    from espaces import arborescence, dossiers
+    if args.json:
+        _print_json({g: [str(p) for p in lst] for g, lst in dossiers().items()})
+    else:
+        print(arborescence())
     return 0
 
 
@@ -140,6 +162,10 @@ def cmd_analyse(args) -> int:
 
 def _get_kb(args):
     from knowledge_base import KnowledgeBase
+    espace = getattr(args, "espace", None)
+    if espace:
+        from espaces import collection_pour_espace
+        return KnowledgeBase(collection=collection_pour_espace(espace))
     return KnowledgeBase(collection=args.collection)
 
 
@@ -1153,6 +1179,14 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("status", help="État des services (Ollama, Argos, Mistral, cache)")
     p.set_defaults(func=cmd_status)
 
+    p = sub.add_parser("init", help="Créer l'arborescence des espaces pro/privé sous ~/.hermes_local")
+    p.add_argument("--dry-run", action="store_true", help="Afficher sans rien créer")
+    p.set_defaults(func=cmd_init)
+
+    p = sub.add_parser("espaces", help="Afficher l'arborescence des espaces pro/privé")
+    p.add_argument("--json", action="store_true")
+    p.set_defaults(func=cmd_espaces)
+
     p = sub.add_parser("chat", help="Discuter avec le modèle local")
     p.add_argument("message")
     p.add_argument("--system", help="Prompt système")
@@ -1222,6 +1256,9 @@ def build_parser() -> argparse.ArgumentParser:
     kb_clear = kb_sub.add_parser("clear", help="Vider la base")
     kb_clear.add_argument("--collection", default="hermes_kb")
     kb_clear.set_defaults(func=cmd_kb_clear)
+    for _sp in (kb_add, kb_search, kb_ask, kb_stats, kb_list, kb_rm, kb_dedup, kb_clear):
+        _sp.add_argument("--espace", choices=["pro", "prive"],
+                         help="Raccourci collection : pro=hermes_kb_pro, prive=hermes_kb_prive")
 
     p = sub.add_parser("taches", help="Gestionnaire de tâches (espace privé)")
     t_sub = p.add_subparsers(dest="taches_cmd", required=True)
@@ -1747,7 +1784,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--no-index", action="store_true", help="Ne pas indexer dans la KB")
     p.add_argument("--no-chiffrer", action="store_true", help="Ne pas chiffrer les fichiers sensibles")
     p.add_argument("--no-ia", action="store_true", help="Classement par mots-clés uniquement (pas d'appel modèle)")
-    p.add_argument("--collection", default="hermes_kb")
+    p.add_argument("--collection", default=None,
+                   help="Collection KB explicite (défaut: hermes_kb_pro / hermes_kb_prive selon l'espace)")
     p.add_argument("--json", action="store_true")
     p.set_defaults(func=cmd_ingest)
 
