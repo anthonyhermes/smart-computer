@@ -235,6 +235,12 @@ Toutes les fonctionnalités passent par `cli.py` :
 # État des services
 python cli.py status
 
+# Structure des espaces pro/privé
+python cli.py init               # crée l'arborescence sous ~/.hermes_local (idempotent)
+python cli.py init --dry-run     # affiche sans rien créer
+python cli.py espaces            # affiche l'arborescence (pro/privé + communs)
+python cli.py espaces --json
+
 # Chat avec le modèle local
 python cli.py chat "Explique la photosynthèse"
 
@@ -350,6 +356,11 @@ correspondance, le fichier part en `prive/autres` (défaut sûr).
 Le scheduler peut traiter l'inbox automatiquement :
 `python cli.py scheduler add-recurrent quotidien ingest_dossier` (sans paramètre
 = inbox par défaut, tri complet).
+
+L'indexation se fait dans une **collection KB séparée par espace**
+(`hermes_kb_pro` / `hermes_kb_prive`) : rechercher côté pro avec
+`python cli.py kb search "..." --espace pro` (ou `--collection hermes_kb_pro`).
+`python cli.py ingest --collection ma_col` force une collection unique.
 
 ### 1. Utilisation basique
 
