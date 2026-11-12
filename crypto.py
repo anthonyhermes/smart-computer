@@ -129,6 +129,30 @@ class LocalCrypto:
     def _looks_hex_password(token: str) -> bool:
         return len(token) > 64 and all(c in "0123456789abcdefABCDEF" for c in token)
 
+    def encrypt_bytes(self, data: bytes, password: Optional[str] = None) -> bytes:
+        """Chiffre des octets (binaire sûr). Retourne le token Fernet (bytes)."""
+        if password:
+            salt = os.urandom(SALT_SIZE)
+            token = self._fernet_for_password(password, salt).encrypt(data)
+            return PASSWORD_MAGIC + salt + token
+        return self._fernet.encrypt(data)
+
+    def decrypt_bytes(self, token: bytes, password: Optional[str] = None) -> bytes:
+        """Déchiffre des octets produits par encrypt_bytes (clé maître ou mot de passe)."""
+        try:
+            if token.startswith(PASSWORD_MAGIC):
+                salt = token[len(PASSWORD_MAGIC):len(PASSWORD_MAGIC) + SALT_SIZE]
+                body = token[len(PASSWORD_MAGIC) + SALT_SIZE:]
+                pwd = password or self._password
+                if not pwd:
+                    raise CryptoError("Mot de passe requis pour déchiffrer")
+                return self._fernet_for_password(pwd, salt).decrypt(body)
+            return self._fernet.decrypt(token)
+        except self._InvalidToken as e:
+            raise CryptoError("Déchiffrement impossible (mauvaise clé ou données altérées)") from e
+        except (ValueError, TypeError) as e:
+            raise CryptoError(f"Token invalide : {e}") from e
+
     def encrypt_file(self, src, dst=None, password: Optional[str] = None) -> Path:
         """Chiffre un fichier. dst défaut : src + '.enc'. Permissions 600."""
         src = Path(src)

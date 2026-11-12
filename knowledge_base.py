@@ -71,15 +71,52 @@ def chunk_text(text: str, chunk_size: int = CHUNK_SIZE,
     return chunks
 
 
+IMAGE_SUFFIXES = (".png", ".jpg", ".jpeg", ".tiff", ".bmp", ".webp")
+
+
+def _ocr_image_bytes(image_bytes: bytes, lang: str = "fra+eng") -> str:
+    """OCR d'une image (octets) via pytesseract, import lazy."""
+    try:
+        import pytesseract
+        from PIL import Image
+        import io
+    except ImportError as e:
+        raise RuntimeError(
+            "OCR indisponible : uv pip install pytesseract Pillow (+ binaire tesseract)"
+        ) from e
+    image = Image.open(io.BytesIO(image_bytes))
+    return pytesseract.image_to_string(image, lang=lang)
+
+
+def _ocr_pdf(path: Path, lang: str = "fra+eng") -> str:
+    """OCR d'un PDF scanné : rendu des pages en image puis tesseract (lazy)."""
+    import pymupdf
+    doc = pymupdf.open(str(path))
+    textes = []
+    for page in doc.pages:
+        pix = page.get_pixmap(dpi=200)
+        textes.append(_ocr_image_bytes(pix.tobytes("png"), lang=lang))
+    return "\n".join(textes)
+
+
 def extract_text_from_file(path: Path) -> str:
-    """Extrait le texte d'un fichier selon son extension (imports lazy)."""
+    """Extrait le texte d'un fichier selon son extension (imports lazy).
+
+    PDF : couche texte d'abord, OCR (tesseract) si le PDF est scanné.
+    Images (png/jpg/...) : OCR direct.
+    """
     path = Path(path)
     suffix = path.suffix.lower()
 
     if suffix == ".pdf":
         import pymupdf
         doc = pymupdf.open(str(path))
-        return "\n".join(page.get_text() for page in doc.pages)
+        texte = "\n".join(page.get_text() for page in doc.pages)
+        if texte.strip():
+            return texte
+        return _ocr_pdf(path)
+    if suffix in IMAGE_SUFFIXES:
+        return _ocr_image_bytes(path.read_bytes())
     if suffix == ".docx":
         import docx
         doc = docx.Document(str(path))

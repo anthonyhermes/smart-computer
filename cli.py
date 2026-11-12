@@ -40,9 +40,31 @@ def cmd_status(args) -> int:
 
 
 def cmd_chat(args) -> int:
-    messages = [{"role": "user", "content": args.message}]
+    from memoire import MemoireManager
+    from sessions import SessionManager, SessionError
+
+    messages = []
+    session_id = args.session
+    if args.new_session or not session_id:
+        session = SessionManager().create(name=args.message[:40])
+        session_id = session["id"]
+        print(f"[session: {session_id}]", file=sys.stderr)
+    else:
+        try:
+            messages = SessionManager().messages(session_id, roles=["system", "user", "assistant"])
+        except SessionError:
+            print(f"Session {session_id} introuvable, nouvelle session créée.", file=sys.stderr)
+            session_id = SessionManager().create(name=args.message[:40])["id"]
+            print(f"[session: {session_id}]", file=sys.stderr)
+
     if args.system:
         messages.insert(0, {"role": "system", "content": args.system})
+    if args.memoire:
+        ctx = MemoireManager().context_for(args.message)
+        if ctx:
+            messages.insert(0, {"role": "system", "content": ctx})
+    messages.append({"role": "user", "content": args.message})
+
     response, source = ia_manager.chat(
         messages,
         model=args.model,
@@ -52,9 +74,12 @@ def cmd_chat(args) -> int:
     if response is None:
         print("Échec : aucun service disponible (Ollama arrêté, pas de clé API).", file=sys.stderr)
         return 1
+    sm = SessionManager()
+    sm.append(session_id, "user", args.message)
+    sm.append(session_id, "assistant", response)
     print(response)
     if args.verbose:
-        print(f"\n[source: {source}]", file=sys.stderr)
+        print(f"\n[source: {source}, session: {session_id}]", file=sys.stderr)
     return 0
 
 
@@ -306,6 +331,769 @@ def cmd_decrypt(args) -> int:
     return 0
 
 
+def cmd_serve(args) -> int:
+    from server import run_server
+    run_server(port=args.port)
+    return 0
+
+
+def cmd_search(args) -> int:
+    from recherche import search_all
+    results = search_all(args.requete, top_k=args.top_k)
+    if args.json:
+        _print_json(results)
+        return 0
+    if not results:
+        print("Aucun résultat.")
+        return 0
+    for r in results:
+        print(f"[{r['score']:.3f}] ({r['source']}) {r['ref']}")
+        print(f"  {r['text'][:300]}{'...' if len(r['text']) > 300 else ''}\n")
+    return 0
+
+
+def _get_memoire(args):
+    from memoire import MemoireManager
+    return MemoireManager(db_path=getattr(args, "db", None))
+
+
+def cmd_memoire_add(args) -> int:
+    m = _get_memoire(args).remember(args.texte, categorie=args.categorie,
+                                    importance=args.importance, tags=args.tag or [],
+                                    indexer=not args.no_index)
+    print(f"✓ Mémorisé [{m.id}] ({m.categorie}, importance {m.importance}) : {m.texte}")
+    return 0
+
+
+def cmd_memoire_recall(args) -> int:
+    results = _get_memoire(args).recall(args.requete, top_k=args.top_k)
+    if args.json:
+        _print_json(results)
+        return 0
+    if not results:
+        print("Aucune mémoire pertinente.")
+        return 0
+    for m in results:
+        print(f"[{m['score']:.3f}] ({m['mode']}) [{m['id']}] [{m['categorie']}] {m['texte']}")
+    return 0
+
+
+def cmd_memoire_list(args) -> int:
+    mems = _get_memoire(args).list(categorie=args.categorie)
+    for m in mems:
+        print(f"[{m.id}] ({m.categorie}, imp. {m.importance}) {m.texte}")
+    return 0
+
+
+def cmd_memoire_forget(args) -> int:
+    ok = _get_memoire(args).forget(args.id)
+    print("Oublié." if ok else f"Mémoire {args.id} introuvable.", file=sys.stderr if not ok else sys.stdout)
+    return 0 if ok else 1
+
+
+def cmd_memoire_stats(args) -> int:
+    _print_json(_get_memoire(args).stats())
+    return 0
+
+
+def _get_sessions(args):
+    from sessions import SessionManager
+    return SessionManager(sessions_dir=getattr(args, "dir", None))
+
+
+def cmd_sessions_list(args) -> int:
+    for s in _get_sessions(args).list():
+        print(f"[{s['id']}] {s['name'] or '-'} — {s['messages']} message(s), créé le {s['created_at']}")
+    return 0
+
+
+def cmd_sessions_show(args) -> int:
+    msgs = _get_sessions(args).messages(args.id)
+    for m in msgs:
+        print(f"{m['role']:>9}: {m['content']}")
+    return 0
+
+
+def cmd_sessions_rm(args) -> int:
+    ok = _get_sessions(args).delete(args.id)
+    print("Session supprimée." if ok else f"Session {args.id} introuvable.")
+    return 0 if ok else 1
+
+
+def _get_scheduler(args):
+    from scheduler import Scheduler
+    return Scheduler(jobs_file=getattr(args, "db", None))
+
+
+def cmd_scheduler_add_rappel(args) -> int:
+    job = _get_scheduler(args).add_rappel(args.quand, args.message)
+    print(f"✓ Rappel [{job['id']}] le {job['quand']} : {job['message']}")
+    return 0
+
+
+def cmd_scheduler_add_recurrent(args) -> int:
+    import json as _json
+    params = _json.loads(args.params) if args.params else {}
+    job = _get_scheduler(args).add_recurrent(args.frequence, args.action, params)
+    print(f"✓ Job récurrent [{job['id']}] {job['frequence']} → {job['action']}")
+    return 0
+
+
+def cmd_scheduler_add_echeances(args) -> int:
+    job = _get_scheduler(args).add_echeances(horizon_heures=args.horizon)
+    print(f"✓ Job échéances [{job['id']}] (horizon {job['horizon_heures']}h)")
+    return 0
+
+
+def cmd_scheduler_list(args) -> int:
+    for j in _get_scheduler(args).list():
+        statut = "actif" if j.get("actif", True) else "inactif"
+        if j["type"] == "rappel":
+            print(f"[{j['id']}] ({statut}) rappel le {j['quand']} : {j['message']}")
+        elif j["type"] == "recurrent":
+            print(f"[{j['id']}] ({statut}) {j['frequence']} → {j['action']} {j.get('params', {})}")
+        else:
+            print(f"[{j['id']}] ({statut}) échéances (horizon {j.get('horizon_heures', 24)}h)")
+    return 0
+
+
+def cmd_scheduler_rm(args) -> int:
+    ok = _get_scheduler(args).rm(args.id)
+    print("Job supprimé." if ok else f"Job {args.id} introuvable.")
+    return 0 if ok else 1
+
+
+def cmd_scheduler_run(args) -> int:
+    notifs = _get_scheduler(args).run_due()
+    if not notifs:
+        print("Aucun job à exécuter.")
+    for n in notifs:
+        print(f"🔔 [{n['ts']}] {n['titre']} : {n['message']}")
+    return 0
+
+
+def cmd_scheduler_notifs(args) -> int:
+    for n in _get_scheduler(args).notifications(limit=args.limit):
+        print(f"[{n['ts']}] {n['titre']} : {n['message']}")
+    return 0
+
+
+def cmd_skills_list(args) -> int:
+    from skills import list_skills
+    skills = list_skills(inclure_write=args.all)
+    if args.json:
+        _print_json(skills)
+        return 0
+    for s in skills:
+        marque = " (écriture)" if s["write"] else ""
+        params = ", ".join(f"{k}:{v}" for k, v in s["params"].items())
+        print(f"- {s['nom']}{marque} — {s['description']} [{params}]")
+    return 0
+
+
+def cmd_skills_run(args) -> int:
+    import json as _json
+    from skills import run_skill, SkillsError
+    params = _json.loads(args.params) if args.params else {}
+    try:
+        res = run_skill(args.nom, params, allow_write=not args.no_write)
+    except SkillsError as e:
+        print(f"Erreur : {e}", file=sys.stderr)
+        return 1
+    _print_json(res)
+    return 0
+
+
+def cmd_run_code(args) -> int:
+    from sandbox import run_code, run_file
+    if args.fichier:
+        res = run_file(args.fichier, timeout=args.timeout, allow_network=args.allow_network)
+    else:
+        res = run_code(args.code or "", timeout=args.timeout, allow_network=args.allow_network)
+    if res.get("stdout"):
+        print(res["stdout"], end="")
+    if res.get("stderr"):
+        print(res["stderr"], file=sys.stderr, end="")
+    if args.json:
+        _print_json({k: v for k, v in res.items() if k not in ("stdout", "stderr")})
+    return 0 if res.get("ok") else 1
+
+
+def cmd_web_fetch(args) -> int:
+    from web import fetch_url
+    try:
+        texte = fetch_url(args.url, local_only=args.local_only)
+    except ValueError as e:
+        print(f"Erreur : {e}", file=sys.stderr)
+        return 2
+    if args.sortie:
+        Path(args.sortie).write_text(texte, encoding="utf-8")
+        print(f"Texte extrait sauvegardé dans {args.sortie} ({len(texte)} caractères)")
+    else:
+        print(texte[:args.max])
+    return 0
+
+
+def cmd_web_search(args) -> int:
+    from web import search_web
+    try:
+        results = search_web(args.query, max_results=args.max, local_only=args.local_only)
+    except ValueError as e:
+        print(f"Erreur : {e}", file=sys.stderr)
+        return 2
+    for r in results:
+        print(f"- {r['titre']}\n  {r['url']}")
+    return 0
+
+
+def cmd_web_resume(args) -> int:
+    from web import summarize_url
+    resume, source, url = summarize_url(args.url, local_only=args.local_only)
+    if resume is None:
+        print(f"Résumé indisponible (source: {source}).", file=sys.stderr)
+        return 1
+    print(resume)
+    print(f"\n[source: {source}] {url}", file=sys.stderr)
+    return 0
+
+
+def _get_agenda(args):
+    from agenda import AgendaManager
+    return AgendaManager(db_path=getattr(args, "db", None))
+
+
+def cmd_agenda_add(args) -> int:
+    ev = _get_agenda(args).add(titre=args.titre, debut=args.debut, fin=args.fin,
+                               description=args.description or "", lieu=args.lieu or "",
+                               tags=args.tag or [], rappel_minutes=args.rappel)
+    print(f"✓ Événement [{ev.id}] {ev.titre} — {ev.debut}")
+    return 0
+
+
+def cmd_agenda_list(args) -> int:
+    evs = _get_agenda(args).list(debut=args.depuis, fin=args.jusqua)
+    if not evs:
+        print("Aucun événement.")
+        return 0
+    for e in evs:
+        ligne = f"[{e.id}] {e.debut} → {e.fin or '-'} : {e.titre}"
+        if e.lieu:
+            ligne += f" ({e.lieu})"
+        print(ligne)
+    return 0
+
+
+def cmd_agenda_next(args) -> int:
+    evs = _get_agenda(args).prochains(jours=args.jours)
+    if not evs:
+        print(f"Aucun événement dans les {args.jours} prochains jours.")
+        return 0
+    for e in evs:
+        print(f"- {e.debut} : {e.titre}" + (f" ({e.lieu})" if e.lieu else ""))
+    return 0
+
+
+def cmd_agenda_rm(args) -> int:
+    ok = _get_agenda(args).delete(args.id)
+    print("Événement supprimé." if ok else f"Événement {args.id} introuvable.")
+    return 0 if ok else 1
+
+
+def cmd_agenda_ics_export(args) -> int:
+    path = _get_agenda(args).export_ics(args.sortie)
+    print(f"Export iCalendar : {path}")
+    return 0
+
+
+def cmd_agenda_ics_import(args) -> int:
+    n = _get_agenda(args).import_ics(args.fichier)
+    print(f"{n} événement(s) importé(s).")
+    return 0
+
+
+def _get_projets(args):
+    from projets import ProjectManager
+    return ProjectManager(db_path=getattr(args, "db", None))
+
+
+def cmd_projets_add(args) -> int:
+    p = _get_projets(args).add(args.nom, description=args.description or "",
+                               client=args.client or "", tags=args.tag or [],
+                               budget_prevu=args.budget or 0.0)
+    print(f"✓ Projet [{p.id}] {p.nom}")
+    return 0
+
+
+def cmd_projets_list(args) -> int:
+    for p in _get_projets(args).list(statut=args.statut):
+        print(f"[{p.id}] {p.nom} ({p.statut})" + (f" — client: {p.client}" if p.client else ""))
+    return 0
+
+
+def cmd_projets_show(args) -> int:
+    pm = _get_projets(args)
+    s = pm.stats(args.id)
+    if not s:
+        print(f"Projet {args.id} introuvable.", file=sys.stderr)
+        return 1
+    _print_json(s)
+    p = pm.get(args.id)
+    for colonne, taches in p.colonnes.items():
+        if taches:
+            print(f"\n{colonne}:")
+            for t in taches:
+                print(f"  - {t}")
+    return 0
+
+
+def cmd_projets_rm(args) -> int:
+    ok = _get_projets(args).delete(args.id)
+    print("Projet supprimé." if ok else f"Projet {args.id} introuvable.")
+    return 0 if ok else 1
+
+
+def cmd_projets_task(args) -> int:
+    p = _get_projets(args).add_task(args.id, args.titre, colonne=args.colonne)
+    if not p:
+        print(f"Projet {args.id} introuvable.", file=sys.stderr)
+        return 1
+    print(f"✓ Tâche '{args.titre}' ajoutée dans {args.colonne} [{p.id} {p.nom}]")
+    return 0
+
+
+def cmd_projets_move(args) -> int:
+    p = _get_projets(args).move_task(args.id, args.titre, args.vers)
+    if not p:
+        print("Tâche ou projet introuvable.", file=sys.stderr)
+        return 1
+    print(f"✓ '{args.titre}' déplacée vers {args.vers}")
+    return 0
+
+
+def cmd_projets_jalon(args) -> int:
+    p = _get_projets(args).add_jalon(args.id, args.titre, args.echeance or "")
+    if not p:
+        print(f"Projet {args.id} introuvable.", file=sys.stderr)
+        return 1
+    print(f"✓ Jalon '{args.titre}' ajouté [{p.id}]")
+    return 0
+
+
+def cmd_projets_budget(args) -> int:
+    p = _get_projets(args).update(args.id, budget_prevu=args.prevu, depense=args.depense)
+    if not p:
+        print(f"Projet {args.id} introuvable.", file=sys.stderr)
+        return 1
+    print(f"✓ Budget [{p.id}] prévu={p.budget_prevu:.2f} dépensé={p.depense:.2f} reste={p.budget_prevu - p.depense:.2f}")
+    return 0
+
+
+def _get_contacts(args):
+    from contacts import ContactManager
+    return ContactManager(db_path=getattr(args, "db", None))
+
+
+def cmd_contacts_add(args) -> int:
+    c = _get_contacts(args).add(nom=args.nom, prenom=args.prenom or "", email=args.email or "",
+                                telephone=args.tel or "", societe=args.societe or "",
+                                fonction=args.fonction or "", notes=args.notes or "",
+                                tags=args.tag or [])
+    print(f"✓ Contact [{c.id}] {c.prenom} {c.nom}")
+    return 0
+
+
+def cmd_contacts_list(args) -> int:
+    for c in _get_contacts(args).list(tag=args.tag, societe=args.societe):
+        print(f"[{c.id}] {c.prenom} {c.nom} — {c.societe} {c.email} {c.telephone}")
+    return 0
+
+
+def cmd_contacts_search(args) -> int:
+    results = _get_contacts(args).search(args.query)
+    if args.json:
+        _print_json(results)
+        return 0
+    for c in results:
+        print(f"[{c['_score']:.2f}] [{c['id']}] {c['prenom']} {c['nom']} — {c['societe']} {c['email']}")
+    return 0
+
+
+def cmd_contacts_rm(args) -> int:
+    ok = _get_contacts(args).delete(args.id)
+    print("Contact supprimé." if ok else f"Contact {args.id} introuvable.")
+    return 0 if ok else 1
+
+
+def cmd_ner(args) -> int:
+    from ner import extract_entities
+    if args.fichier:
+        from knowledge_base import extract_text_from_file
+        texte = extract_text_from_file(Path(args.fichier))
+    else:
+        texte = args.texte or ""
+    res = extract_entities(texte, use_ia=not args.no_ia)
+    _print_json(res)
+    return 0
+
+
+def cmd_vision(args) -> int:
+    from vision import describe_image
+    texte, source = describe_image(args.image, prompt=args.prompt or "Décris cette image en détail.")
+    if texte is None:
+        print("Vision locale indisponible (Ollama arrêté ?).", file=sys.stderr)
+        return 1
+    print(texte)
+    print(f"\n[source: {source}]", file=sys.stderr)
+    return 0
+
+
+def cmd_diff(args) -> int:
+    from diff_docs import compare_files, compare_texts
+    if args.fichier_a and args.fichier_b:
+        res = compare_files(args.fichier_a, args.fichier_b, use_ia=not args.no_ia)
+    else:
+        res = compare_texts(args.texte_a or "", args.texte_b or "", use_ia=not args.no_ia)
+    if args.json:
+        _print_json(res)
+        return 0
+    print(f"Ajouts : {res['nb_ajouts']} ligne(s), suppressions : {res['nb_suppressions']} ligne(s)")
+    if res.get("resume_ia"):
+        print(f"\nRésumé des changements :\n{res['resume_ia']}")
+    if args.diff:
+        print(f"\n{res['diff']}")
+    return 0
+
+
+def cmd_gen_list(args) -> int:
+    from generation_docs import list_templates
+    for t in list_templates():
+        print(f"- {t}")
+    return 0
+
+
+def cmd_gen_template(args) -> int:
+    from generation_docs import render_template, generer_document, _vars_from_option
+    texte = render_template(args.nom, **_vars_from_option(args.vars or ""))
+    if args.sortie:
+        path = generer_document(args.nom, args.sortie, **_vars_from_option(args.vars or ""))
+        print(f"Document généré : {path}")
+    else:
+        print(texte)
+    return 0
+
+
+def cmd_gen_pdf(args) -> int:
+    from generation_docs import markdown_to_pdf
+    path = markdown_to_pdf(Path(args.fichier).read_text(encoding="utf-8"), args.sortie)
+    print(f"PDF généré : {path}")
+    return 0
+
+
+def cmd_mail_lire(args) -> int:
+    from mails import resumer_mail
+    res = resumer_mail(args.fichier, extraire_actions=args.actions)
+    if args.json:
+        _print_json(res)
+        return 0
+    print(f"Sujet : {res['sujet']}\nDe : {res['de']}\nDate : {res['date']}\n")
+    print(f"Résumé :\n{res['resume']}\n")
+    if res["actions"]:
+        print("Actions extraites :")
+        for a in res["actions"]:
+            print(f"  - [{a['id']}] {a['titre']}")
+    return 0
+
+
+def _get_vault(args):
+    from vault import Vault
+    return Vault(db_path=getattr(args, "db", None))
+
+
+def cmd_vault_add(args) -> int:
+    from vault import VaultError
+    try:
+        e = _get_vault(args).add(args.nom, login=args.login or "", mot_de_passe=args.password,
+                                 url=args.url or "", notes=args.notes or "", tags=args.tag or [])
+    except VaultError as e:
+        print(f"Erreur : {e}", file=sys.stderr)
+        return 1
+    print(f"✓ Entrée [{e['id']}] {e['nom']}" + (" (mot de passe généré)" if e.get("mot_de_passe_genere") else ""))
+    return 0
+
+
+def cmd_vault_get(args) -> int:
+    from vault import VaultError
+    try:
+        e = _get_vault(args).get(args.id)
+    except VaultError as ex:
+        print(f"Erreur : {ex}", file=sys.stderr)
+        return 1
+    _print_json(e)
+    return 0
+
+
+def cmd_vault_list(args) -> int:
+    for e in _get_vault(args).list():
+        print(f"[{e['id']}] {e['nom']} — login: {e['login'] or '-'} url: {e['url'] or '-'}")
+    return 0
+
+
+def cmd_vault_search(args) -> int:
+    for e in _get_vault(args).search(args.query):
+        print(f"[{e['_score']:.2f}] [{e['id']}] {e['nom']} {e['url']}")
+    return 0
+
+
+def cmd_vault_rm(args) -> int:
+    ok = _get_vault(args).delete(args.id)
+    print("Entrée supprimée." if ok else f"Entrée {args.id} introuvable.")
+    return 0 if ok else 1
+
+
+def cmd_vault_gen(args) -> int:
+    from vault import generer_mot_de_passe
+    print(generer_mot_de_passe(args.longueur))
+    return 0
+
+
+def cmd_backup_run(args) -> int:
+    from backup import backup
+    res = backup(dest=args.dest)
+    print(f"✓ Sauvegarde chiffrée : {res['fichiers']} fichier(s), {res['taille_octets']} octets → {res['dossier']}")
+    return 0
+
+
+def cmd_backup_list(args) -> int:
+    from backup import list_backups
+    for b in list_backups(args.dest):
+        print(f"- {b['dossier']} ({b['date']}, {b['fichiers']} fichier(s))")
+    return 0
+
+
+def cmd_backup_restore(args) -> int:
+    from backup import restore
+    res = restore(args.dossier, target=args.cible)
+    print(f"✓ {res['restaures']} fichier(s) restauré(s) vers {res['cible']}")
+    for e in res["erreurs"]:
+        print(f"  ⚠ {e}", file=sys.stderr)
+    return 0 if not res["erreurs"] else 1
+
+
+def _get_finances(args):
+    from finances import Finances
+    return Finances(db_path=getattr(args, "db", None))
+
+
+def cmd_finances_add(args) -> int:
+    t = _get_finances(args).add(date_str=args.date, montant=args.montant,
+                                categorie=args.categorie or "autre",
+                                description=args.description or "",
+                                compte=args.compte or "courant", tags=args.tag or [])
+    print(f"✓ [{t.id}] {t.date} {t.montant:+.2f} ({t.categorie}) {t.description}")
+    return 0
+
+
+def cmd_finances_list(args) -> int:
+    for t in _get_finances(args).list(mois=args.mois, categorie=args.categorie):
+        print(f"[{t.id}] {t.date} {t.montant:+.2f} — {t.categorie} : {t.description}")
+    return 0
+
+
+def cmd_finances_import(args) -> int:
+    n = _get_finances(args).import_csv(args.fichier, compte=args.compte or "courant")
+    print(f"{n} transaction(s) importée(s).")
+    return 0
+
+
+def cmd_finances_budget(args) -> int:
+    _get_finances(args).set_budget(args.mois, args.montant)
+    print(f"✓ Budget {args.mois} = {args.montant:.2f}")
+    return 0
+
+
+def cmd_finances_stats(args) -> int:
+    _print_json(_get_finances(args).stats_mois(args.mois))
+    return 0
+
+
+def _get_habitudes(args):
+    from habitudes import Habitudes
+    return Habitudes(db_path=getattr(args, "db", None))
+
+
+def cmd_habitudes_add(args) -> int:
+    h = _get_habitudes(args).add(args.nom, frequence=args.frequence, objectif=args.objectif or "")
+    print(f"✓ Habitude [{h.id}] {h.nom} ({h.frequence})")
+    return 0
+
+
+def cmd_habitudes_list(args) -> int:
+    for h in _get_habitudes(args).list():
+        print(f"[{h.id}] {h.nom} ({h.frequence})" + (f" — objectif: {h.objectif}" if h.objectif else ""))
+    return 0
+
+
+def cmd_habitudes_check(args) -> int:
+    h = _get_habitudes(args).check(args.id, date_str=args.date, ok=not args.ko)
+    if not h:
+        print(f"Habitude {args.id} introuvable.", file=sys.stderr)
+        return 1
+    quand = args.date or "aujourd'hui"
+    print(f"✓ [{h.id}] {h.nom} cochée pour {quand}")
+    return 0
+
+
+def cmd_habitudes_streak(args) -> int:
+    print(f"Streak : {_get_habitudes(args).streak(args.id)} jour(s) consécutifs")
+    return 0
+
+
+def cmd_habitudes_stats(args) -> int:
+    _print_json(_get_habitudes(args).stats())
+    return 0
+
+
+def cmd_journal_ecrire(args) -> int:
+    from habitudes import journal_ecrire
+    texte = args.texte if args.texte else Path(args.fichier).read_text(encoding="utf-8")
+    path = journal_ecrire(texte, date_str=args.date, journal_dir=getattr(args, "dir", None))
+    print(f"✓ Entrée de journal chiffrée : {path}")
+    return 0
+
+
+def cmd_journal_lire(args) -> int:
+    from habitudes import journal_lire
+    try:
+        print(journal_lire(args.fichier))
+    except ValueError as e:
+        print(f"Erreur : {e}", file=sys.stderr)
+        return 1
+    return 0
+
+
+def cmd_journal_list(args) -> int:
+    from habitudes import journal_list
+    for d in journal_list(getattr(args, "dir", None)):
+        print(f"- {d}")
+    return 0
+
+
+def _get_veille(args):
+    from veille import Veille
+    return Veille(db_path=getattr(args, "db", None))
+
+
+def cmd_veille_flux(args) -> int:
+    from veille import fetch_flux
+    for item in fetch_flux(args.url, max_items=args.max):
+        print(f"- {item['titre']}\n  {item['lien']} ({item['date']})\n  {item['resume'][:200]}")
+    return 0
+
+
+def cmd_veille_signet(args) -> int:
+    s = _get_veille(args).ajouter_signet(args.url, titre=args.titre,
+                                         tags=args.tag or [], resumer=not args.no_resume)
+    print(f"✓ Signet [{s['id']}] {s['titre']} — {s['url']}")
+    if s.get("resume"):
+        print(f"  Résumé : {s['resume'][:300]}")
+    return 0
+
+
+def cmd_veille_list(args) -> int:
+    for s in _get_veille(args).list(tag=args.tag):
+        print(f"[{s['id']}] {s['titre']} — {s['url']} ({s['date'][:10]})")
+    return 0
+
+
+def cmd_veille_rm(args) -> int:
+    ok = _get_veille(args).supprimer(args.id)
+    print("Signet supprimé." if ok else f"Signet {args.id} introuvable.")
+    return 0 if ok else 1
+
+
+def cmd_veille_kb(args) -> int:
+    n = _get_veille(args).ingest_kb(collection=args.collection)
+    print(f"{n} signet(s) ingéré(s) dans la base '{args.collection}'.")
+    return 0
+
+
+def cmd_voix_transcrire(args) -> int:
+    from voix import transcrire
+    texte = transcrire(args.audio, modele=args.modele)
+    if texte is None:
+        print("STT indisponible (installer whisper localement).", file=sys.stderr)
+        return 1
+    print(texte)
+    return 0
+
+
+def cmd_voix_dire(args) -> int:
+    from voix import synthetiser
+    path = synthetiser(args.texte, sortie=args.sortie)
+    if path is None:
+        print("TTS indisponible (installer espeak-ng ou piper localement).", file=sys.stderr)
+        return 1
+    print(f"Audio généré : {path}" if args.sortie else "Lecture lancée.")
+    return 0
+
+
+def cmd_voix_dispo(args) -> int:
+    from voix import disponibilite
+    _print_json(disponibilite())
+    return 0
+
+
+def cmd_import_obsidian(args) -> int:
+    from imports import import_markdown
+    n = import_markdown(args.dossier, dest=args.dest)
+    print(f"{n} note(s) importée(s) vers {args.dest or 'les notes privées'}.")
+    return 0
+
+
+def cmd_import_todoist(args) -> int:
+    from imports import import_todoist_json
+    creees = import_todoist_json(args.fichier)
+    print(f"{len(creees)} tâche(s) importée(s) :")
+    for t in creees:
+        print(f"  - [{t.id}] {t.titre}")
+    return 0
+
+
+def cmd_import_csv(args) -> int:
+    from imports import import_csv_taches
+    creees = import_csv_taches(args.fichier, sep=args.sep)
+    print(f"{len(creees)} tâche(s) importée(s).")
+    return 0
+
+
+def cmd_dashboard(args) -> int:
+    from dashboard import metrics
+    _print_json(metrics())
+    return 0
+
+
+def cmd_dashboard_hebdo(args) -> int:
+    from dashboard import rapport_hebdo
+    texte = rapport_hebdo(sortie=Path(args.sortie) if args.sortie else None)
+    print(texte)
+    return 0
+
+
+def cmd_relecture(args) -> int:
+    from relecture import relire, liste_changements
+    texte = args.texte if args.texte else Path(args.fichier).read_text(encoding="utf-8")
+    corrige, source = relire(texte, niveau=args.niveau)
+    if args.diff:
+        for ligne in liste_changements(texte, corrige):
+            print(ligne)
+    else:
+        print(corrige)
+    print(f"\n[source: {source}]", file=sys.stderr)
+    if args.sortie:
+        Path(args.sortie).write_text(corrige, encoding="utf-8")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="hermes",
@@ -323,6 +1111,9 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--temperature", type=float, default=0.7)
     p.add_argument("--no-cache", action="store_true")
     p.add_argument("--verbose", "-v", action="store_true")
+    p.add_argument("--session", help="ID de session existante à reprendre")
+    p.add_argument("--new-session", action="store_true", help="Crée une session neuve (par défaut)")
+    p.add_argument("--memoire", action="store_true", help="Injecte les mémoires pertinentes dans le contexte")
     p.set_defaults(func=cmd_chat)
 
     p = sub.add_parser("translate", help="Traduire un texte")
@@ -438,6 +1229,464 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--sortie")
     p.add_argument("--password")
     p.set_defaults(func=cmd_decrypt)
+
+    p = sub.add_parser("serve", help="Serveur API local (loopback 127.0.0.1 + token, écriture désactivée par défaut)")
+    p.add_argument("--port", type=int, default=None, help="Port (défaut: config, 11435)")
+    p.set_defaults(func=cmd_serve)
+
+    p = sub.add_parser("search", help="Recherche globale unifiée (kb, mémoire, tâches, notes, agenda, contacts, projets)")
+    p.add_argument("requete")
+    p.add_argument("--top-k", type=int, default=10)
+    p.add_argument("--json", action="store_true")
+    p.set_defaults(func=cmd_search)
+
+    p = sub.add_parser("memoire", help="Mémoire long terme de l'utilisateur")
+    m_sub = p.add_subparsers(dest="memoire_cmd", required=True)
+    m_add = m_sub.add_parser("add", help="Mémoriser un fait/préférence")
+    m_add.add_argument("texte")
+    m_add.add_argument("--categorie", default="fait", choices=["fait", "preference", "decision", "habitude"])
+    m_add.add_argument("--importance", type=int, default=3)
+    m_add.add_argument("--tag", action="append")
+    m_add.add_argument("--no-index", action="store_true", help="Ne pas indexer dans la KB")
+    m_add.add_argument("--db")
+    m_add.set_defaults(func=cmd_memoire_add)
+    m_rec = m_sub.add_parser("recall", help="Retrouver des mémoires par requête")
+    m_rec.add_argument("requete")
+    m_rec.add_argument("--top-k", type=int, default=5)
+    m_rec.add_argument("--json", action="store_true")
+    m_rec.add_argument("--db")
+    m_rec.set_defaults(func=cmd_memoire_recall)
+    m_list = m_sub.add_parser("list", help="Lister les mémoires")
+    m_list.add_argument("--categorie")
+    m_list.add_argument("--db")
+    m_list.set_defaults(func=cmd_memoire_list)
+    m_rm = m_sub.add_parser("forget", help="Oublier une mémoire")
+    m_rm.add_argument("id")
+    m_rm.add_argument("--db")
+    m_rm.set_defaults(func=cmd_memoire_forget)
+    m_st = m_sub.add_parser("stats", help="Statistiques")
+    m_st.add_argument("--db")
+    m_st.set_defaults(func=cmd_memoire_stats)
+
+    p = sub.add_parser("sessions", help="Sessions de conversation persistantes")
+    s_sub = p.add_subparsers(dest="sessions_cmd", required=True)
+    s_list = s_sub.add_parser("list", help="Lister les sessions")
+    s_list.add_argument("--dir")
+    s_list.set_defaults(func=cmd_sessions_list)
+    s_show = s_sub.add_parser("show", help="Voir les messages d'une session")
+    s_show.add_argument("id")
+    s_show.add_argument("--dir")
+    s_show.set_defaults(func=cmd_sessions_show)
+    s_rm = s_sub.add_parser("rm", help="Supprimer une session")
+    s_rm.add_argument("id")
+    s_rm.add_argument("--dir")
+    s_rm.set_defaults(func=cmd_sessions_rm)
+
+    p = sub.add_parser("scheduler", help="Planificateur local (rappels, récurrences, échéances)")
+    sc_sub = p.add_subparsers(dest="scheduler_cmd", required=True)
+    sc_rappel = sc_sub.add_parser("add-rappel", help="Rappel à 'AAAA-MM-JJ HH:MM'")
+    sc_rappel.add_argument("quand")
+    sc_rappel.add_argument("message")
+    sc_rappel.add_argument("--db")
+    sc_rappel.set_defaults(func=cmd_scheduler_add_rappel)
+    sc_rec = sc_sub.add_parser("add-recurrent", help="Job récurrent (quotidien/hebdomadaire)")
+    sc_rec.add_argument("frequence", choices=["quotidien", "hebdomadaire"])
+    sc_rec.add_argument("action", choices=["rapport_journalier", "ingest_dossier", "backup"])
+    sc_rec.add_argument("--params", help="JSON, ex: {\"dossier\": \"~/Documents\"}")
+    sc_rec.add_argument("--db")
+    sc_rec.set_defaults(func=cmd_scheduler_add_recurrent)
+    sc_ech = sc_sub.add_parser("add-echeances", help="Surveille les échéances des tâches")
+    sc_ech.add_argument("--horizon", type=int, default=24, help="Horizon en heures")
+    sc_ech.add_argument("--db")
+    sc_ech.set_defaults(func=cmd_scheduler_add_echeances)
+    sc_list = sc_sub.add_parser("list", help="Lister les jobs")
+    sc_list.add_argument("--db")
+    sc_list.set_defaults(func=cmd_scheduler_list)
+    sc_rm = sc_sub.add_parser("rm", help="Supprimer un job")
+    sc_rm.add_argument("id")
+    sc_rm.add_argument("--db")
+    sc_rm.set_defaults(func=cmd_scheduler_rm)
+    sc_run = sc_sub.add_parser("run", help="Exécuter les jobs arrivés à échéance")
+    sc_run.add_argument("--db")
+    sc_run.set_defaults(func=cmd_scheduler_run)
+    sc_notifs = sc_sub.add_parser("notifs", help="Voir les dernières notifications")
+    sc_notifs.add_argument("--limit", type=int, default=20)
+    sc_notifs.add_argument("--db")
+    sc_notifs.set_defaults(func=cmd_scheduler_notifs)
+
+    p = sub.add_parser("skills", help="Registre de skills appelables")
+    sk_sub = p.add_subparsers(dest="skills_cmd", required=True)
+    sk_list = sk_sub.add_parser("list", help="Lister les skills")
+    sk_list.add_argument("--all", action="store_true", help="Inclure les skills d'écriture")
+    sk_list.add_argument("--json", action="store_true")
+    sk_list.set_defaults(func=cmd_skills_list)
+    sk_run = sk_sub.add_parser("run", help="Exécuter un skill")
+    sk_run.add_argument("nom")
+    sk_run.add_argument("--params", help="JSON des paramètres")
+    sk_run.add_argument("--no-write", action="store_true", help="Refuser les skills d'écriture")
+    sk_run.set_defaults(func=cmd_skills_run)
+
+    p = sub.add_parser("run-code", help="Exécuter du code Python dans la sandbox locale")
+    p.add_argument("--code")
+    p.add_argument("--fichier")
+    p.add_argument("--timeout", type=int, default=None)
+    p.add_argument("--allow-network", action="store_true", help="Autorise le réseau dans la sandbox")
+    p.add_argument("--json", action="store_true")
+    p.set_defaults(func=cmd_run_code)
+
+    p = sub.add_parser("web", help="Lecture/résumé de pages web (réseau uniquement sur appel explicite)")
+    w_sub = p.add_subparsers(dest="web_cmd", required=True)
+    w_fetch = w_sub.add_parser("fetch", help="Extraire le texte d'une URL")
+    w_fetch.add_argument("--url", required=True)
+    w_fetch.add_argument("--sortie")
+    w_fetch.add_argument("--max", type=int, default=4000)
+    w_fetch.add_argument("--local-only", action="store_true", help="Refuse tout appel réseau")
+    w_fetch.set_defaults(func=cmd_web_fetch)
+    w_search = w_sub.add_parser("search", help="Recherche web (résultats DuckDuckGo)")
+    w_search.add_argument("--query", required=True)
+    w_search.add_argument("--max", type=int, default=5)
+    w_search.add_argument("--local-only", action="store_true")
+    w_search.set_defaults(func=cmd_web_search)
+    w_resume = w_sub.add_parser("resume", help="Résumer une page avec l'IA locale")
+    w_resume.add_argument("--url", required=True)
+    w_resume.add_argument("--local-only", action="store_true")
+    w_resume.set_defaults(func=cmd_web_resume)
+
+    p = sub.add_parser("agenda", help="Agenda local (export/import iCalendar)")
+    a_sub = p.add_subparsers(dest="agenda_cmd", required=True)
+    a_add = a_sub.add_parser("add", help="Ajouter un événement")
+    a_add.add_argument("titre")
+    a_add.add_argument("--debut", required=True, help="AAAA-MM-JJ HH:MM")
+    a_add.add_argument("--fin", help="AAAA-MM-JJ HH:MM")
+    a_add.add_argument("--description", default="")
+    a_add.add_argument("--lieu", default="")
+    a_add.add_argument("--tag", action="append")
+    a_add.add_argument("--rappel", type=int, help="Rappel en minutes avant")
+    a_add.add_argument("--db")
+    a_add.set_defaults(func=cmd_agenda_add)
+    a_list = a_sub.add_parser("list", help="Lister les événements")
+    a_list.add_argument("--depuis")
+    a_list.add_argument("--jusqua")
+    a_list.add_argument("--db")
+    a_list.set_defaults(func=cmd_agenda_list)
+    a_next = a_sub.add_parser("next", help="Prochains événements")
+    a_next.add_argument("--jours", type=int, default=7)
+    a_next.add_argument("--db")
+    a_next.set_defaults(func=cmd_agenda_next)
+    a_rm = a_sub.add_parser("rm", help="Supprimer un événement")
+    a_rm.add_argument("id")
+    a_rm.add_argument("--db")
+    a_rm.set_defaults(func=cmd_agenda_rm)
+    a_exp = a_sub.add_parser("ics-export", help="Exporter en .ics")
+    a_exp.add_argument("--sortie", required=True)
+    a_exp.add_argument("--db")
+    a_exp.set_defaults(func=cmd_agenda_ics_export)
+    a_imp = a_sub.add_parser("ics-import", help="Importer un .ics")
+    a_imp.add_argument("--fichier", required=True)
+    a_imp.add_argument("--db")
+    a_imp.set_defaults(func=cmd_agenda_ics_import)
+
+    p = sub.add_parser("projets", help="Gestion de projets (espace pro, kanban + jalons + budget)")
+    pr_sub = p.add_subparsers(dest="projets_cmd", required=True)
+    pr_add = pr_sub.add_parser("add", help="Créer un projet")
+    pr_add.add_argument("nom")
+    pr_add.add_argument("--description", default="")
+    pr_add.add_argument("--client", help="ID de contact client")
+    pr_add.add_argument("--tag", action="append")
+    pr_add.add_argument("--budget", type=float, default=0.0)
+    pr_add.add_argument("--db")
+    pr_add.set_defaults(func=cmd_projets_add)
+    pr_list = pr_sub.add_parser("list", help="Lister les projets")
+    pr_list.add_argument("--statut", choices=["a_faire", "en_cours", "en_pause", "termine"])
+    pr_list.add_argument("--db")
+    pr_list.set_defaults(func=cmd_projets_list)
+    pr_show = pr_sub.add_parser("show", help="Détail d'un projet (stats + kanban)")
+    pr_show.add_argument("id")
+    pr_show.add_argument("--db")
+    pr_show.set_defaults(func=cmd_projets_show)
+    pr_rm = pr_sub.add_parser("rm", help="Supprimer un projet")
+    pr_rm.add_argument("id")
+    pr_rm.add_argument("--db")
+    pr_rm.set_defaults(func=cmd_projets_rm)
+    pr_task = pr_sub.add_parser("task", help="Ajouter une tâche au kanban")
+    pr_task.add_argument("id")
+    pr_task.add_argument("titre")
+    pr_task.add_argument("--colonne", default="a_faire", choices=["a_faire", "en_cours", "fait"])
+    pr_task.add_argument("--db")
+    pr_task.set_defaults(func=cmd_projets_task)
+    pr_move = pr_sub.add_parser("move", help="Déplacer une tâche entre colonnes")
+    pr_move.add_argument("id")
+    pr_move.add_argument("titre")
+    pr_move.add_argument("--vers", required=True, choices=["a_faire", "en_cours", "fait"])
+    pr_move.add_argument("--db")
+    pr_move.set_defaults(func=cmd_projets_move)
+    pr_jalon = pr_sub.add_parser("jalon", help="Ajouter un jalon")
+    pr_jalon.add_argument("id")
+    pr_jalon.add_argument("titre")
+    pr_jalon.add_argument("--echeance", default="")
+    pr_jalon.add_argument("--db")
+    pr_jalon.set_defaults(func=cmd_projets_jalon)
+    pr_budget = pr_sub.add_parser("budget", help="Mettre à jour le budget")
+    pr_budget.add_argument("id")
+    pr_budget.add_argument("--prevu", type=float, required=True)
+    pr_budget.add_argument("--depense", type=float, default=0.0)
+    pr_budget.add_argument("--db")
+    pr_budget.set_defaults(func=cmd_projets_budget)
+
+    p = sub.add_parser("contacts", help="Contacts (CRM léger, espace pro)")
+    c_sub = p.add_subparsers(dest="contacts_cmd", required=True)
+    c_add = c_sub.add_parser("add", help="Ajouter un contact")
+    c_add.add_argument("nom")
+    c_add.add_argument("--prenom", default="")
+    c_add.add_argument("--email", default="")
+    c_add.add_argument("--tel", default="")
+    c_add.add_argument("--societe", default="")
+    c_add.add_argument("--fonction", default="")
+    c_add.add_argument("--notes", default="")
+    c_add.add_argument("--tag", action="append")
+    c_add.add_argument("--db")
+    c_add.set_defaults(func=cmd_contacts_add)
+    c_list = c_sub.add_parser("list", help="Lister les contacts")
+    c_list.add_argument("--tag")
+    c_list.add_argument("--societe")
+    c_list.add_argument("--db")
+    c_list.set_defaults(func=cmd_contacts_list)
+    c_search = c_sub.add_parser("search", help="Rechercher")
+    c_search.add_argument("query")
+    c_search.add_argument("--json", action="store_true")
+    c_search.add_argument("--db")
+    c_search.set_defaults(func=cmd_contacts_search)
+    c_rm = c_sub.add_parser("rm", help="Supprimer un contact")
+    c_rm.add_argument("id")
+    c_rm.add_argument("--db")
+    c_rm.set_defaults(func=cmd_contacts_rm)
+
+    p = sub.add_parser("ner", help="Extraction d'entités (dates, montants, emails, personnes...)")
+    p.add_argument("--texte")
+    p.add_argument("--fichier")
+    p.add_argument("--no-ia", action="store_true", help="Regex uniquement, pas d'appel modèle")
+    p.set_defaults(func=cmd_ner)
+
+    p = sub.add_parser("vision", help="Décrire une image avec le modèle de vision local")
+    p.add_argument("--image", required=True)
+    p.add_argument("--prompt", default="Décris cette image en détail.")
+    p.set_defaults(func=cmd_vision)
+
+    p = sub.add_parser("diff", help="Comparer deux documents/textes")
+    p.add_argument("--fichier-a")
+    p.add_argument("--fichier-b")
+    p.add_argument("--texte-a")
+    p.add_argument("--texte-b")
+    p.add_argument("--no-ia", action="store_true")
+    p.add_argument("--diff", action="store_true", help="Afficher le diff brut")
+    p.add_argument("--json", action="store_true")
+    p.set_defaults(func=cmd_diff)
+
+    p = sub.add_parser("gen", help="Génération de documents (templates, export PDF)")
+    g_sub = p.add_subparsers(dest="gen_cmd", required=True)
+    g_list = g_sub.add_parser("list", help="Lister les templates")
+    g_list.set_defaults(func=cmd_gen_list)
+    g_tpl = g_sub.add_parser("template", help="Rendre un template")
+    g_tpl.add_argument("--nom", required=True)
+    g_tpl.add_argument("--vars", help="k=v,k2=v2")
+    g_tpl.add_argument("--sortie")
+    g_tpl.set_defaults(func=cmd_gen_template)
+    g_pdf = g_sub.add_parser("pdf", help="Convertir un fichier texte/Markdown en PDF")
+    g_pdf.add_argument("--fichier", required=True)
+    g_pdf.add_argument("--sortie", required=True)
+    g_pdf.set_defaults(func=cmd_gen_pdf)
+
+    p = sub.add_parser("mail", help="Lire/résumer un mail local (.eml)")
+    m_sub = p.add_subparsers(dest="mail_cmd", required=True)
+    m_lire = m_sub.add_parser("lire", help="Lire + résumer un .eml")
+    m_lire.add_argument("--fichier", required=True)
+    m_lire.add_argument("--actions", action="store_true", help="Extraire les actions en tâches")
+    m_lire.add_argument("--json", action="store_true")
+    m_lire.set_defaults(func=cmd_mail_lire)
+
+    p = sub.add_parser("vault", help="Coffre-fort de mots de passe local (chiffré au repos)")
+    v_sub = p.add_subparsers(dest="vault_cmd", required=True)
+    v_add = v_sub.add_parser("add", help="Ajouter une entrée")
+    v_add.add_argument("nom")
+    v_add.add_argument("--login", default="")
+    v_add.add_argument("--password", help="Mot de passe (généré si absent)")
+    v_add.add_argument("--url", default="")
+    v_add.add_argument("--notes", default="")
+    v_add.add_argument("--tag", action="append")
+    v_add.add_argument("--db")
+    v_add.set_defaults(func=cmd_vault_add)
+    v_get = v_sub.add_parser("get", help="Lire une entrée (déchiffre le secret)")
+    v_get.add_argument("id")
+    v_get.add_argument("--db")
+    v_get.set_defaults(func=cmd_vault_get)
+    v_list = v_sub.add_parser("list", help="Lister (sans déchiffrer)")
+    v_list.add_argument("--db")
+    v_list.set_defaults(func=cmd_vault_list)
+    v_search = v_sub.add_parser("search", help="Rechercher")
+    v_search.add_argument("query")
+    v_search.add_argument("--db")
+    v_search.set_defaults(func=cmd_vault_search)
+    v_rm = v_sub.add_parser("rm", help="Supprimer une entrée")
+    v_rm.add_argument("id")
+    v_rm.add_argument("--db")
+    v_rm.set_defaults(func=cmd_vault_rm)
+    v_gen = v_sub.add_parser("gen", help="Générer un mot de passe")
+    v_gen.add_argument("--longueur", type=int, default=20)
+    v_gen.set_defaults(func=cmd_vault_gen)
+
+    p = sub.add_parser("backup", help="Sauvegarde chiffrée de ~/.hermes_local")
+    b_sub = p.add_subparsers(dest="backup_cmd", required=True)
+    b_run = b_sub.add_parser("run", help="Créer une sauvegarde chiffrée")
+    b_run.add_argument("--dest", help="Dossier de destination (défaut: backups/<timestamp>)")
+    b_run.set_defaults(func=cmd_backup_run)
+    b_list = b_sub.add_parser("list", help="Lister les sauvegardes")
+    b_list.add_argument("--dest")
+    b_list.set_defaults(func=cmd_backup_list)
+    b_restore = b_sub.add_parser("restore", help="Restaurer une sauvegarde")
+    b_restore.add_argument("dossier")
+    b_restore.add_argument("--cible", help="Destination (défaut: BASE_DIR)")
+    b_restore.set_defaults(func=cmd_backup_restore)
+
+    p = sub.add_parser("finances", help="Finances personnelles (espace privé)")
+    f_sub = p.add_subparsers(dest="finances_cmd", required=True)
+    f_add = f_sub.add_parser("add", help="Ajouter une transaction (montant négatif = dépense)")
+    f_add.add_argument("montant", type=float)
+    f_add.add_argument("--date", help="AAAA-MM-JJ (défaut: aujourd'hui)")
+    f_add.add_argument("--categorie", default="autre")
+    f_add.add_argument("--description", default="")
+    f_add.add_argument("--compte", default="courant")
+    f_add.add_argument("--tag", action="append")
+    f_add.add_argument("--db")
+    f_add.set_defaults(func=cmd_finances_add)
+    f_list = f_sub.add_parser("list", help="Lister les transactions")
+    f_list.add_argument("--mois", help="AAAA-MM")
+    f_list.add_argument("--categorie")
+    f_list.add_argument("--db")
+    f_list.set_defaults(func=cmd_finances_list)
+    f_imp = f_sub.add_parser("import-csv", help="Importer un CSV (date;montant;categorie;description)")
+    f_imp.add_argument("--fichier", required=True)
+    f_imp.add_argument("--compte", default="courant")
+    f_imp.add_argument("--db")
+    f_imp.set_defaults(func=cmd_finances_import)
+    f_budget = f_sub.add_parser("budget", help="Définir le budget d'un mois")
+    f_budget.add_argument("mois", help="AAAA-MM")
+    f_budget.add_argument("montant", type=float)
+    f_budget.add_argument("--db")
+    f_budget.set_defaults(func=cmd_finances_budget)
+    f_stats = f_sub.add_parser("stats", help="Stats du mois")
+    f_stats.add_argument("--mois", help="AAAA-MM (défaut: mois courant)")
+    f_stats.add_argument("--db")
+    f_stats.set_defaults(func=cmd_finances_stats)
+
+    p = sub.add_parser("habitudes", help="Suivi d'habitudes (espace privé)")
+    h_sub = p.add_subparsers(dest="habitudes_cmd", required=True)
+    h_add = h_sub.add_parser("add", help="Ajouter une habitude")
+    h_add.add_argument("nom")
+    h_add.add_argument("--frequence", default="quotidien", choices=["quotidien", "hebdomadaire"])
+    h_add.add_argument("--objectif", default="")
+    h_add.add_argument("--db")
+    h_add.set_defaults(func=cmd_habitudes_add)
+    h_list = h_sub.add_parser("list", help="Lister")
+    h_list.add_argument("--db")
+    h_list.set_defaults(func=cmd_habitudes_list)
+    h_check = h_sub.add_parser("check", help="Cocher une habitude")
+    h_check.add_argument("id")
+    h_check.add_argument("--date", help="AAAA-MM-JJ (défaut: aujourd'hui)")
+    h_check.add_argument("--ko", action="store_true", help="Marquer comme non fait")
+    h_check.add_argument("--db")
+    h_check.set_defaults(func=cmd_habitudes_check)
+    h_streak = h_sub.add_parser("streak", help="Streak actuel")
+    h_streak.add_argument("id")
+    h_streak.add_argument("--db")
+    h_streak.set_defaults(func=cmd_habitudes_streak)
+    h_stats = h_sub.add_parser("stats", help="Statistiques")
+    h_stats.add_argument("--db")
+    h_stats.set_defaults(func=cmd_habitudes_stats)
+
+    p = sub.add_parser("journal", help="Journal chiffré (.enc, espace privé)")
+    j_sub = p.add_subparsers(dest="journal_cmd", required=True)
+    j_ecrire = j_sub.add_parser("ecrire", help="Écrire une entrée chiffrée")
+    j_ecrire.add_argument("--texte")
+    j_ecrire.add_argument("--fichier")
+    j_ecrire.add_argument("--date", help="AAAA-MM-JJ (défaut: aujourd'hui)")
+    j_ecrire.add_argument("--dir")
+    j_ecrire.set_defaults(func=cmd_journal_ecrire)
+    j_lire = j_sub.add_parser("lire", help="Lire une entrée .enc")
+    j_lire.add_argument("--fichier", required=True)
+    j_lire.set_defaults(func=cmd_journal_lire)
+    j_list = j_sub.add_parser("list", help="Lister les entrées")
+    j_list.add_argument("--dir")
+    j_list.set_defaults(func=cmd_journal_list)
+
+    p = sub.add_parser("veille", help="Veille : flux RSS + signets résumés (réseau sur appel explicite)")
+    ve_sub = p.add_subparsers(dest="veille_cmd", required=True)
+    ve_flux = ve_sub.add_parser("flux", help="Lire un flux RSS/Atom")
+    ve_flux.add_argument("--url", required=True)
+    ve_flux.add_argument("--max", type=int, default=10)
+    ve_flux.add_argument("--db")
+    ve_flux.set_defaults(func=cmd_veille_flux)
+    ve_signet = ve_sub.add_parser("signet", help="Ajouter un signet résolu+résumé")
+    ve_signet.add_argument("--url", required=True)
+    ve_signet.add_argument("--titre")
+    ve_signet.add_argument("--tag", action="append")
+    ve_signet.add_argument("--no-resume", action="store_true")
+    ve_signet.add_argument("--db")
+    ve_signet.set_defaults(func=cmd_veille_signet)
+    ve_list = ve_sub.add_parser("list", help="Lister les signets")
+    ve_list.add_argument("--tag")
+    ve_list.add_argument("--db")
+    ve_list.set_defaults(func=cmd_veille_list)
+    ve_rm = ve_sub.add_parser("rm", help="Supprimer un signet")
+    ve_rm.add_argument("id")
+    ve_rm.add_argument("--db")
+    ve_rm.set_defaults(func=cmd_veille_rm)
+    ve_kb = ve_sub.add_parser("kb", help="Ingérer les signets dans la base de connaissances")
+    ve_kb.add_argument("--collection", default="hermes_veille")
+    ve_kb.add_argument("--db")
+    ve_kb.set_defaults(func=cmd_veille_kb)
+
+    p = sub.add_parser("voix", help="Dictée (STT) et synthèse vocale (TTS) locales")
+    vo_sub = p.add_subparsers(dest="voix_cmd", required=True)
+    vo_stt = vo_sub.add_parser("transcrire", help="Transcrire un fichier audio (whisper local)")
+    vo_stt.add_argument("--audio", required=True)
+    vo_stt.add_argument("--modele", default="base")
+    vo_stt.set_defaults(func=cmd_voix_transcrire)
+    vo_tts = vo_sub.add_parser("dire", help="Synthétiser un texte (espeak-ng/piper local)")
+    vo_tts.add_argument("--texte", required=True)
+    vo_tts.add_argument("--sortie", help="Fichier WAV de sortie")
+    vo_tts.set_defaults(func=cmd_voix_dire)
+    vo_dispo = vo_sub.add_parser("dispo", help="Moteurs vocaux disponibles")
+    vo_dispo.set_defaults(func=cmd_voix_dispo)
+
+    p = sub.add_parser("import", help="Import local depuis d'autres outils (Obsidian, Todoist, CSV)")
+    i_sub = p.add_subparsers(dest="import_cmd", required=True)
+    i_obs = i_sub.add_parser("obsidian", help="Importer un dossier de notes Markdown")
+    i_obs.add_argument("--dossier", required=True)
+    i_obs.add_argument("--dest", help="Destination (défaut: notes privées)")
+    i_obs.set_defaults(func=cmd_import_obsidian)
+    i_todo = i_sub.add_parser("todoist", help="Importer un export JSON Todoist")
+    i_todo.add_argument("--fichier", required=True)
+    i_todo.set_defaults(func=cmd_import_todoist)
+    i_csv = i_sub.add_parser("csv", help="Importer un CSV de tâches (titre;echeance;priorite;tags)")
+    i_csv.add_argument("--fichier", required=True)
+    i_csv.add_argument("--sep", default=";")
+    i_csv.set_defaults(func=cmd_import_csv)
+
+    p = sub.add_parser("dashboard", help="Métriques d'usage locales")
+    d_sub = p.add_subparsers(dest="dashboard_cmd", required=True)
+    d_now = d_sub.add_parser("now", help="Métriques instantanées (JSON)")
+    d_now.set_defaults(func=cmd_dashboard)
+    d_hebdo = d_sub.add_parser("hebdo", help="Rapport Markdown")
+    d_hebdo.add_argument("--sortie")
+    d_hebdo.set_defaults(func=cmd_dashboard_hebdo)
+
+    p = sub.add_parser("relecture", help="Correction/relecture d'un texte en local")
+    p.add_argument("--texte")
+    p.add_argument("--fichier")
+    p.add_argument("--niveau", default="correct", choices=["orthographe", "correct", "style"])
+    p.add_argument("--diff", action="store_true", help="Afficher le diff original/corrigé")
+    p.add_argument("--sortie")
+    p.set_defaults(func=cmd_relecture)
 
     return parser
 

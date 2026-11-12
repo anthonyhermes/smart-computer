@@ -24,6 +24,18 @@ Pipelines IA personnels d'Anthony Palairet avec **fallback automatique** :
 - `taches.py` : Gestionnaire de tâches de l'espace privé (JSON local dans `~/.hermes_local/espace_prive/taches/`)
 - `crypto.py` : Chiffrement local Fernet/AES (`cryptography`), clé maître `~/.hermes_local/.master_key` (chmod 600, jamais commitée) ou mot de passe PBKDF2
 - `cli.py` : CLI unifiée (`python cli.py status|chat|translate|analyse|kb|taches|notes|encrypt|decrypt`)
+- `server.py` : API HTTP **loopback uniquement** (127.0.0.1, refus de 0.0.0.0) avec token (`~/.hermes_local/.api_token`, chmod 600), contrôle Host/Origin, pas de CORS, écriture désactivée par défaut (`Config.LOCAL_API_ALLOW_WRITE=False`) + mini UI web sur `GET /`
+- `memoire.py` : mémoire long terme (JSON + collection KB `hermes_memoire`), injectée via `chat --memoire`
+- `sessions.py` : sessions de chat persistantes (`chat --session <id>`)
+- `recherche.py` : recherche globale unifiée (kb, mémoire, tâches, notes, agenda, contacts, projets)
+- `scheduler.py` : rappels/réccurences/échéances locaux (JSONL de notifications)
+- `skills.py` : registre de skills appelables (écriture gérée par `write` + `allow_write`)
+- `sandbox.py` : exécution de code Python en subprocess isolé (réseau bloqué, timeout, env sans secrets)
+- `web.py` : fetch/résumé de pages web — réseau UNIQUEMENT sur appel explicite (`--local-only` refuse tout réseau)
+- `agenda.py` : agenda JSON + export/import iCalendar ; `projets.py` : kanban/jalons/budget ; `contacts.py` : CRM léger
+- `ner.py` : entités (regex dates/montants/emails/téls/URLs + IA locale) ; `vision.py` : modèle vision Ollama local ; `diff_docs.py` : comparaison de documents ; `generation_docs.py` : templates + export PDF (reportlab) ; `mails.py` : lecture .eml/mbox locale
+- `vault.py` : mots de passe chiffrés au repos (LocalCrypto) ; `backup.py` : sauvegarde chiffrée octet par octet + manifest SHA-256 + restauration
+- `finances.py`, `habitudes.py` (+ journal chiffré `.enc`), `veille.py` (RSS + signets -> KB), `voix.py` (whisper/espeak-ng/piper si présents), `imports.py` (Obsidian/Todoist/CSV), `dashboard.py`, `relecture.py`
 - `config.py` : Configuration centralisée (inclut `MASTER_KEY_FILE`)
 - `tests/` : Tests unitaires pytest (tournent sans Ollama ni ChromaDB)
 - `examples/` : Exemples concrets pour espace pro et privé
