@@ -1,0 +1,474 @@
+#!/bin/sh
+set -u
+
+C_R=''; C_G=''; C_Y=''; C_B=''; C_N=''
+if [ -t 1 ]; then
+    C_R=$(printf '\033[0;31m')
+    C_G=$(printf '\033[0;32m')
+    C_Y=$(printf '\033[1;33m')
+    C_B=$(printf '\033[1m')
+    C_N=$(printf '\033[0m')
+fi
+
+REPO_DIR=$(CDPATH= cd -P "$(dirname "$0")" && pwd)
+
+DRY_RUN=0
+ASSUME_YES=0
+SKIP_AGENT=0
+SKIP_OLLAMA=0
+SKIP_MODELS=0
+SKIP_VENV=0
+SKIP_KEYS=0
+WITH_VISION=0
+FAILED=0
+AGENT_OK=0
+
+OS_KIND=linux
+IS_WINDOWS=0
+case "$(uname -s)" in
+    MINGW*|MSYS*|CYGWIN*) IS_WINDOWS=1; OS_KIND=windows ;;
+    Darwin) OS_KIND=macos ;;
+esac
+
+HERMES_HOME=${HERMES_HOME:-$HOME/.hermes}
+HERMES_BASE_DIR=${HERMES_BASE_DIR:-$HOME/.hermes_local}
+VENV_DIR=${HERMES_VENV_DIR:-$REPO_DIR/.venv}
+OLLAMA_HOST=${OLLAMA_HOST:-http://127.0.0.1:11434}
+MODEL_GEN='qwen2.5:3b-instruct-q4_K_M'
+MODEL_EMB='bge-m3'
+MODEL_VISION='qwen2.5vl:3b'
+HERMES_INSTALL_SH='https://raw.githubusercontent.com/NousResearch/hermes-agent/main/scripts/install.sh'
+HERMES_INSTALL_PS1='https://raw.githubusercontent.com/NousResearch/hermes-agent/main/scripts/install.ps1'
+OLLAMA_INSTALL_SH='https://ollama.com/install.sh'
+UV_INSTALL_SH='https://astral.sh/uv/install.sh'
+UV_INSTALL_PS1='https://astral.sh/uv/install.ps1'
+
+say()  { printf '%s\n' "$*"; }
+ok()   { printf '%s[OK]%s %s\n' "$C_G" "$C_N" "$*"; }
+warn() { printf '%s[!!]%s %s\n' "$C_Y" "$C_N" "$*"; }
+err()  { printf '%s[ERREUR]%s %s\n' "$C_R" "$C_N" "$*" >&2; }
+step() { printf '\n%s== %s ==%s\n' "$C_B" "$*" "$C_N"; }
+
+usage() {
+    cat <<'USAGE'
+setup_hermes.sh — lanceur tout-en-un pour Hermes Local
+
+Télécharge et installe tout ce qui est nécessaire :
+  - l'agent Hermes (Nous Research)
+  - uv (gestionnaire de paquets Python)
+  - Ollama + les modèles locaux (qwen2.5:3b-instruct-q4_K_M, bge-m3, ...)
+  - le venv projet Python 3.12 + requirements.txt
+  - les dossiers ~/.hermes_local (espace pro / espace privé)
+Puis accompagne pas à pas le renseignement des clés API dans ~/.hermes/.env.
+
+Usage :
+  ./setup_hermes.sh [options]
+
+Options :
+  -y, --yes          mode non interactif (conserve les clés existantes)
+      --dry-run      affiche les actions sans rien exécuter
+      --skip-agent   ne pas installer l'agent Hermes
+      --skip-ollama  ne pas installer ni démarrer Ollama
+      --skip-models  ne pas télécharger les modèles Ollama
+      --skip-venv    ne pas créer le venv projet
+      --skip-keys    ne pas guider le renseignement des clés API
+      --with-vision  télécharger aussi le modèle vision qwen2.5vl:3b
+  -h, --help         affiche cette aide
+
+Variables d'environnement :
+  HERMES_HOME       dossier de configuration d'Hermes (défaut : ~/.hermes)
+  HERMES_BASE_DIR   dossier de données local       (défaut : ~/.hermes_local)
+  HERMES_VENV_DIR   venv projet                   (défaut : ./.venv)
+  OLLAMA_HOST       hôte Ollama                   (défaut : http://127.0.0.1:11434)
+
+POSIX strict (sh) — fonctionne sous Linux, macOS et Git Bash/MSYS2 (Windows 11).
+USAGE
+}
+
+run() {
+    if [ "$DRY_RUN" -eq 1 ]; then
+        printf '%s[dry-run]%s %s\n' "$C_Y" "$C_N" "$*"
+    else
+        "$@"
+    fi
+}
+
+pipe() {
+    if [ "$DRY_RUN" -eq 1 ]; then
+        printf '%s[dry-run]%s sh -c %s\n' "$C_Y" "$C_N" "'$1'"
+    else
+        sh -c "$1"
+    fi
+}
+
+ollama_up() {
+    curl -s -o /dev/null "$OLLAMA_HOST/api/tags"
+}
+
+model_present() {
+    curl -s "$OLLAMA_HOST/api/tags" | grep -q "\"name\": *\"$1\""
+}
+
+read_secret() {
+    printf '%s' "$1"
+    if [ "$DRY_RUN" -eq 1 ]; then
+        printf '(ignorée en dry-run)\n'
+        READ_VALUE=''
+        return 0
+    fi
+    if stty -echo 2>/dev/null; then
+        read -r READ_VALUE
+        stty echo 2>/dev/null
+        printf '\n'
+    else
+        read -r READ_VALUE
+    fi
+}
+
+ask_yn() {
+    _q="$1"; _def="$2"
+    if [ "$ASSUME_YES" -eq 1 ] || [ "$DRY_RUN" -eq 1 ]; then
+        if [ "$DRY_RUN" -eq 1 ]; then
+            printf '%s[dry-run] %s (défaut : %s)\n' "$C_Y" "$_q" "$_def"
+        fi
+        [ "$_def" = "o" ] && return 0 || return 1
+    fi
+    while :; do
+        printf '%s [%s] : ' "$_q" "$_def"
+        read -r _ans
+        [ -z "$_ans" ] && _ans="$_def"
+        case "$_ans" in
+            o|O|oui|yes|y) return 0 ;;
+            n|N|non|no)    return 1 ;;
+            *) printf 'Répondez par o ou n.\n' ;;
+        esac
+    done
+}
+
+upsert_env() {
+    _f="$1"; _k="$2"; _v="$3"
+    if [ "$DRY_RUN" -eq 1 ]; then
+        printf '%s[dry-run]%s écrirait %s=*** dans %s\n' "$C_Y" "$C_N" "$_k" "$_f"
+        return 0
+    fi
+    _t="${_f}.tmp.$$"
+    if [ -f "$_f" ]; then
+        grep -v "^${_k}=" "$_f" > "$_t" || :
+    else
+        : > "$_t"
+    fi
+    printf '%s=%s\n' "$_k" "$_v" >> "$_t"
+    mv "$_t" "$_f"
+    chmod 600 "$_f"
+}
+
+step_prereqs() {
+    step "1/7 Prérequis"
+    if command -v git >/dev/null 2>&1; then ok "git : $(git --version)"; else err "git est requis"; FAILED=1; fi
+    if command -v curl >/dev/null 2>&1; then ok "curl : $(curl --version | head -n 1)"; else err "curl est requis"; FAILED=1; fi
+    if command -v python3 >/dev/null 2>&1; then
+        ok "python3 : $(python3 --version 2>&1)"
+    else
+        warn "python3 introuvable — uv installera Python 3.12 dans le venv projet"
+    fi
+}
+
+step_uv() {
+    step "2/7 uv (gestionnaire de paquets Python)"
+    export PATH="$HOME/.local/bin:$PATH"
+    if command -v uv >/dev/null 2>&1; then
+        ok "uv déjà installé : $(uv --version 2>/dev/null)"
+        return 0
+    fi
+    say "Installation de uv..."
+    if [ "$IS_WINDOWS" -eq 1 ]; then
+        run powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "irm $UV_INSTALL_PS1 | iex"
+    else
+        pipe "curl -LsSf --proto '=https' --tlsv1.2 $UV_INSTALL_SH | sh"
+    fi
+    export PATH="$HOME/.local/bin:$PATH"
+    if [ "$DRY_RUN" -eq 1 ]; then
+        ok "uv serait installé (dry-run)"
+    elif command -v uv >/dev/null 2>&1; then
+        ok "uv installé : $(uv --version 2>/dev/null)"
+    else
+        err "uv introuvable après installation — ajoutez $HOME/.local/bin au PATH"
+        FAILED=1
+    fi
+}
+
+step_agent() {
+    step "3/7 Agent Hermes (Nous Research)"
+    if [ "$SKIP_AGENT" -eq 1 ]; then say "Installation de l'agent ignorée (--skip-agent)."; return 0; fi
+    export PATH="$HOME/.local/bin:$PATH"
+    if command -v hermes >/dev/null 2>&1; then
+        ok "Hermes déjà installé : $(hermes --version 2>/dev/null | head -n 1)"
+        AGENT_OK=1
+        return 0
+    fi
+    say "Téléchargement et installation de l'agent Hermes (environnement isolé, séparé du venv projet)..."
+    run mkdir -p "$HERMES_HOME"
+    if [ "$IS_WINDOWS" -eq 1 ]; then
+        _tmp="${TMPDIR:-/tmp}/hermes-install.ps1"
+        run curl -fsSL "$HERMES_INSTALL_PS1" -o "$_tmp"
+        _ps1="$_tmp"
+        if command -v cygpath >/dev/null 2>&1; then _ps1=$(cygpath -w "$_tmp"); fi
+        run powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$_ps1"
+    else
+        pipe "curl -fsSL $HERMES_INSTALL_SH | sh"
+    fi
+    export PATH="$HOME/.local/bin:$PATH"
+    if [ "$DRY_RUN" -eq 1 ]; then
+        ok "Hermes serait installé (dry-run)"
+        AGENT_OK=1
+    elif command -v hermes >/dev/null 2>&1; then
+        ok "Hermes installé : $(hermes --version 2>/dev/null | head -n 1)"
+        AGENT_OK=1
+    else
+        err "La commande 'hermes' est introuvable — relancez ce script dans un nouveau terminal (le PATH a changé)"
+        FAILED=1
+    fi
+}
+
+step_ollama() {
+    step "4/7 Ollama (moteur de modèles locaux)"
+    if [ "$SKIP_OLLAMA" -eq 1 ]; then say "Étape Ollama ignorée (--skip-ollama)."; return 0; fi
+    if [ "$IS_WINDOWS" -eq 1 ] && ! command -v ollama >/dev/null 2>&1; then
+        if [ -x "$HOME/AppData/Local/Programs/Ollama/ollama.exe" ]; then
+            PATH="$HOME/AppData/Local/Programs/Ollama:$PATH"
+            export PATH
+        fi
+    fi
+    if command -v ollama >/dev/null 2>&1; then
+        ok "Ollama déjà installé : $(ollama --version 2>/dev/null)"
+    else
+        say "Installation d'Ollama..."
+        if [ "$IS_WINDOWS" -eq 1 ]; then
+            if command -v winget >/dev/null 2>&1; then
+                run winget install --id Ollama.Ollama -e --accept-source-agreements --accept-package-agreements
+            else
+                warn "winget introuvable — installez Ollama manuellement : https://ollama.com/download/windows"
+            fi
+        elif [ "$OS_KIND" = "macos" ]; then
+            if command -v brew >/dev/null 2>&1; then
+                run brew install ollama
+            else
+                warn "brew introuvable — installez Ollama manuellement : https://ollama.com/download/mac"
+            fi
+        else
+            pipe "curl -fsSL $OLLAMA_INSTALL_SH | sh"
+        fi
+        if [ "$DRY_RUN" -eq 1 ]; then
+            ok "Ollama serait installé (dry-run)"
+        elif command -v ollama >/dev/null 2>&1; then
+            ok "Ollama installé : $(ollama --version 2>/dev/null)"
+        else
+            err "Ollama n'a pas pu être installé automatiquement"
+            FAILED=1
+        fi
+    fi
+    if ollama_up; then
+        ok "Le serveur Ollama répond déjà sur $OLLAMA_HOST"
+    else
+        say "Démarrage du serveur Ollama en arrière-plan..."
+        run mkdir -p "$HERMES_BASE_DIR/logs"
+        if [ "$DRY_RUN" -eq 1 ]; then
+            printf '%s[dry-run]%s nohup ollama serve >%s/logs/ollama.log 2>&1 &\n' "$C_Y" "$C_N" "$HERMES_BASE_DIR"
+        else
+            nohup ollama serve >"$HERMES_BASE_DIR/logs/ollama.log" 2>&1 &
+            _i=0
+            while [ "$_i" -lt 30 ]; do
+                ollama_up && break
+                _i=$((_i+1))
+                sleep 1
+            done
+        fi
+        if ollama_up; then
+            ok "Serveur Ollama actif sur $OLLAMA_HOST"
+        elif [ "$DRY_RUN" -eq 1 ]; then
+            ok "Serveur Ollama serait démarré (dry-run)"
+        else
+            warn "Ollama ne répond pas encore — sous Windows, ouvrez l'application Ollama ; sinon : ollama serve"
+        fi
+    fi
+}
+
+step_models() {
+    step "5/7 Téléchargement des modèles Ollama"
+    if [ "$SKIP_OLLAMA" -eq 1 ] || [ "$SKIP_MODELS" -eq 1 ]; then
+        say "Téléchargement des modèles ignoré."
+        return 0
+    fi
+    _models="$MODEL_GEN $MODEL_EMB"
+    if [ "$WITH_VISION" -eq 1 ]; then _models="$_models $MODEL_VISION"; fi
+    if ! ollama_up; then
+        warn "Serveur Ollama injoignable — à télécharger manuellement une fois Ollama démarré :"
+        for _m in $_models; do say "  ollama pull $_m"; done
+        return 0
+    fi
+    for _m in $_models; do
+        if model_present "$_m"; then
+            ok "$_m déjà présent"
+        else
+            say "Téléchargement de $_m (peut être long)..."
+            run ollama pull "$_m" || { err "Échec du téléchargement de $_m"; FAILED=1; }
+        fi
+    done
+}
+
+step_venv() {
+    step "6/7 Environnement virtuel projet (Python 3.12, isolé de l'interpréteur Hermes)"
+    if [ "$SKIP_VENV" -eq 1 ]; then say "Création du venv ignorée (--skip-venv)."; return 0; fi
+    run uv venv "$VENV_DIR" --python 3.12 || { err "Échec de la création du venv $VENV_DIR"; FAILED=1; return 1; }
+    run env VIRTUAL_ENV="$VENV_DIR" uv pip install -r "$REPO_DIR/requirements.txt" || { err "Échec de l'installation des dépendances"; FAILED=1; }
+}
+
+step_dirs() {
+    step "Dossiers de données (espace pro / espace privé)"
+    run mkdir -p "$HERMES_BASE_DIR/cache" "$HERMES_BASE_DIR/logs" "$HERMES_BASE_DIR/models" \
+        "$HERMES_BASE_DIR/kb/vector_db" \
+        "$HERMES_BASE_DIR/espace_pro/documents" "$HERMES_BASE_DIR/espace_pro/notes" "$HERMES_BASE_DIR/espace_pro/projets" \
+        "$HERMES_BASE_DIR/espace_prive/notes" "$HERMES_BASE_DIR/espace_prive/taches" "$HERMES_BASE_DIR/espace_prive/idees"
+    run chmod 700 "$HERMES_BASE_DIR"
+    say "Dossiers prêts sous $HERMES_BASE_DIR"
+}
+
+ask_provider_key() {
+    _var="$1"; _url="$2"; _desc="$3"; _n="$4"; _total="$5"
+    ENV_FILE="$HERMES_HOME/.env"
+    PROJ_ENV="$REPO_DIR/.env"
+    step "Clé $_n/$_total : $_desc"
+    say "  1. Ouvrez $_url et créez une clé API"
+    say "  2. Collez-la ci-dessous (saisie masquée ; laissez vide pour passer)"
+    read_secret "  $_var = "
+    if [ -n "$READ_VALUE" ]; then
+        if [ "$_var" = "OPENROUTER_API_KEY" ]; then
+            case "$READ_VALUE" in
+                sk-or-*) : ;;
+                *) warn "Une clé OpenRouter commence normalement par sk-or- — vérifiez" ;;
+            esac
+        fi
+        upsert_env "$ENV_FILE" "$_var" "$READ_VALUE"
+        upsert_env "$PROJ_ENV" "$_var" "$READ_VALUE"
+        ok "$_var enregistrée dans $ENV_FILE et ./.env (la valeur n'est jamais affichée ni loguée)"
+    else
+        say "  Étape passée (aucune clé saisie)."
+    fi
+    say ""
+}
+
+step_keys() {
+    step "7/7 Clés API — accompagnement pas à pas dans Hermes"
+    if [ "$SKIP_KEYS" -eq 1 ]; then say "Étape des clés ignorée (--skip-keys)."; return 0; fi
+    ENV_FILE="$HERMES_HOME/.env"
+    PROJ_ENV="$REPO_DIR/.env"
+    run mkdir -p "$HERMES_HOME"
+    run chmod 700 "$HERMES_HOME"
+    say ""
+    say "Hermes (Nous) sépare les secrets de la configuration :"
+    say "  - clés API et tokens  ->  $ENV_FILE  (chmod 600, jamais commité)"
+    say "  - tout le reste       ->  $HERMES_HOME/config.yaml"
+    say "Ensuite :  hermes setup | hermes model | hermes doctor"
+    say "ou à la main :  hermes config set <NOM_DE_CLE> <valeur>  (écrit dans .env)"
+    say ""
+    run touch "$ENV_FILE"
+    run chmod 600 "$ENV_FILE"
+    ask_provider_key 'MISTRAL_API_KEY' 'https://console.mistral.ai/api-keys/' 'Mistral AI — provider Hermes + fallback API du projet (dernier recours)' 1 2
+    ask_provider_key 'OPENROUTER_API_KEY' 'https://openrouter.ai/keys' 'OpenRouter — accès multi-modèles (clés en sk-or-)' 2 2
+    if ask_yn "Ajouter une autre clé API (fournisseur personnalisé) ?" n; then
+        printf '  Nom de la variable (ex. GOOGLE_API_KEY) : '
+        read -r _cvar
+        if printf '%s' "$_cvar" | grep -q '^[A-Z_][A-Z0-9_]*$'; then
+            printf '  Page pour créer cette clé (URL, facultatif) : '
+            read -r _curl
+            if [ -n "$_curl" ]; then say "  1. Ouvrez $_curl"; fi
+            read_secret "  $_cvar = "
+            if [ -n "$READ_VALUE" ]; then
+                upsert_env "$ENV_FILE" "$_cvar" "$READ_VALUE"
+                upsert_env "$PROJ_ENV" "$_cvar" "$READ_VALUE"
+                ok "$_cvar enregistrée dans $ENV_FILE et ./.env"
+            fi
+        else
+            warn "Nom de variable invalide (majuscules/chiffres/_ uniquement) — ignoré"
+        fi
+        say ""
+    fi
+    run chmod 600 "$ENV_FILE"
+    if [ -f "$PROJ_ENV" ]; then run chmod 600 "$PROJ_ENV"; fi
+    say "Pour charger ces clés dans le shell courant :"
+    say "  set -a; . $ENV_FILE; set +a"
+    say ""
+    if [ "$AGENT_OK" -eq 1 ]; then
+        if ask_yn "Lancer maintenant 'hermes setup' pour choisir le provider et le modèle par défaut ?" n; then
+            if [ "$DRY_RUN" -eq 1 ]; then
+                printf '%s[dry-run]%s hermes setup\n' "$C_Y" "$C_N"
+            else
+                hermes setup
+            fi
+        fi
+    fi
+}
+
+step_summary() {
+    step "Récapitulatif"
+    if [ "$AGENT_OK" -eq 1 ]; then say "Agent Hermes : installé"; else say "Agent Hermes : non installé"; fi
+    if [ "$IS_WINDOWS" -eq 1 ]; then _act="$VENV_DIR/Scripts/activate"; else _act="$VENV_DIR/bin/activate"; fi
+    say ""
+    say "Prochaines étapes :"
+    say "  1. Activer le venv projet :   source $_act"
+    say "  2. Vérifier l'installation :  ./verify.sh"
+    say "  3. Lancer Hermes :            hermes"
+    say "  4. Charger les clés API :     set -a; . $HERMES_HOME/.env; set +a"
+    say "  5. Ollama tourne sur $OLLAMA_HOST (sinon : ollama serve)"
+    say ""
+    say "Espaces : $HERMES_BASE_DIR/espace_pro et $HERMES_BASE_DIR/espace_prive"
+    say "Clés API : $HERMES_HOME/.env (chmod 600) + ./.env du projet"
+    if [ "$FAILED" -eq 0 ]; then
+        ok "Terminé sans erreur."
+    else
+        warn "Terminé avec des erreurs — relisez les messages [ERREUR] ci-dessus."
+    fi
+}
+
+main() {
+    while [ $# -gt 0 ]; do
+        case "$1" in
+            -y|--yes)       ASSUME_YES=1 ;;
+            --dry-run)      DRY_RUN=1 ;;
+            --skip-agent)   SKIP_AGENT=1 ;;
+            --skip-ollama)  SKIP_OLLAMA=1 ;;
+            --skip-models)  SKIP_MODELS=1 ;;
+            --skip-venv)    SKIP_VENV=1 ;;
+            --skip-keys)    SKIP_KEYS=1 ;;
+            --with-vision)  WITH_VISION=1 ;;
+            -h|--help)      usage; exit 0 ;;
+            *) err "Option inconnue : $1"; usage >&2; exit 2 ;;
+        esac
+        shift
+    done
+
+    export PATH="$HOME/.local/bin:$PATH"
+
+    printf '\n%s==========================================%s\n' "$C_B" "$C_N"
+    printf '%s   Hermes Local — lanceur tout-en-un%s\n' "$C_B" "$C_N"
+    printf '%s==========================================%s\n\n' "$C_B" "$C_N"
+    say "Dépôt : $REPO_DIR"
+    say "OS : $OS_KIND | config Hermes : $HERMES_HOME | données : $HERMES_BASE_DIR | venv : $VENV_DIR"
+    if [ "$DRY_RUN" -eq 1 ]; then warn "MODE DRY-RUN : aucune action ne sera exécutée"; fi
+
+    step_prereqs
+    step_uv
+    step_agent
+    step_ollama
+    step_models
+    step_venv
+    step_dirs
+    step_keys
+    step_summary
+
+    if [ "$FAILED" -eq 0 ]; then exit 0; else exit 1; fi
+}
+
+if [ "${0##*/}" = "setup_hermes.sh" ]; then
+    main "$@"
+fi

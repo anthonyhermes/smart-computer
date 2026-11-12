@@ -74,12 +74,32 @@ Le système utilise une **chaîne de fallback intelligente** :
 
 ### 2. Installation rapide
 
+#### Lanceur tout-en-un (recommandé)
+
+Un seul exécutable télécharge tout ce qui est nécessaire — agent **Hermes** (Nous), **uv**,
+**Ollama** + modèles (`qwen2.5:3b-instruct-q4_K_M`, `bge-m3`), venv Python 3.12 + dépendances,
+dossiers espace pro/privé — puis vous accompagne **pas à pas** pour renseigner les clés API
+dans `~/.hermes/.env` (saisie masquée, fichier en `chmod 600`, valeurs jamais affichées) :
+
 ```bash
 # Cloner le dépôt
 git clone https://github.com/anthonyhermes/smart-computer.git
 cd smart-computer
 
-# Exécuter le script d'installation
+# Lancer l'installation guidée
+chmod +x setup_hermes.sh
+./setup_hermes.sh
+
+# Voir exactement ce qui sera téléchargé/exécuté, sans rien faire :
+./setup_hermes.sh --dry-run
+
+# Toutes les options (--skip-keys, --skip-models, --with-vision, -y, ...) :
+./setup_hermes.sh --help
+```
+
+`install.sh` reste disponible pour une installation légère (venv + dépendances seules) :
+
+```bash
 chmod +x install.sh
 ./install.sh
 ```
@@ -138,6 +158,10 @@ export BASE_DIR="chemin/vers/votre/dossier"
 export LOG_LEVEL="INFO"
 ```
 
+> Les clés API de l'agent **Hermes** (Nous) se renseignent dans `~/.hermes/.env`
+> (jamais dans `config.yaml`) — `./setup_hermes.sh` vous y guide pas à pas.
+> Pour les charger dans votre shell courant : `set -a; . ~/.hermes/.env; set +a`
+
 ### Fichier de configuration
 
 Copiez `config.py` en `config_local.py` et modifiez les paramètres :
@@ -161,7 +185,8 @@ smart-computer/
 ├── hermes_integration.py   # Intégration avec Hermes
 ├── config.py               # Configuration par défaut
 ├── requirements.txt        # Dépendances Python
-├── install.sh              # Script d'installation
+├── setup_hermes.sh         # Lanceur tout-en-un : téléchargements + guide pas à pas des clés API
+├── install.sh              # Script d'installation léger
 ├── verify.sh               # Script de vérification
 ├── examples/
 │   ├── professionnel/
