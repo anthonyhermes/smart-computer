@@ -21,6 +21,10 @@ from typing import Optional
 # Ajouter le parent au path pour les imports
 sys.path.insert(0, str(Path(__file__).parent.parent.parent))
 
+# Console Windows (cp1252) : forcer UTF-8 pour éviter les UnicodeEncodeError
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+
 from ia_local import ia_manager, IACache
 from hermes_integration import bridge, TaskConfig, TaskType
 
@@ -39,8 +43,8 @@ def lire_fichier(fichier: Path) -> str:
                 return ""
         elif fichier.suffix.lower() in ['.docx', '.doc']:
             try:
-                import python_docx
-                doc = python_docx.open(fichier)
+                import docx
+                doc = docx.Document(fichier)
                 return "\n".join([p.text for p in doc.paragraphs])
             except ImportError:
                 print("Erreur : python-docx non installé. Installation : uv pip install python-docx")

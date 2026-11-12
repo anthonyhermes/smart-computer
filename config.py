@@ -77,8 +77,9 @@ class Config:
     # Utiliser le cache par défaut
     USE_CACHE = True
     
-    # Escalade automatique vers l'API
-    FALLBACK_TO_API = True
+    # Escalade automatique vers l'API : OPT-IN uniquement (désactivé par défaut
+    # pour éviter tout envoi silencieux de données vers l'extérieur)
+    FALLBACK_TO_API = False
     
     # Taille maximale des chunks pour la traduction
     TRANSLATION_CHUNK_SIZE = 2000
@@ -143,6 +144,8 @@ class Config:
             cls._update_paths()
         if os.environ.get("LOG_LEVEL"):
             cls.LOG_LEVEL = os.environ["LOG_LEVEL"]
+        if os.environ.get("HERMES_FALLBACK_TO_API"):
+            cls.FALLBACK_TO_API = os.environ["HERMES_FALLBACK_TO_API"].lower() in ("1", "true", "yes", "on")
     
     @classmethod
     def _update_paths(cls):

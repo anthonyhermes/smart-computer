@@ -2,22 +2,22 @@
 # Installation : uv pip install -r requirements.txt
 
 # Client HTTP
-requests>=2.31.0
+requests>=2.31.0,<3
 
 # Pour la traduction locale
-argostranslate>=1.9.0
+argostranslate>=1.9.0,<2
 
 # Pour la gestion des documents
-pymupdf>=0.10.0
-python-docx>=1.1.0
-python-pptx>=0.6.21
-beautifulsoup4>=4.12.0
+pymupdf>=0.10.0,<2
+python-docx>=1.1.0,<2
+python-pptx>=0.6.21,<2
+beautifulsoup4>=4.12.0,<5
 
 # Pour les embeddings et vector store
-chromadb>=0.4.0
+chromadb>=0.4.0,<2
 
 # Pour l'OCR (optionnel)
-pytesseract>=0.3.10
+pytesseract>=0.3.10,<1
 
 # Pour la gestion des PDF
-reportlab>=4.0.0
+reportlab>=4.0.0,<5
