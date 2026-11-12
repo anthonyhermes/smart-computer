@@ -56,6 +56,8 @@ config_local.py
 *.key
 *.secret
 *.pem
+.api_token
+.master_key
 
 # Dossiers de données
 .hermes_local/

@@ -1,0 +1,211 @@
+"""
+Mémoire long terme de l'utilisateur (Hermes Local).
+
+Stocke localement (JSON) les faits, préférences et décisions importantes,
+et permet de les retrouver par requête en langage naturel :
+    - index sémantique optionnel via la KnowledgeBase (collection dédiée)
+    - sinon repli sur une recherche par mots-clés (aucun service requis)
+
+La méthode `context_for()` produit un bloc de texte à injecter dans le
+prompt système d'une conversation (chat --memoire).
+
+Compatibilité : Python 3.12+
+"""
+
+import json
+import logging
+import re
+import uuid
+from dataclasses import dataclass, field
+from datetime import datetime
+from pathlib import Path
+from typing import Any, Dict, List, Optional
+
+from config import Config
+
+logger = logging.getLogger(__name__)
+
+DEFAULT_FILE = Config.MEMOIRE_FILE
+MEMOIRE_COLLECTION = "hermes_memoire"
+
+
+@dataclass
+class Memoire:
+    """Un souvenir / fait / préférence de l'utilisateur."""
+    texte: str
+    categorie: str = "fait"  # fait | preference | decision | habitude
+    importance: int = 3       # 1 (faible) à 5 (critique)
+    tags: List[str] = field(default_factory=list)
+    id: str = field(default_factory=lambda: uuid.uuid4().hex[:8])
+    created_at: str = field(default_factory=lambda: datetime.now().isoformat(timespec="seconds"))
+
+    def to_dict(self) -> Dict[str, Any]:
+        return {
+            "id": self.id,
+            "texte": self.texte,
+            "categorie": self.categorie,
+            "importance": self.importance,
+            "tags": self.tags,
+            "created_at": self.created_at
+        }
+
+    @classmethod
+    def from_dict(cls, data: Dict[str, Any]) -> "Memoire":
+        return cls(
+            id=data["id"],
+            texte=data["texte"],
+            categorie=data.get("categorie", "fait"),
+            importance=int(data.get("importance", 3)),
+            tags=list(data.get("tags", [])),
+            created_at=data.get("created_at", datetime.now().isoformat(timespec="seconds"))
+        )
+
+
+def _tokens(texte: str) -> set:
+    return {t for t in re.findall(r"\w+", texte.lower()) if len(t) > 2}
+
+
+def _stems(texte: str) -> set:
+    """Racines de 5 caractères (tolère pluriels/accords)."""
+    return {t[:5] for t in _tokens(texte)}
+
+
+class MemoireManager:
+    """Gestionnaire de la mémoire long terme (JSON local + rappel sémantique optionnel)."""
+
+    def __init__(self, db_path: Optional[Path] = None, kb=None):
+        self.db_path = Path(db_path or DEFAULT_FILE)
+        self.db_path.parent.mkdir(parents=True, exist_ok=True)
+        self.entries: List[Memoire] = []
+        self._kb = kb
+        self._load()
+
+    def _load(self) -> None:
+        if self.db_path.exists():
+            try:
+                data = json.loads(self.db_path.read_text(encoding="utf-8"))
+                self.entries = [Memoire.from_dict(m) for m in data.get("memoires", [])]
+            except (json.JSONDecodeError, KeyError) as e:
+                logger.error("Mémoire illisible (%s), démarrage à vide", e)
+                self.entries = []
+        else:
+            self.entries = []
+
+    def _save(self) -> None:
+        self.db_path.write_text(
+            json.dumps({"memoires": [m.to_dict() for m in self.entries]},
+                       indent=2, ensure_ascii=False),
+            encoding="utf-8"
+        )
+
+    @property
+    def kb(self):
+        """KnowledgeBase de la mémoire (créée à la demande, collection dédiée)."""
+        if self._kb is None:
+            from knowledge_base import KnowledgeBase
+            self._kb = KnowledgeBase(collection=MEMOIRE_COLLECTION)
+        return self._kb
+
+    def remember(self, texte: str, categorie: str = "fait",
+                 importance: int = 3, tags: Optional[List[str]] = None,
+                 indexer: bool = True) -> Memoire:
+        """Mémorise un fait/préférence. Indexe aussi dans la KB si possible."""
+        mem = Memoire(
+            texte=texte.strip(),
+            categorie=categorie,
+            importance=max(1, min(5, int(importance))),
+            tags=tags or []
+        )
+        self.entries.append(mem)
+        self._save()
+        if indexer:
+            try:
+                self.kb.add_text(
+                    f"[{mem.categorie}] {mem.texte}",
+                    source=f"memoire:{mem.id}",
+                    metadata={"categorie": mem.categorie, "importance": mem.importance,
+                              "tags": ",".join(mem.tags)}
+                )
+            except RuntimeError as e:
+                logger.info("Indexation mémoire sans embeddings (%s), repli mots-clés", e)
+        return mem
+
+    def forget(self, mem_id: str) -> bool:
+        """Oublie une mémoire (par id ou préfixe)."""
+        for m in self.entries:
+            if m.id == mem_id or m.id.startswith(mem_id):
+                self.entries.remove(m)
+                self._save()
+                return True
+        return False
+
+    def get(self, mem_id: str) -> Optional[Memoire]:
+        for m in self.entries:
+            if m.id == mem_id or m.id.startswith(mem_id):
+                return m
+        return None
+
+    def list(self, categorie: Optional[str] = None) -> List[Memoire]:
+        result = self.entries
+        if categorie:
+            result = [m for m in result if m.categorie == categorie]
+        return sorted(result, key=lambda m: (-m.importance, m.created_at))
+
+    def recall(self, query: str, top_k: int = 5) -> List[Dict[str, Any]]:
+        """
+        Retrouve les mémoires pertinentes pour une requête.
+        Essaie d'abord la recherche sémantique (KB), sinon mots-clés.
+        """
+        try:
+            results = self.kb.search(query, top_k=max(top_k, 1) * 2)
+            out: List[Dict[str, Any]] = []
+            for r in results:
+                mem_id = str(r.get("source", "")).replace("memoire:", "", 1)
+                mem = self.get(mem_id)
+                if mem is None:
+                    continue
+                out.append({
+                    "id": mem.id, "texte": mem.texte, "categorie": mem.categorie,
+                    "importance": mem.importance, "tags": mem.tags,
+                    "score": round(float(r.get("score", 0.0)), 4), "mode": "semantique"
+                })
+                if len(out) >= top_k:
+                    break
+            if out:
+                return out
+        except RuntimeError:
+            pass
+
+        q_tokens = _stems(query)
+        scored = []
+        for m in self.entries:
+            m_tokens = _stems(f"{m.texte} {' '.join(m.tags)}")
+            if not q_tokens:
+                continue
+            score = len(q_tokens & m_tokens) / len(q_tokens)
+            if score > 0:
+                scored.append({
+                    "id": m.id, "texte": m.texte, "categorie": m.categorie,
+                    "importance": m.importance, "tags": m.tags,
+                    "score": round(score * (1 + m.importance / 10), 4), "mode": "mots-cles"
+                })
+        scored.sort(key=lambda x: (-x["score"], -x["importance"]))
+        return scored[:top_k]
+
+    def context_for(self, query: str, top_k: int = 3) -> str:
+        """Bloc de mémoire à injecter dans le prompt système d'un chat."""
+        mems = self.recall(query, top_k=top_k)
+        if not mems:
+            return ""
+        lignes = [f"- [{m['categorie']}] {m['texte']}" for m in mems]
+        return "Mémoire de l'utilisateur (faits et préférences connus) :\n" + "\n".join(lignes)
+
+    def stats(self) -> Dict[str, Any]:
+        return {
+            "total": len(self.entries),
+            "par_categorie": {
+                c: len([m for m in self.entries if m.categorie == c])
+                for c in sorted({m.categorie for m in self.entries})
+            },
+            "db_path": str(self.db_path)
+        }

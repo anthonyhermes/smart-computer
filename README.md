@@ -176,11 +176,36 @@ Config.FALLBACK_TO_API = True
 smart-computer/
 ├── ia_local.py              # Module principal de gestion IA locale (cache, fallback)
 ├── hermes_integration.py   # Pont Hermes <-> exécution locale (tâches, workflows)
-├── knowledge_base.py       # Base de connaissances RAG locale (ChromaDB ou SQLite)
+├── knowledge_base.py       # Base de connaissances RAG locale (ChromaDB ou SQLite, OCR)
 ├── taches.py               # Gestionnaire de tâches de l'espace privé (JSON local)
-├── crypto.py               # Chiffrement local des fichiers sensibles (Fernet/AES)
-├── cli.py                  # CLI unifiée : chat, translate, kb, taches, notes, encrypt...
-├── config.py               # Configuration par défaut (espaces pro/privé, chemins)
+├── crypto.py               # Chiffrement local (Fernet/AES, clé maître ou mot de passe)
+├── cli.py                  # CLI unifiée : toutes les commandes (voir ci-dessous)
+├── config.py               # Configuration par défaut (espaces pro/privé, chemins, API locale)
+├── server.py               # API HTTP loopback sécurisée (127.0.0.1 + token) + mini UI web
+├── memoire.py              # Mémoire long terme de l'utilisateur (JSON + RAG dédié)
+├── sessions.py             # Sessions de conversation persistantes (chat --session)
+├── recherche.py            # Recherche globale unifiée (kb, mémoire, tâches, notes, agenda...)
+├── scheduler.py            # Planificateur local (rappels, récurrences, échéances)
+├── skills.py               # Registre de skills appelables (lecture/écriture contrôlée)
+├── sandbox.py              # Exécution de code Python en sandbox locale (réseau bloqué)
+├── web.py                  # Fetch/résumé de pages web (réseau UNIQUEMENT sur appel explicite)
+├── agenda.py               # Agenda local + export/import iCalendar (.ics)
+├── projets.py              # Projets pro : kanban, jalons, budget
+├── contacts.py             # Contacts (CRM léger, espace pro)
+├── ner.py                  # Extraction d'entités (dates, montants, emails, IA locale)
+├── vision.py               # Vision locale (qwen2.5vl via Ollama, images 100 % locales)
+├── diff_docs.py            # Comparaison de deux documents (+ résumé IA des changements)
+├── generation_docs.py      # Templates de documents + export PDF (reportlab)
+├── mails.py                # Lecture/résumé de mails locaux (.eml, mbox)
+├── vault.py                # Coffre-fort de mots de passe (chiffré au repos)
+├── backup.py               # Sauvegarde chiffrée de ~/.hermes_local + restauration
+├── finances.py             # Finances personnelles (transactions, budget mensuel, CSV)
+├── habitudes.py            # Habitudes (streaks) + journal chiffré .enc
+├── veille.py               # Veille : flux RSS + signets résumés, ingestion dans la KB
+├── voix.py                 # STT (whisper local) / TTS (espeak-ng, piper) si installés
+├── imports.py              # Import local Obsidian/Notion (Markdown), Todoist (JSON), CSV
+├── dashboard.py            # Métriques d'usage locales + rapport hebdomadaire
+├── relecture.py            # Correction/relecture de textes 100 % locale
 ├── requirements.txt        # Dépendances Python
 ├── install.sh              # Script d'installation
 ├── verify.sh               # Script de vérification (inclut les tests)
@@ -235,6 +260,65 @@ python cli.py notes --dossier ~/Notes --recherche "idée de projet"
 python cli.py encrypt --fichier secret.txt            # clé maître locale (~/.hermes_local/.master_key)
 python cli.py encrypt --fichier secret.txt --password "mon-mot-de-passe"
 python cli.py decrypt --fichier secret.txt.enc
+```
+
+
+### 0 bis. Assistant complet : nouvelles commandes
+
+```bash
+# API locale pour Hermes (NOUS) — loopback 127.0.0.1 UNIQUEMENT, token requis
+python cli.py serve --port 11435     # UI web sur http://127.0.0.1:11435 (token demandé dans la page)
+# Garde-fous : bind 127.0.0.1 strict, token dans ~/.hermes_local/.api_token (chmod 600),
+# contrôle Host/Origin, pas de CORS, écriture désactivée (Config.LOCAL_API_ALLOW_WRITE=False)
+
+# Chat avec session persistante + mémoire long terme
+python cli.py chat "Bonjour" --session abc12345 --memoire
+python cli.py sessions list && python cli.py sessions show abc12345
+
+# Mémoire long terme (injectée dans le contexte avec chat --memoire)
+python cli.py memoire add "Je préfère les réponses courtes" --categorie preference --importance 4
+python cli.py memoire recall "mes préférences de réponse"
+
+# Recherche globale unifiée (kb + mémoire + tâches + notes + agenda + contacts + projets)
+python cli.py search "réunion client" --top-k 10
+
+# Skills appelables (exposés aussi via l'API locale)
+python cli.py skills list && python cli.py skills run kb_search --params '{"query": "budget"}'
+
+# Sandbox d'exécution de code local (réseau bloqué par défaut)
+python cli.py run-code --code "print(6*7)"
+
+# Web : réseau UNIQUEMENT sur appel explicite (--local-only refuse tout réseau)
+python cli.py web search --query "ollama rag local" && python cli.py web resume --url https://exemple.fr
+
+# Espace pro
+python cli.py agenda add "Réunion" --debut "2026-03-10 09:00" --lieu "Salle A" --rappel 30
+python cli.py agenda next --jours 7 && python cli.py agenda ics-export --sortie agenda.ics
+python cli.py projets add "Site web" --budget 5000 && python cli.py projets task <id> "Maquette"
+python cli.py contacts add "Dupont" --prenom Jean --societe Acme --email j@acme.fr
+python cli.py ner --fichier contrat.pdf --json
+python cli.py vision --image capture.png --prompt "Quels chiffres vois-tu ?"
+python cli.py diff --fichier-a contrat_v1.pdf --fichier-b contrat_v2.pdf
+python cli.py gen template --nom compte_rendu --vars "sujet=Comité,date=2026-03-10,..." --sortie cr.md
+python cli.py gen pdf --fichier cr.md --sortie cr.pdf
+python cli.py mail lire --fichier mail.eml --actions
+
+# Espace privé
+python cli.py vault add "GitHub" --login anthony        # mot de passe généré + chiffré au repos
+python cli.py vault get <id> && python cli.py vault list
+python cli.py backup run --dest ~/Backups/hermes && python cli.py backup list
+python cli.py finances add -42.50 --categorie courses --description "Courses"
+python cli.py finances budget 2026-03 800 && python cli.py finances stats
+python cli.py habitudes add "Lecture 20 min" && python cli.py habitudes check <id> && python cli.py habitudes stats
+python cli.py journal ecrire --texte "Ma journée" && python cli.py journal list
+python cli.py veille signet --url https://exemple.fr/article --tag rag && python cli.py veille kb
+python cli.py voix transcrire --audio reunion.wav && python cli.py voix dire --texte "Bonjour"
+
+# Divers
+python cli.py scheduler add-rappel "2026-03-10 08:30" "Préparer la réunion" && python cli.py scheduler run
+python cli.py import todoist --fichier export.json && python cli.py import obsidian --dossier ~/Notes
+python cli.py dashboard now && python cli.py dashboard hebdo --sortie rapport.md
+python cli.py relecture --fichier brouillon.md --niveau style --sortie propre.md
 ```
 
 ### 1. Utilisation basique
@@ -609,6 +693,20 @@ response, source = ia_manager.generate("Test")
 - ✅ **Pas de coût** : Pas de frais d'API pour les tâches locales
 - ✅ **Rapidité** : Pas de latence réseau pour les appels locaux
 - ✅ **Contrôle** : Vous maîtrisez complètement votre infrastructure
+
+### API locale (`cli.py serve`) — règles de sécurité
+
+Le serveur n'écoute **que sur `127.0.0.1`** (il refuse de démarrer sur `0.0.0.0` ou toute
+adresse non-loopback) : aucune exposition réseau, aucun tunnel. De plus :
+
+- **token obligatoire** sur chaque requête (`Authorization: Bearer <token>`), stocké dans
+  `~/.hermes_local/.api_token` (chmod 600, ignoré par git), comparé en temps constant
+- **contrôle des headers** `Host` (loopback uniquement) et `Origin` (refus des origines
+  étrangères → bloque CSRF et DNS rebinding) ; aucun header CORS renvoyé
+- **écriture désactivée par défaut** : `Config.LOCAL_API_ALLOW_WRITE = False` bloque les
+  endpoints mutants (`taches done`, skills d'écriture)
+- limite de taille de body (1 Mo), rate limiting (120 req/min), logs sans contenu des prompts
+- la mini UI web (`GET /`) demande le token dans le navigateur, jamais renvoyé par le serveur
 
 ### Bonnes pratiques :
 

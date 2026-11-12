@@ -43,7 +43,69 @@ class Config:
     # Logs
     LOGS_DIR = BASE_DIR / "logs"
     LOG_FILE = LOGS_DIR / "hermes_local.log"
-    
+
+    # ========================================================================
+    # API LOCALE (serveur loopback, ex: pour Hermes/NOUS)
+    # SÉCURITÉ : bind 127.0.0.1 UNIQUEMENT (jamais 0.0.0.0), token obligatoire
+    # sur CHAQUE requête, contrôle du header Host, pas de CORS.
+    # ========================================================================
+
+    LOCAL_API_ENABLED = True
+    LOCAL_API_HOST = "127.0.0.1"   # ne jamais changer pour 0.0.0.0
+    LOCAL_API_PORT = 11435
+    LOCAL_API_TOKEN_FILE = BASE_DIR / ".api_token"  # chmod 600, jamais commitée
+    LOCAL_API_ALLOW_WRITE = False  # endpoints d'écriture désactivés par défaut
+    LOCAL_API_MAX_BODY = 1_048_576  # 1 Mo
+    LOCAL_API_RATE_LIMIT = 120     # requêtes par minute
+    LOCAL_API_TIMEOUT = 30
+
+    # ========================================================================
+    # SANDBOX D'EXÉCUTION DE CODE LOCAL
+    # ========================================================================
+
+    SANDBOX_ENABLED = True
+    SANDBOX_TIMEOUT = 10  # secondes
+    SANDBOX_ALLOW_NETWORK = False
+
+    # ========================================================================
+    # NOUVEAUX STOCKAGES LOCAUX
+    # ========================================================================
+
+    # Mémoire long terme + sessions de conversation
+    MEMOIRE_DIR = BASE_DIR / "memoire"
+    MEMOIRE_FILE = MEMOIRE_DIR / "memoire.json"
+    SESSIONS_DIR = BASE_DIR / "sessions"
+
+    # Planificateur local (rappels, tâches récurrentes)
+    SCHEDULER_DIR = BASE_DIR / "scheduler"
+    SCHEDULER_FILE = SCHEDULER_DIR / "jobs.json"
+    NOTIFICATIONS_FILE = SCHEDULER_DIR / "notifications.jsonl"
+
+    # Registre de skills
+    SKILLS_DIR = BASE_DIR / "skills"
+
+    # Agenda, projets, contacts (pro) — chemins exprimés via BASE_DIR car
+    # PRO_DIR / PRIVE_DIR sont définis plus bas dans cette classe
+    AGENDA_DIR = BASE_DIR / "agenda"
+    AGENDA_FILE = AGENDA_DIR / "agenda.json"
+    PROJETS_FILE = BASE_DIR / "espace_pro" / "projets" / "projets.json"
+    CONTACTS_DIR = BASE_DIR / "espace_pro" / "contacts"
+    CONTACTS_FILE = CONTACTS_DIR / "contacts.json"
+
+    # Espace privé : vault, finances, habitudes, journal, veille
+    VAULT_DIR = BASE_DIR / "espace_prive" / "vault"
+    VAULT_FILE = VAULT_DIR / "vault.json"
+    FINANCES_DIR = BASE_DIR / "espace_prive" / "finances"
+    FINANCES_FILE = FINANCES_DIR / "transactions.json"
+    HABITUDES_DIR = BASE_DIR / "espace_prive" / "habitudes"
+    HABITUDES_FILE = HABITUDES_DIR / "habitudes.json"
+    JOURNAL_DIR = BASE_DIR / "espace_prive" / "journal"
+    VEILLE_DIR = BASE_DIR / "espace_prive" / "veille"
+    VEILLE_FILE = VEILLE_DIR / "signets.json"
+
+    # Sauvegardes chiffrées
+    BACKUP_DIR = BASE_DIR / "backups"
+
     # ========================================================================
     # OLLAMA
     # ========================================================================
@@ -165,14 +227,37 @@ class Config:
         cls.MASTER_KEY_FILE = cls.BASE_DIR / ".master_key"
         cls.LOGS_DIR = cls.BASE_DIR / "logs"
         cls.LOG_FILE = cls.LOGS_DIR / "hermes_local.log"
+        cls.LOCAL_API_TOKEN_FILE = cls.BASE_DIR / ".api_token"
+        cls.MEMOIRE_DIR = cls.BASE_DIR / "memoire"
+        cls.MEMOIRE_FILE = cls.MEMOIRE_DIR / "memoire.json"
+        cls.SESSIONS_DIR = cls.BASE_DIR / "sessions"
+        cls.SCHEDULER_DIR = cls.BASE_DIR / "scheduler"
+        cls.SCHEDULER_FILE = cls.SCHEDULER_DIR / "jobs.json"
+        cls.NOTIFICATIONS_FILE = cls.SCHEDULER_DIR / "notifications.jsonl"
+        cls.SKILLS_DIR = cls.BASE_DIR / "skills"
+        cls.AGENDA_DIR = cls.BASE_DIR / "agenda"
+        cls.AGENDA_FILE = cls.AGENDA_DIR / "agenda.json"
+        cls.BACKUP_DIR = cls.BASE_DIR / "backups"
         cls.PRO_DIR = cls.BASE_DIR / "espace_pro"
         cls.PRO_DOCS_DIR = cls.PRO_DIR / "documents"
         cls.PRO_NOTES_DIR = cls.PRO_DIR / "notes"
         cls.PRO_PROJECTS_DIR = cls.PRO_DIR / "projets"
+        cls.PROJETS_FILE = cls.PRO_PROJECTS_DIR / "projets.json"
+        cls.CONTACTS_DIR = cls.PRO_DIR / "contacts"
+        cls.CONTACTS_FILE = cls.CONTACTS_DIR / "contacts.json"
         cls.PRIVE_DIR = cls.BASE_DIR / "espace_prive"
         cls.PRIVE_NOTES_DIR = cls.PRIVE_DIR / "notes"
         cls.PRIVE_TACHES_DIR = cls.PRIVE_DIR / "taches"
         cls.PRIVE_IDEES_DIR = cls.PRIVE_DIR / "idees"
+        cls.VAULT_DIR = cls.PRIVE_DIR / "vault"
+        cls.VAULT_FILE = cls.VAULT_DIR / "vault.json"
+        cls.FINANCES_DIR = cls.PRIVE_DIR / "finances"
+        cls.FINANCES_FILE = cls.FINANCES_DIR / "transactions.json"
+        cls.HABITUDES_DIR = cls.PRIVE_DIR / "habitudes"
+        cls.HABITUDES_FILE = cls.HABITUDES_DIR / "habitudes.json"
+        cls.JOURNAL_DIR = cls.PRIVE_DIR / "journal"
+        cls.VEILLE_DIR = cls.PRIVE_DIR / "veille"
+        cls.VEILLE_FILE = cls.VEILLE_DIR / "signets.json"
     
     @classmethod
     def to_dict(cls) -> Dict[str, Any]:
@@ -188,7 +273,13 @@ class Config:
             "argos_enabled": cls.ARGOS_ENABLED,
             "use_cache": cls.USE_CACHE,
             "fallback_to_api": cls.FALLBACK_TO_API,
-            "log_level": cls.LOG_LEVEL
+            "log_level": cls.LOG_LEVEL,
+            "local_api": {
+                "enabled": cls.LOCAL_API_ENABLED,
+                "host": cls.LOCAL_API_HOST,
+                "port": cls.LOCAL_API_PORT,
+                "allow_write": cls.LOCAL_API_ALLOW_WRITE
+            }
         }
 
 
