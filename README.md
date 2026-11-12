@@ -208,6 +208,7 @@ smart-computer/
 ├── veille.py               # Veille : flux RSS + signets résumés, ingestion dans la KB
 ├── voix.py                 # STT (whisper local) / TTS (espeak-ng, piper) si installés
 ├── imports.py              # Import local Obsidian/Notion (Markdown), Todoist (JSON), CSV
+├── ingestion.py            # Inbox unique (~/.hermes_local/inbox) + tri par contenu (OCR) des documents
 ├── dashboard.py            # Métriques d'usage locales + rapport hebdomadaire
 ├── relecture.py            # Correction/relecture de textes 100 % locale
 ├── requirements.txt        # Dépendances Python
@@ -324,6 +325,31 @@ python cli.py import todoist --fichier export.json && python cli.py import obsid
 python cli.py dashboard now && python cli.py dashboard hebdo --sortie rapport.md
 python cli.py relecture --fichier brouillon.md --niveau style --sortie propre.md
 ```
+
+
+### Inbox unique et tri automatique des documents (`ingest`)
+
+Un seul dossier d'entrée : `~/.hermes_local/inbox/`. Tout fichier déposé là
+(y compris un PDF scanné au nom opaque comme `3245824689.pdf`) est **ouvert et
+lu** (texte extrait, OCR tesseract si scanné), puis classé **par son contenu** :
+
+```bash
+python cli.py ingest                # traite l'inbox : scanne, classe, déplace, indexe, chiffre
+python cli.py ingest --dry-run      # classe et affiche sans rien déplacer
+python cli.py ingest --json         # rapport machine
+python cli.py ingest --no-ia        # classement par mots-clés uniquement (pas d'appel modèle)
+```
+
+Pour chaque fichier : extraction du contenu → règles (mots-clés) + IA locale en
+appoint → espace `pro` (`espace_pro/documents/<categorie>/`) ou `prive`
+(`espace_prive/<categorie>/`) → indexation dans la KB (`kb search` le retrouve)
+→ les fichiers **sensibles** (fiscal, banque, paie, médical) sont **chiffrés au
+repos** (`.enc`, clé maître locale) et non indexés par défaut. En l'absence de
+correspondance, le fichier part en `prive/autres` (défaut sûr).
+
+Le scheduler peut traiter l'inbox automatiquement :
+`python cli.py scheduler add-recurrent quotidien ingest_dossier` (sans paramètre
+= inbox par défaut, tri complet).
 
 ### 1. Utilisation basique
 

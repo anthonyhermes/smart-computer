@@ -209,3 +209,4 @@ result = hermes_translate(text, from_lang="fr", to_lang="en")
 result = hermes_generate(prompt, temperature=0.7)
 ```
 - Garde-fou anti-fuite : `HERMES_LOCAL_ONLY=1` (Config.LOCAL_ONLY / IAConfig.LOCAL_ONLY) désactive l'API Mistral partout et refuse tout réseau (web/veille) ; `--local-only` par commande, `--sensible` sur `chat`/`kb ask` (no-cache + session non persistée)
+- `ingestion.py` : inbox unique `~/.hermes_local/inbox` (Config.INGEST_DIR), `cli.py ingest` scanne le CONTENU (OCR si PDF scanné) pour classer pro/privé, déplacer, indexer (KB) et chiffrer les sensibles (fiscal/banque/paie/médical -> .enc, non indexés)
