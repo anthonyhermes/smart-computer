@@ -346,6 +346,16 @@ python cli.py ingest --json         # rapport machine
 python cli.py ingest --no-ia        # classement par mots-clés uniquement (pas d'appel modèle)
 ```
 
+Aperçu de classement **sans rien déplacer**, et règles personnalisées :
+
+```bash
+python cli.py classer document.pdf            # classe par le contenu (espace/catégorie/sensible)
+python cli.py classer --regles --json         # règles actives (défaut + perso)
+# Règles perso : ~/.hermes_local/regles_classement.json (jamais committé), ex. :
+# [{"espace": "pro", "categorie": "concurrence", "sensible": false, "mots": ["concurrent"]}]
+# Prioritaires sur les règles par défaut ; leur dossier est créé par `cli.py init`.
+```
+
 Pour chaque fichier : extraction du contenu → règles (mots-clés) + IA locale en
 appoint → espace `pro` (`espace_pro/documents/<categorie>/`) ou `prive`
 (`espace_prive/<categorie>/`) → indexation dans la KB (`kb search` le retrouve)

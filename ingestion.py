@@ -7,9 +7,10 @@ Un seul dossier d'entrée : Config.INGEST_DIR (~/.hermes_local/inbox).
     1. EXTRACTION du contenu (texte PDF/DOCX/PPTX/HTML/TXT via knowledge_base,
        OCR tesseract si PDF scanné ou image) — un fichier au nom opaque
        (ex: 3245824689.pdf) est donc classé sur son CONTENU, pas son nom
-    2. CLASSIFICATION par règles (mots-clés, racines) + IA locale en appoint
-       si aucun mot-clé ne matche → espace "pro" ou "prive", catégorie,
-       indicateur "sensible" (fiscal/banque/paie/médical)
+    2. CLASSIFICATION par règles (mots-clés, racines : REGLES par défaut +
+       règles perso `<BASE_DIR>/regles_classement.json`, prioritaires) + IA
+       locale en appoint si aucune règle ne matche → espace "pro" ou "prive",
+       catégorie, indicateur "sensible" (fiscal/banque/paie/médical)
     3. DÉPLACEMENT vers espace_pro/documents/<categorie>/ ou
        espace_prive/<categorie>/
     4. INDEXATION dans la base de connaissances (sauf si sensible) : collection
@@ -71,7 +72,45 @@ REGLES = [
         "projet", "cahier des charges", "jalon", "planning", "livrable", "maquette"]},
 ]
 
-CATEGORIES_IA = sorted({(r["espace"], r["categorie"]) for r in REGLES})
+FICHIER_REGLES_UTILISATEUR = "regles_classement.json"  # sous Config.BASE_DIR, jamais committé
+
+
+def charger_regles_utilisateur(base_dir=None) -> List[Dict[str, Any]]:
+    """
+    Règles de classement personnalisées : fichier JSON local
+    `<BASE_DIR>/regles_classement.json` — liste de règles au même format que
+    REGLES : {"espace": "pro"|"prive", "categorie": "...", "sensible": bool,
+    "mots": [...]}. Fichier invalide ou absent → liste vide (défaut seulement).
+    """
+    p = (Path(base_dir) if base_dir else Path(Config.BASE_DIR)) / FICHIER_REGLES_UTILISATEUR
+    if not p.is_file():
+        return []
+    try:
+        data = json.loads(p.read_text(encoding="utf-8"))
+    except (json.JSONDecodeError, OSError) as e:
+        logger.warning("Règles personnalisées illisibles (%s) : %s", p, e)
+        return []
+    regles = []
+    for r in data if isinstance(data, list) else []:
+        if (isinstance(r, dict) and r.get("espace") in ("pro", "prive")
+                and r.get("categorie") and isinstance(r.get("mots"), list)):
+            regles.append({
+                "espace": r["espace"],
+                "categorie": str(r["categorie"]).lower(),
+                "sensible": bool(r.get("sensible", False)),
+                "mots": [str(m).lower() for m in r["mots"]],
+            })
+    return regles
+
+
+def toutes_regles() -> List[Dict[str, Any]]:
+    """Règles utilisateur (prioritaires, en tête) + règles par défaut."""
+    return charger_regles_utilisateur() + REGLES
+
+
+def categories_ia() -> List[tuple]:
+    """Catégories (espace, categorie) proposées au modèle local."""
+    return sorted({(r["espace"], r["categorie"]) for r in toutes_regles()})
 
 _PROMPT_IA = """
 Tu classes un document. Voici les catégories possibles (espace, categorie) :
@@ -105,7 +144,7 @@ def _score_regles(texte: str, nom: str) -> List[tuple]:
     contenu = _stems(texte)
     fichier = _stems(nom)
     scores = []
-    for regle in REGLES:
+    for regle in toutes_regles():
         s = 0
         for mot in regle["mots"]:
             tige = mot[:5]
@@ -128,7 +167,7 @@ def _classer_ia(nom: str, texte: str) -> Optional[Dict[str, Any]]:
     (Ollama uniquement) pendant l'appel.
     """
     from ia_local import ia_manager
-    cats = "\n".join(f'- {e} / {c}' for e, c in CATEGORIES_IA)
+    cats = "\n".join(f'- {e} / {c}' for e, c in categories_ia())
     precedent = ia_manager.mistral.api_key
     ia_manager.mistral.api_key = None  # 100 % local, inconditionnel
     try:

@@ -41,9 +41,10 @@ def _b(rel: str) -> Path:
 
 def dossiers() -> Dict[str, List[Path]]:
     """Dossiers des espaces pro/privé (catégories = celles de l'ingestion) et communs."""
-    from ingestion import REGLES
-    cats_pro = sorted({r["categorie"] for r in REGLES if r["espace"] == "pro"})
-    cats_prive = sorted({r["categorie"] for r in REGLES if r["espace"] == "prive"})
+    from ingestion import toutes_regles
+    regles = toutes_regles()
+    cats_pro = sorted({r["categorie"] for r in regles if r["espace"] == "pro"})
+    cats_prive = sorted({r["categorie"] for r in regles if r["espace"] == "prive"})
     pro = [_b(f"espace_pro/documents/{c}") for c in cats_pro]
     pro += [_b("espace_pro/notes"), _b("espace_pro/projets"), _b("espace_pro/contacts")]
     prive = [_b(f"espace_prive/{c}") for c in cats_prive]
