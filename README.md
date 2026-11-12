@@ -192,6 +192,11 @@ smart-computer/
 │   └── prive/
 │       ├── organisateur_notes.py   # Organisation de notes personnelles
 │       └── gestionnaire_taches.py  # Gestion de tâches personnelles
+├── docs/                   # Documentation détaillée (voir docs/README.md)
+│   ├── 01-espaces-pro-prive.md     # Organisation espace pro / privé
+│   ├── 02-pipelines.md             # Chaînes de fallback (code vérifié)
+│   ├── 03-prototype-local.md       # Prototype PC <-> modules du dépôt
+│   └── 04-vigilance-securite.md    # Règles non négociables (chemins, iCloud, secrets)
 └── README.md               # Documentation
 ```
 
