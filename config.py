@@ -110,6 +110,11 @@ class Config:
     # scanné puis trié automatiquement par `cli.py ingest` (voir ingestion.py)
     INGEST_DIR = BASE_DIR / "inbox"
 
+    # Catalogue du scan disque (découverte des fichiers utiles, lecture seule) :
+    # `cli.py scan` y persiste le dernier résultat (voir scan.py)
+    SCAN_DIR = BASE_DIR / "scan"
+    SCAN_FILE = SCAN_DIR / "scan.json"
+
     # ========================================================================
     # OLLAMA
     # ========================================================================
@@ -250,6 +255,8 @@ class Config:
         cls.AGENDA_FILE = cls.AGENDA_DIR / "agenda.json"
         cls.BACKUP_DIR = cls.BASE_DIR / "backups"
         cls.INGEST_DIR = cls.BASE_DIR / "inbox"
+        cls.SCAN_DIR = cls.BASE_DIR / "scan"
+        cls.SCAN_FILE = cls.SCAN_DIR / "scan.json"
         cls.PRO_DIR = cls.BASE_DIR / "espace_pro"
         cls.PRO_DOCS_DIR = cls.PRO_DIR / "documents"
         cls.PRO_NOTES_DIR = cls.PRO_DIR / "notes"

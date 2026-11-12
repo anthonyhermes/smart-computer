@@ -209,6 +209,7 @@ smart-computer/
 ├── voix.py                 # STT (whisper local) / TTS (espeak-ng, piper) si installés
 ├── imports.py              # Import local Obsidian/Notion (Markdown), Todoist (JSON), CSV
 ├── ingestion.py            # Inbox unique (~/.hermes_local/inbox) + tri par contenu (OCR) des documents
+├── scan.py                 # Scan lecture seule du disque : fichiers utiles KB + suivi perso (catalogue ~/.hermes_local/scan/scan.json)
 ├── dashboard.py            # Métriques d'usage locales + rapport hebdomadaire
 ├── relecture.py            # Correction/relecture de textes 100 % locale
 ├── requirements.txt        # Dépendances Python
@@ -380,6 +381,38 @@ L'indexation se fait dans une **collection KB séparée par espace**
 (`hermes_kb_pro` / `hermes_kb_prive`) : rechercher côté pro avec
 `python cli.py kb search "..." --espace pro` (ou `--collection hermes_kb_pro`).
 `python cli.py ingest --collection ma_col` force une collection unique.
+
+### Scan du disque : repérer les fichiers utiles (`scan`)
+
+`cli.py scan` parcourt l'ordinateur en **lecture seule** — aucun fichier n'est
+déplacé, modifié, supprimé ni ouvert (sauf `--contenu`) — pour trouver tout ce
+qui peut alimenter la base de données ou le suivi perso :
+
+- usage **`kb`** : documents indexables (pdf, docx, pptx, txt, md, html, csv,
+  eml, ics, json), avec indication des fichiers **déjà indexés** dans la KB ;
+- usage **`suivi`** : fichiers de suivi perso repérés par leur nom (todo, notes,
+  journal, agenda, budget, courses, idées, habitudes...) ;
+- usage **`chiffre`** : fichiers déjà chiffrés (`.enc`), listés sans être lus.
+
+Chaque fichier est classé (espace `pro`/`privé`, catégorie, sensible) par son
+nom via les mêmes règles que `classer` ; `--contenu` extrait aussi le texte pour
+classer par le contenu. Sont exclus par défaut : dossiers et fichiers cachés,
+`.git`, `node_modules`, venvs, `AppData`, `Program Files`, la corbeille, et
+`~/.hermes_local` lui-même (déjà organisé).
+
+```bash
+python cli.py scan                                # scanne le dossier utilisateur
+python cli.py scan --dossier ~/Documents --dossier ~/iCloudDrive --usage kb
+python cli.py scan --ext pdf,md --taille-max 100 --profondeur 6
+python cli.py scan --contenu --json               # classement aussi par le contenu (plus lent)
+python cli.py scan --nouveaux                     # seulement les nouveaux/modifiés depuis le dernier scan
+python cli.py scan --rapport scan.json --json     # rapport machine aussi écrit dans un fichier
+```
+
+Le catalogue du dernier scan est persisté dans `~/.hermes_local/scan/scan.json`
+(`--no-sauvegarde` pour ne pas l'écrire), ce qui rend `--nouveaux` incrémental.
+Pour ingérer ensuite les fichiers trouvés, copiez-les dans l'inbox
+(`~/.hermes_local/inbox`) puis lancez `python cli.py ingest`.
 
 ### 1. Utilisation basique
 

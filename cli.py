@@ -7,6 +7,8 @@ Point d'entrée unique pour toutes les fonctionnalités :
     python cli.py init               # crée l'arborescence des espaces pro/privé
     python cli.py espaces            # affiche l'arborescence (pro/privé + communs)
     python cli.py classer rapport.pdf   # classe par le contenu, sans déplacer
+    python cli.py scan                  # scanne le dossier utilisateur (lecture seule) : fichiers utiles KB + suivi perso
+    python cli.py scan --dossier ~/Documents --usage kb --nouveaux --json
     python cli.py chat "Bonjour"
     python cli.py translate --text "Hello" --lang en-fr
     python cli.py analyse --fichier rapport.pdf --sortie analyse.md
@@ -1310,6 +1312,63 @@ def cmd_ingest(args) -> int:
     return 0
 
 
+def cmd_scan(args) -> int:
+    from scan import scanner, sauvegarder_catalog
+    racines = [Path(d) for d in args.dossier] if args.dossier else None
+    exts = None
+    if args.ext:
+        exts = set()
+        for e in args.ext:
+            for x in e.split(","):
+                x = x.strip().lower()
+                if x:
+                    exts.add(x if x.startswith(".") else f".{x}")
+    res = scanner(racines=racines, profondeur=args.profondeur,
+                  taille_max_mo=args.taille_max, extensions=exts,
+                  contenu=args.contenu, usage=args.usage,
+                  nouveaux=args.nouveaux, verifier_kb=not args.no_kb)
+    chemin_catalog = None
+    if not args.no_sauvegarde:
+        chemin_catalog = sauvegarder_catalog(res)
+    if args.rapport:
+        Path(args.rapport).write_text(json.dumps(res.to_dict(), indent=2, ensure_ascii=False),
+                                      encoding="utf-8")
+    if args.json:
+        _print_json(res.to_dict())
+        return 0
+    d = res.to_dict()
+    print(f"--- SCAN {d['date']} : {len(d['racines'])} racine(s), "
+          f"{d['nb_parcourus']} fichier(s) parcouru(s), {d['nb_trouves']} trouvé(s) "
+          f"(usage={d['usage']}) ---")
+    for r in d["racines"]:
+        print(f"  racine : {r}")
+    for e in d["erreurs"][:10]:
+        print(f"  ! {e}", file=sys.stderr)
+    par_usage = {}
+    par_espace = {}
+    for f in d["fichiers"]:
+        for u in f["usages"]:
+            par_usage[u] = par_usage.get(u, 0) + 1
+        par_espace[f["espace"]] = par_espace.get(f["espace"], 0) + 1
+    if par_usage:
+        print("  usages : " + ", ".join(f"{u}={n}" for u, n in sorted(par_usage.items())))
+    if par_espace:
+        print("  espaces : " + ", ".join(f"{e}={n}" for e, n in sorted(par_espace.items())))
+    for f in d["fichiers"][:args.max]:
+        ligne = f"  [{','.join(f['usages'])}] {f['chemin']}  →  [{f['espace']}/{f['categorie']}]"
+        if f["sensible"]:
+            ligne += "  SENSIBLE"
+        ligne += f"  via {f['methode']}"
+        if f["deja_indexe"]:
+            ligne += "  (déjà indexé KB)"
+        print(ligne)
+    if len(d["fichiers"]) > args.max:
+        print(f"  ... et {len(d['fichiers']) - args.max} autre(s) (--max N ou --json pour tout voir)")
+    if chemin_catalog:
+        print(f"→ catalogue sauvegardé : {chemin_catalog} (prochain scan : --nouveaux)")
+    return 0
+
+
 def cmd_relecture(args) -> int:
     from relecture import relire, liste_changements
     texte = args.texte if args.texte else Path(args.fichier).read_text(encoding="utf-8")
@@ -1976,6 +2035,31 @@ def build_parser() -> argparse.ArgumentParser:
                    help="Collection KB explicite (défaut: hermes_kb_pro / hermes_kb_prive selon l'espace)")
     p.add_argument("--json", action="store_true")
     p.set_defaults(func=cmd_ingest)
+
+    p = sub.add_parser("scan", help="Scanner l'ordinateur (lecture seule) : trouver les fichiers utiles pour la KB et le suivi perso")
+    p.add_argument("--dossier", action="append",
+                   help="Racine à scanner (répétable, ex: --dossier ~/Documents ; défaut: dossier utilisateur)")
+    p.add_argument("--profondeur", type=int, default=8,
+                   help="Profondeur max depuis chaque racine (défaut: 8)")
+    p.add_argument("--taille-max", type=float, default=50.0,
+                   help="Taille max par fichier en Mo (défaut: 50)")
+    p.add_argument("--ext", action="append",
+                   help="Restreindre aux extensions : --ext pdf --ext md, ou --ext pdf,md")
+    p.add_argument("--usage", choices=["tous", "kb", "suivi", "chiffre"], default="tous",
+                   help="Ne garder que cet usage (défaut: tous)")
+    p.add_argument("--contenu", action="store_true",
+                   help="Extraire le texte des fichiers pour classer aussi par le contenu (plus lent)")
+    p.add_argument("--nouveaux", action="store_true",
+                   help="Uniquement les fichiers nouveaux/modifiés depuis le dernier scan catalogué")
+    p.add_argument("--no-kb", action="store_true",
+                   help="Ne pas vérifier quels fichiers sont déjà indexés dans la KB")
+    p.add_argument("--no-sauvegarde", action="store_true",
+                   help="Ne pas persister le catalogue du scan (~/.hermes_local/scan/scan.json)")
+    p.add_argument("--max", type=int, default=100,
+                   help="Nombre max de fichiers affichés en mode texte (défaut: 100)")
+    p.add_argument("--json", action="store_true")
+    p.add_argument("--rapport", help="Écrire aussi le rapport JSON complet dans ce fichier")
+    p.set_defaults(func=cmd_scan)
 
     return parser
 
