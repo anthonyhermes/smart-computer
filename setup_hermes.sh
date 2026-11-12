@@ -163,7 +163,7 @@ upsert_env() {
 }
 
 step_prereqs() {
-    step "1/7 Prérequis"
+    step "1/8 Prérequis"
     if command -v git >/dev/null 2>&1; then ok "git : $(git --version)"; else err "git est requis"; FAILED=1; fi
     if command -v curl >/dev/null 2>&1; then ok "curl : $(curl --version | head -n 1)"; else err "curl est requis"; FAILED=1; fi
     if command -v python3 >/dev/null 2>&1; then
@@ -174,7 +174,7 @@ step_prereqs() {
 }
 
 step_uv() {
-    step "2/7 uv (gestionnaire de paquets Python)"
+    step "2/8 uv (gestionnaire de paquets Python)"
     export PATH="$HOME/.local/bin:$PATH"
     if command -v uv >/dev/null 2>&1; then
         ok "uv déjà installé : $(uv --version 2>/dev/null)"
@@ -198,7 +198,7 @@ step_uv() {
 }
 
 step_agent() {
-    step "3/7 Agent Hermes (Nous Research)"
+    step "3/8 Agent Hermes (Nous Research)"
     if [ "$SKIP_AGENT" -eq 1 ]; then say "Installation de l'agent ignorée (--skip-agent)."; return 0; fi
     export PATH="$HOME/.local/bin:$PATH"
     if command -v hermes >/dev/null 2>&1; then
@@ -231,7 +231,7 @@ step_agent() {
 }
 
 step_ollama() {
-    step "4/7 Ollama (moteur de modèles locaux)"
+    step "4/8 Ollama (moteur de modèles locaux)"
     if [ "$SKIP_OLLAMA" -eq 1 ]; then say "Étape Ollama ignorée (--skip-ollama)."; return 0; fi
     if [ "$IS_WINDOWS" -eq 1 ] && ! command -v ollama >/dev/null 2>&1; then
         if [ -x "$HOME/AppData/Local/Programs/Ollama/ollama.exe" ]; then
@@ -294,7 +294,7 @@ step_ollama() {
 }
 
 step_models() {
-    step "5/7 Téléchargement des modèles Ollama"
+    step "5/8 Téléchargement des modèles Ollama"
     if [ "$SKIP_OLLAMA" -eq 1 ] || [ "$SKIP_MODELS" -eq 1 ]; then
         say "Téléchargement des modèles ignoré."
         return 0
@@ -317,10 +317,27 @@ step_models() {
 }
 
 step_venv() {
-    step "6/7 Environnement virtuel projet (Python 3.12, isolé de l'interpréteur Hermes)"
+    step "6/8 Environnement virtuel projet (Python 3.12, isolé de l'interpréteur Hermes)"
     if [ "$SKIP_VENV" -eq 1 ]; then say "Création du venv ignorée (--skip-venv)."; return 0; fi
     run uv venv "$VENV_DIR" --python 3.12 || { err "Échec de la création du venv $VENV_DIR"; FAILED=1; return 1; }
     run env VIRTUAL_ENV="$VENV_DIR" uv pip install -r "$REPO_DIR/requirements.txt" || { err "Échec de l'installation des dépendances"; FAILED=1; }
+    if [ "$DRY_RUN" -eq 0 ]; then
+        if [ "$IS_WINDOWS" -eq 1 ]; then VENV_PY="$VENV_DIR/Scripts/python.exe"; else VENV_PY="$VENV_DIR/bin/python"; fi
+        REPO_FOR_PY="$REPO_DIR"
+        if [ "$IS_WINDOWS" -eq 1 ] && command -v cygpath >/dev/null 2>&1; then REPO_FOR_PY=$(cygpath -w "$REPO_DIR"); fi
+        if [ -x "$VENV_PY" ]; then
+            if "$VENV_PY" -c "import sys; sys.path.insert(0, r'$REPO_FOR_PY'); import config" 2>/dev/null; then
+                ok "Module config importable avec le venv projet"
+            else
+                warn "config.py non importable avec $VENV_PY"
+            fi
+            if "$VENV_PY" -c "import sys; sys.path.insert(0, r'$REPO_FOR_PY'); import ia_local, hermes_integration" 2>/dev/null; then
+                ok "Pipelines importables (ia_local, hermes_integration) avec le venv projet"
+            else
+                warn "ia_local/hermes_integration non importables (dépendances manquantes ?) — ./verify.sh diagnostique"
+            fi
+        fi
+    fi
 }
 
 step_dirs() {
@@ -331,6 +348,83 @@ step_dirs() {
         "$HERMES_BASE_DIR/espace_prive/notes" "$HERMES_BASE_DIR/espace_prive/taches" "$HERMES_BASE_DIR/espace_prive/idees"
     run chmod 700 "$HERMES_BASE_DIR"
     say "Dossiers prêts sous $HERMES_BASE_DIR"
+}
+
+step_methodo() {
+    step "7/8 Méthodologie & pipelines (installées dans Hermes et le dossier local)"
+    _skill_dir="$HERMES_HOME/skills/hermes-local"
+    _skill_file="$_skill_dir/SKILL.md"
+    if [ "$DRY_RUN" -eq 1 ]; then
+        printf '%s[dry-run]%s écrirait le skill %s\n' "$C_Y" "$C_N" "$_skill_file"
+    elif [ -f "$_skill_file" ]; then
+        warn "Skill déjà présent, conservé : $_skill_file"
+    else
+        mkdir -p "$_skill_dir"
+        cat > "$_skill_file" <<'SKILL_EOF'
+---
+name: hermes-local
+description: Méthodologie Hermes Local — priorité au local (cache, Ollama/bge-m3, Argos), fallback API Mistral uniquement si configuré, espaces pro/privé sous ~/.hermes_local
+---
+
+# Hermes Local — méthodologie
+
+## Chaîne de priorité (toujours locale d'abord)
+1. Cache SQLite (~/.hermes_local/cache)
+2. Ollama local — génération `qwen2.5:3b-instruct-q4_K_M`, embeddings `bge-m3`
+3. Traduction hors ligne Argos Translate
+4. API Mistral UNIQUEMENT en dernier recours, si MISTRAL_API_KEY est renseignée
+
+## Pipelines du dépôt (smart-computer)
+Toujours avec le venv projet Python 3.12 (jamais l'interpréteur système) :
+    .venv/bin/activate                      # Windows : .venv\Scripts\Activate.ps1
+    python examples/professionnel/traduction_document.py --fichier doc.pdf --lang fr-en
+    python examples/professionnel/analyser_document.py --fichier rapport.pdf --sortie analyse.txt
+    python examples/prive/organisateur_notes.py --dossier ~/Notes --tout
+
+## Pont Python depuis Hermes
+    from hermes_integration import hermes_chat, hermes_generate, hermes_translate, hermes_embeddings
+
+## Espaces
+- Pro : ~/.hermes_local/espace_pro (documents, notes, projets)
+- Privé : ~/.hermes_local/espace_prive (notes, taches, idees)
+
+## Secrets
+Clés API dans ~/.hermes/.env (chmod 600) — renseignées via ./setup_hermes.sh.
+SKILL_EOF
+        chmod 700 "$_skill_dir"
+        chmod 600 "$_skill_file"
+        ok "Skill 'hermes-local' installé (méthodologie apprise par Hermes) : $_skill_file"
+    fi
+    _cl="$HERMES_BASE_DIR/config_local.py"
+    if [ "$DRY_RUN" -eq 1 ]; then
+        printf '%s[dry-run]%s écrirait %s\n' "$C_Y" "$C_N" "$_cl"
+    elif [ -f "$_cl" ]; then
+        warn "Existe déjà, conservé : $_cl"
+    else
+        mkdir -p "$HERMES_BASE_DIR"
+        cat > "$_cl" <<'CL_EOF'
+from config import Config
+
+# Personnalisation (voir config.py) :
+# Config.OLLAMA_HOST = "http://127.0.0.1:11434"
+# Config.MISTRAL_API_KEY = "votre_cle_api"
+# Config.BASE_DIR = "chemin/vers/votre/dossier"
+CL_EOF
+        chmod 600 "$_cl"
+        ok "Fichier de configuration local créé : $_cl"
+    fi
+}
+
+step_verify() {
+    if [ "$DRY_RUN" -eq 1 ]; then
+        printf '%s[dry-run]%s exécuterait bash %s/verify.sh si demandé\n' "$C_Y" "$C_N" "$REPO_DIR"
+        return 0
+    fi
+    if [ ! -f "$REPO_DIR/verify.sh" ]; then return 0; fi
+    if ! command -v bash >/dev/null 2>&1; then warn "bash introuvable — verify.sh non exécuté"; return 0; fi
+    if ask_yn "Exécuter ./verify.sh pour valider l'installation (modules, pipelines, Ollama) ?" o; then
+        bash "$REPO_DIR/verify.sh" || warn "verify.sh a signalé des points à corriger — voir le détail ci-dessus"
+    fi
 }
 
 ask_provider_key() {
@@ -358,7 +452,7 @@ ask_provider_key() {
 }
 
 step_keys() {
-    step "7/7 Clés API — accompagnement pas à pas dans Hermes"
+    step "8/8 Clés API — accompagnement pas à pas dans Hermes"
     if [ "$SKIP_KEYS" -eq 1 ]; then say "Étape des clés ignorée (--skip-keys)."; return 0; fi
     ENV_FILE="$HERMES_HOME/.env"
     PROJ_ENV="$REPO_DIR/.env"
@@ -463,7 +557,9 @@ main() {
     step_models
     step_venv
     step_dirs
+    step_methodo
     step_keys
+    step_verify
     step_summary
 
     if [ "$FAILED" -eq 0 ]; then exit 0; else exit 1; fi

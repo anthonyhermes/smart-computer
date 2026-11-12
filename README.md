@@ -97,6 +97,33 @@ chmod +x setup_hermes.sh
 ./setup_hermes.sh --help
 ```
 
+#### Sous Windows 11 : lanceur PowerShell ou `.exe`
+
+```powershell
+# Sans rien compiler : lanceur natif PowerShell (Git Bash requis)
+powershell -ExecutionPolicy Bypass -File .\setup_hermes.ps1
+
+# Pour obtenir un vrai setup_hermes.exe (double-clic possible) :
+powershell -ExecutionPolicy Bypass -File .\build_exe.ps1   # installe ps2exe, puis compile
+.\setup_hermes.exe --help
+```
+
+L'`.exe` généré embarque `setup_hermes.ps1` et délègue à `setup_hermes.sh` via le `sh.exe`
+de Git for Windows : **une seule source de vérité** (le script POSIX), et l'exécutable doit
+rester dans le dossier du dépôt, à côté de `setup_hermes.sh`.
+
+#### Ce que le lanceur installe réellement (au-delà des téléchargements)
+
+- venv Python 3.12 **isolé** + toutes les dépendances (`requirements.txt` via `uv`)
+- **contrôle d'import des pipelines** avec le venv : `config`, puis `ia_local` + `hermes_integration`
+- **méthodologie installée dans Hermes** : skill `~/.hermes/skills/hermes-local/SKILL.md`
+  (chaîne local-first : cache → Ollama/`bge-m3` → Argos → API Mistral en dernier recours,
+  commandes des pipelines, espaces pro/privé)
+- arborescence `~/.hermes_local` complète (cache, logs, kb, `espace_pro`, `espace_prive`) + `config_local.py`
+- serveur Ollama démarré en arrière-plan si besoin, modèles téléchargés (`bge-m3`, `qwen2.5...`)
+- clés API guidées pas à pas dans `~/.hermes/.env` (`chmod 600`, saisie masquée) + `./.env`
+- en option : exécution de `./verify.sh` en fin d'installation
+
 `install.sh` reste disponible pour une installation légère (venv + dépendances seules) :
 
 ```bash
@@ -185,7 +212,9 @@ smart-computer/
 ├── hermes_integration.py   # Intégration avec Hermes
 ├── config.py               # Configuration par défaut
 ├── requirements.txt        # Dépendances Python
-├── setup_hermes.sh         # Lanceur tout-en-un : téléchargements + guide pas à pas des clés API
+├── setup_hermes.sh         # Lanceur tout-en-un : téléchargements + méthodologie + guide des clés API
+├── setup_hermes.ps1        # Lanceur Windows natif (délègue à setup_hermes.sh via Git Bash)
+├── build_exe.ps1           # Compile setup_hermes.ps1 en setup_hermes.exe (ps2exe)
 ├── install.sh              # Script d'installation léger
 ├── verify.sh               # Script de vérification
 ├── examples/
