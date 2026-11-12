@@ -1,0 +1,39 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  python-checks:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Installer requests
+        run: python -m pip install requests
+      - name: Syntaxe Python (py_compile)
+        shell: bash
+        run: >
+          python -m py_compile
+          ia_local.py hermes_integration.py config.py tests/smoke_test.py
+          examples/__init__.py
+          examples/professionnel/__init__.py
+          examples/professionnel/traduction_document.py
+          examples/professionnel/analyser_document.py
+          examples/prive/__init__.py
+          examples/prive/organisateur_notes.py
+      - name: Syntaxe shell POSIX (bash -n)
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          bash -n install.sh
+          bash -n verify.sh
+      - name: Smoke tests (cache JSON, gate API opt-in, bridge, workflow)
+        shell: bash
+        run: python tests/smoke_test.py
