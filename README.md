@@ -339,6 +339,8 @@ Un seul dossier d'entrée : `~/.hermes_local/inbox/`. Tout fichier déposé là
 (y compris un PDF scanné au nom opaque comme `3245824689.pdf`) est **ouvert et
 lu** (texte extrait, OCR tesseract si scanné), puis classé **par son contenu** :
 
+> Schéma Mermaid de toute l'arborescence de tri : [docs/tri_documents.md](docs/tri_documents.md)
+
 ```bash
 python cli.py ingest                # traite l'inbox : scanne, classe, déplace, indexe, chiffre
 python cli.py ingest --dry-run      # classe et affiche sans rien déplacer
