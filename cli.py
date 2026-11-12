@@ -1091,6 +1091,43 @@ def cmd_dashboard_hebdo(args) -> int:
     return 0
 
 
+def cmd_ingest(args) -> int:
+    from ingestion import ingerer
+    resultats = ingerer(
+        dossier=Path(args.dossier) if args.dossier else None,
+        dry_run=args.dry_run,
+        indexer=not args.no_index,
+        chiffrer_sensibles=not args.no_chiffrer,
+        use_ia=not args.no_ia,
+        collection=args.collection
+    )
+    if args.json:
+        _print_json([r.to_dict() for r in resultats])
+        return 0
+    if not resultats:
+        print("Inbox vide, rien à ingérer.")
+        return 0
+    mode = "SIMULATION (dry-run)" if args.dry_run else "INGESTION"
+    print(f"--- {mode} : {len(resultats)} fichier(s) ---")
+    for r in resultats:
+        if r.erreur and not r.destination:
+            print(f"✗ {Path(r.source).name} : erreur ({r.erreur})")
+            continue
+        ligne = f"→ {Path(r.source).name}  [{r.espace}/{r.categorie}] via {r.methode}"
+        if r.erreur:
+            ligne += f"  (déplacé, mais {r.erreur})"
+        if r.sensible:
+            ligne += "  (SENSIBLE"
+            ligne += " chiffré" if r.chiffre else " non chiffré"
+            ligne += ", non indexé)" if r.sensible else ")"
+        elif r.indexe:
+            ligne += "  (indexé KB)"
+        if not args.dry_run and r.destination:
+            ligne += f"\n    {r.destination}"
+        print(ligne)
+    return 0
+
+
 def cmd_relecture(args) -> int:
     from relecture import relire, liste_changements
     texte = args.texte if args.texte else Path(args.fichier).read_text(encoding="utf-8")
@@ -1703,6 +1740,16 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--diff", action="store_true", help="Afficher le diff original/corrigé")
     p.add_argument("--sortie")
     p.set_defaults(func=cmd_relecture)
+
+    p = sub.add_parser("ingest", help="Traiter l'inbox unique : scanner, classer (contenu), déplacer pro/privé, indexer, chiffrer les sensibles")
+    p.add_argument("--dossier", help="Dossier à traiter (défaut: ~/.hermes_local/inbox)")
+    p.add_argument("--dry-run", action="store_true", help="Classer et afficher sans rien déplacer")
+    p.add_argument("--no-index", action="store_true", help="Ne pas indexer dans la KB")
+    p.add_argument("--no-chiffrer", action="store_true", help="Ne pas chiffrer les fichiers sensibles")
+    p.add_argument("--no-ia", action="store_true", help="Classement par mots-clés uniquement (pas d'appel modèle)")
+    p.add_argument("--collection", default="hermes_kb")
+    p.add_argument("--json", action="store_true")
+    p.set_defaults(func=cmd_ingest)
 
     return parser
 

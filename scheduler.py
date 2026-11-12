@@ -172,9 +172,19 @@ class Scheduler:
                 rapport = f"(rapport indisponible : {e})"
             return self._notifier("Rapport journalier", rapport[:500])
         if action == "ingest_dossier":
-            dossier = Path(params.get("dossier", ""))
+            dossier = Path(params.get("dossier") or Config.INGEST_DIR)
             if not dossier.is_dir():
                 return None
+            if not params.get("dossier"):
+                # Sans dossier précis : inbox unique + tri complet (contenu, déplacement,
+                # indexation KB, chiffrement des sensibles) via ingestion.ingérer()
+                from ingestion import ingerer
+                resultats = ingerer(dossier=dossier, chiffrer_sensibles=params.get("chiffrer", True))
+                n = len(resultats)
+                n_sens = sum(1 for r in resultats if r.sensible)
+                return self._notifier(
+                    "Ingestion inbox",
+                    f"{n} fichier(s) trié(s) depuis {dossier} ({n_sens} sensible(s) chiffré(s))")
             from knowledge_base import KnowledgeBase
             kb = KnowledgeBase()
             n = 0

@@ -106,6 +106,10 @@ class Config:
     # Sauvegardes chiffrées
     BACKUP_DIR = BASE_DIR / "backups"
 
+    # Dossier d'ingestion unique ("inbox") : tout document déposé ici est
+    # scanné puis trié automatiquement par `cli.py ingest` (voir ingestion.py)
+    INGEST_DIR = BASE_DIR / "inbox"
+
     # ========================================================================
     # OLLAMA
     # ========================================================================
@@ -245,6 +249,7 @@ class Config:
         cls.AGENDA_DIR = cls.BASE_DIR / "agenda"
         cls.AGENDA_FILE = cls.AGENDA_DIR / "agenda.json"
         cls.BACKUP_DIR = cls.BASE_DIR / "backups"
+        cls.INGEST_DIR = cls.BASE_DIR / "inbox"
         cls.PRO_DIR = cls.BASE_DIR / "espace_pro"
         cls.PRO_DOCS_DIR = cls.PRO_DIR / "documents"
         cls.PRO_NOTES_DIR = cls.PRO_DIR / "notes"
