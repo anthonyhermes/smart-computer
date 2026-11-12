@@ -743,6 +743,13 @@ python cli.py kb add cerfa_2042.pdf avis_imposition.pdf   # indexé 100 % en loc
 python cli.py encrypt --fichier releve_bancaire.pdf       # chiffré au repos (.enc)
 ```
 
+De plus, l'**ingestion est forcée 100 % locale** : la classification par IA d'un
+document (`ingestion.py`) désactive temporairement toute clé API externe pendant
+l'appel — le contenu d'un fichier ingéré ne peut donc jamais partir sur un service
+externe, même si `MISTRAL_API_KEY` est définie et Ollama est arrêté. Les embeddings
+(bge-m3) n'ont d'ailleurs aucun fallback externe (Ollama local uniquement), et
+l'OCR (tesseract) comme le chiffrement restent locaux.
+
 Vérification : `python cli.py status` affiche `local_only: true` et `mistral.available: false`
 quand le garde-fou est actif. Les tests (`tests/test_local_only.py`) prouvent qu'avec
 `HERMES_LOCAL_ONLY=1`, aucune fonction ne peut appeler l'API externe ni le réseau.

@@ -86,6 +86,29 @@ def test_dry_run_ne_deplace_rien(tmp_path, monkeypatch):
     assert f.exists()  # rien déplacé
 
 
+def test_classification_ia_jamais_externe(tmp_path, monkeypatch):
+    """Même avec une clé Mistral définie et Ollama arrêté, la classification
+    de contenu d'un document ne doit JAMAIS appeler l'API externe."""
+    import ingestion
+    from ia_local import ia_manager, MistralAPIClient
+
+    def _interdit(*a, **k):
+        raise AssertionError("l'API Mistral ne doit jamais être appelée pour classer un document")
+
+    monkeypatch.setattr(MistralAPIClient, "chat", _interdit)
+    monkeypatch.setattr(ia_manager.ollama, "is_available", lambda: False)
+    precedent = ia_manager.mistral.api_key
+    ia_manager.mistral.api_key = "cle-secrete"
+    try:
+        f = tmp_path / "doc_opaque.txt"
+        f.write_text("contenu sans aucun mot-clé connu du tout zzz qqq", encoding="utf-8")
+        cls = ingestion.classer_fichier(f, use_ia=True)  # ne doit pas exploser
+        assert cls["espace"] == "prive" and cls["categorie"] == "autres"
+        assert ia_manager.mistral.api_key == "cle-secrete"  # état restauré
+    finally:
+        ia_manager.mistral.api_key = precedent
+
+
 def test_ingest_cli_json(tmp_path):
     import os, subprocess, sys
     ROOT = Path(__file__).resolve().parent.parent
