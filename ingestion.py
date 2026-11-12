@@ -119,12 +119,23 @@ def _score_regles(texte: str, nom: str) -> List[tuple]:
 
 
 def _classer_ia(nom: str, texte: str) -> Optional[Dict[str, Any]]:
-    """Classification par le modèle local quand les règles ne matchent rien."""
+    """
+    Classification par le modèle local quand les règles ne matchent rien.
+
+    GARDE-FOU : le contenu d'un document ne doit JAMAIS partir sur une API
+    externe, même si une clé Mistral est configurée — on force le mode local
+    (Ollama uniquement) pendant l'appel.
+    """
     from ia_local import ia_manager
     cats = "\n".join(f'- {e} / {c}' for e, c in CATEGORIES_IA)
-    reponse, source = ia_manager.generate(
-        _PROMPT_IA.format(categories=cats, nom=nom, texte=texte[:3000]), temperature=0.1
-    )
+    precedent = ia_manager.mistral.api_key
+    ia_manager.mistral.api_key = None  # 100 % local, inconditionnel
+    try:
+        reponse, source = ia_manager.generate(
+            _PROMPT_IA.format(categories=cats, nom=nom, texte=texte[:3000]), temperature=0.1
+        )
+    finally:
+        ia_manager.mistral.api_key = precedent
     if not reponse:
         return None
     try:
