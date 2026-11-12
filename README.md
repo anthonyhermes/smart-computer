@@ -274,6 +274,8 @@ python cli.py decrypt --fichier secret.txt.enc
 python cli.py decrypt --fichier secret.txt.enc --stdout   # clair vers stdout : aucun fichier créé (texte)
 python cli.py grep-enc "cholestérol"                       # recherche dans les .enc de l'espace privé
                                                            # (déchiffrement en mémoire, aucun clair écrit)
+python cli.py decrypt-dir --dossier ~/.hermes_local/espace_prive/medical   # tout déchiffrer vers un dossier de travail 0700
+python cli.py encrypt-dir --dossier /tmp/hermes_session_x --supprimer-clair  # rechiffrer le dossier de travail
 # Binaire OK (PDF, images : préfixe HBIN) ; le fichier déchiffré est créé en 600.
 # Tes données restent les tiennes : déchiffre à la demande, travaille en local, rechiffre ensuite.
 ```

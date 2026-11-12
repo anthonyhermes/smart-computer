@@ -21,6 +21,8 @@ Point d'entrée unique pour toutes les fonctionnalités :
     python cli.py decrypt --fichier secret.txt.enc
     python cli.py decrypt --fichier secret.txt.enc --stdout   # clair vers stdout, aucun fichier créé
     python cli.py grep-enc "cholestérol"        # recherche dans les .enc (déchiffrement en mémoire)
+    python cli.py decrypt-dir --dossier ~/.hermes_local/espace_prive/medical   # tout déchiffrer vers un dossier de travail 0700
+    python cli.py encrypt-dir --dossier /tmp/hermes_session_x --supprimer-clair  # rechiffrer le dossier de travail
 
 Compatibilité : Python 3.12+
 """
@@ -450,6 +452,77 @@ def cmd_grep_enc(args) -> int:
         print(f"— {len(trouve)} ligne(s) trouvée(s) dans {dossier} "
               f"({erreurs} illisible(s), {binaires} binaire(s) ignoré(s))", file=sys.stderr)
     return 0
+
+
+def cmd_decrypt_dir(args) -> int:
+    """Déchiffre tous les .enc d'un dossier vers un répertoire de travail (défaut: temporaire 0700)."""
+    import tempfile
+
+    from crypto import ENC_SUFFIX, CryptoError, LocalCrypto
+    c = LocalCrypto(password=args.password)
+    dossier = Path(args.dossier)
+    if not dossier.is_dir():
+        print(f"Dossier introuvable : {dossier}", file=sys.stderr)
+        return 2
+    if args.sortie:
+        sortie = Path(args.sortie)
+        if sortie.exists() and any(sortie.iterdir()) and not args.force:
+            print(f"--sortie {sortie} existe et n'est pas vide (utilisez --force).", file=sys.stderr)
+            return 2
+        sortie.mkdir(parents=True, exist_ok=True)
+    else:
+        sortie = Path(tempfile.mkdtemp(prefix="hermes_session_"))
+    sortie.chmod(0o700)  # le répertoire de travail ne doit jamais être listable par d'autres
+    n = 0
+    erreurs = 0
+    liens = 0
+    for enc in sorted(dossier.rglob(f"*{ENC_SUFFIX}")):
+        if enc.is_symlink():  # ne jamais suivre un lien hors du dossier
+            liens += 1
+            continue
+        dst = sortie / enc.relative_to(dossier).with_suffix("")
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        dst.parent.chmod(0o700)
+        try:
+            c.decrypt_file(enc, dst=dst, password=args.password)
+            n += 1
+        except (CryptoError, OSError) as e:
+            erreurs += 1
+            print(f"✗ {enc} : {e}", file=sys.stderr)
+    print(f"✓ {n} fichier(s) déchiffré(s) dans {sortie} (répertoire 0700, fichiers 0600)"
+          + (f" — {erreurs} échec(s), {liens} lien(s) ignoré(s)" if (erreurs or liens) else ""))
+    print("⚠️  du clair est présent dans ce répertoire : supprimez-le après usage.", file=sys.stderr)
+    return 1 if erreurs else 0
+
+
+def cmd_encrypt_dir(args) -> int:
+    """Rechiffre en .enc tous les fichiers d'un dossier (répertoire de travail), option --supprimer-clair."""
+    from crypto import ENC_SUFFIX, CryptoError, LocalCrypto
+    c = LocalCrypto(password=args.password)
+    dossier = Path(args.dossier)
+    if not dossier.is_dir():
+        print(f"Dossier introuvable : {dossier}", file=sys.stderr)
+        return 2
+    n = 0
+    erreurs = 0
+    liens = 0
+    for f in sorted(dossier.rglob("*")):
+        if not f.is_file() or f.name.endswith(ENC_SUFFIX) or f.name.startswith("."):
+            continue
+        if f.is_symlink():  # ne jamais chiffrer/supprimer via un lien hors du dossier
+            liens += 1
+            continue
+        try:
+            c.encrypt_file(f, password=args.password)
+            n += 1
+            if args.supprimer_clair:
+                f.unlink()
+        except (CryptoError, OSError) as e:
+            erreurs += 1
+            print(f"✗ {f} : {e}", file=sys.stderr)
+    print(f"✓ {n} fichier(s) chiffré(s) dans {dossier}" + (" (clairs supprimés)" if args.supprimer_clair else "")
+          + (f" — {erreurs} échec(s), {liens} lien(s) ignoré(s)" if (erreurs or liens) else ""))
+    return 1 if erreurs else 0
 
 
 def cmd_serve(args) -> int:
@@ -1420,6 +1493,20 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--password")
     p.add_argument("--json", action="store_true")
     p.set_defaults(func=cmd_grep_enc)
+
+    p = sub.add_parser("decrypt-dir", help="Déchiffrer tous les .enc d'un dossier vers un répertoire de travail")
+    p.add_argument("--dossier", required=True)
+    p.add_argument("--sortie", help="Répertoire de sortie (défaut: dossier temporaire 0700)")
+    p.add_argument("--force", action="store_true", help="Autoriser une --sortie existante non vide")
+    p.add_argument("--password")
+    p.set_defaults(func=cmd_decrypt_dir)
+
+    p = sub.add_parser("encrypt-dir", help="Rechiffrer en .enc tous les fichiers d'un dossier (répertoire de travail)")
+    p.add_argument("--dossier", required=True)
+    p.add_argument("--supprimer-clair", action="store_true",
+                   help="Supprimer chaque fichier en clair après chiffrement réussi")
+    p.add_argument("--password")
+    p.set_defaults(func=cmd_encrypt_dir)
 
     p = sub.add_parser("serve", help="Serveur API local (loopback 127.0.0.1 + token, écriture désactivée par défaut)")
     p.add_argument("--port", type=int, default=None, help="Port (défaut: config, 11435)")
