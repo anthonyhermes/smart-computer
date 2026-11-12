@@ -70,7 +70,8 @@ class IACache:
     """Gestion du cache SQLite pour éviter les appels répétitifs"""
     
     def __init__(self, db_path: Path = IAConfig.CACHE_DB):
-        self.db_path = db_path
+        self.db_path = Path(db_path)
+        self.db_path.parent.mkdir(parents=True, exist_ok=True)
         self._init_db()
     
     def _init_db(self):
@@ -547,7 +548,7 @@ class IAManager:
     
     def __init__(self):
         IAConfig.load_from_env()
-        self.cache = IACache()
+        self.cache = IACache(db_path=IAConfig.CACHE_DB)
         self.ollama = OllamaClient()
         self.argos = ArgosTranslateClient()
         self.mistral = MistralAPIClient()

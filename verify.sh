@@ -64,7 +64,9 @@ check "pymupdf" "python3 -c 'import pymupdf'"
 check "python-docx" "python3 -c 'import python_docx'"
 check "python-pptx" "python3 -c 'import python_pptx'"
 check "beautifulsoup4" "python3 -c 'import bs4'"
-check "chromadb" "python3 -c 'import chromadb'"
+check "chromadb (optionnel, fallback SQLite sinon)" "python3 -c 'import chromadb' || true"
+check "cryptography" "python3 -c 'import cryptography'"
+check "pytest" "python3 -c 'import pytest'"
 
 echo ""
 echo "Vérification d'Ollama..."
@@ -99,6 +101,26 @@ echo "-------------------------------------------"
 check "ia_local" "python3 -c 'import sys; sys.path.insert(0, \".\"); from ia_local import ia_manager'"
 check "hermes_integration" "python3 -c 'import sys; sys.path.insert(0, \".\"); from hermes_integration import bridge'"
 check "config" "python3 -c 'import sys; sys.path.insert(0, \".\"); from config import Config'"
+check "knowledge_base" "python3 -c 'import sys; sys.path.insert(0, \".\"); from knowledge_base import KnowledgeBase, chunk_text'"
+check "taches" "python3 -c 'import sys; sys.path.insert(0, \".\"); from taches import TaskManager'"
+check "crypto" "python3 -c 'import sys; sys.path.insert(0, \".\"); from crypto import LocalCrypto'"
+check "cli" "python3 cli.py status > /dev/null"
+
+echo ""
+echo "Exécution des tests unitaires..."
+echo "-------------------------------------------"
+
+if python3 -c "import pytest" 2> /dev/null; then
+    if python3 -m pytest tests/ -q > /tmp/hermes_pytest.log 2>&1; then
+        echo -e "${GREEN}✓${NC} Tests unitaires réussis"
+        ((PASS++))
+    else
+        echo -e "${RED}✗${NC} Tests unitaires échoués (voir /tmp/hermes_pytest.log)"
+        ((FAIL++))
+    fi
+else
+    echo -e "  ${YELLOW}⚠${NC} pytest non installé, tests ignorés (uv pip install pytest)"
+fi
 
 echo ""
 echo "Vérification de la configuration..."

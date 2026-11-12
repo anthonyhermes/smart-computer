@@ -21,3 +21,9 @@ pytesseract>=0.3.10
 
 # Pour la gestion des PDF
 reportlab>=4.0.0
+
+# Chiffrement local (crypto.py)
+cryptography>=42.0.0
+
+# Tests (développement)
+pytest>=8.0.0

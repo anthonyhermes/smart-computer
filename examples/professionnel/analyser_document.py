@@ -19,7 +19,7 @@ import argparse
 import sys
 import json
 from pathlib import Path
-from typing import Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 from datetime import datetime
 
 # Ajouter le parent au path pour les imports

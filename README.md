@@ -8,7 +8,9 @@
 - ✅ **Travail récurrent en local** : Exécuter les tâches courantes sur votre machine (gratuite, sécurisée, rapide)
 - ✅ **Escalade automatique** : Si le local échoue, basculer automatiquement vers l'API externe
 - ✅ **Cache intelligent** : Éviter de refaire les mêmes calculs
-- ✅ **Connaissance locale** : Construire et maintenir une base de connaissances locale
+- ✅ **Connaissance locale** : Construire et maintenir une base de connaissances locale (RAG : ChromaDB, fallback SQLite)
+- ✅ **Organisation pro/privé** : Tâches, notes et documents structurés via une CLI unifiée
+- ✅ **Chiffrement local** : Protéger les fichiers sensibles (Fernet/AES) sans quitter la machine
 
 ## 🏗️ Architecture
 
@@ -157,22 +159,68 @@ Config.FALLBACK_TO_API = True
 
 ```
 smart-computer/
-├── ia_local.py              # Module principal de gestion IA locale
-├── hermes_integration.py   # Intégration avec Hermes
-├── config.py               # Configuration par défaut
+├── ia_local.py              # Module principal de gestion IA locale (cache, fallback)
+├── hermes_integration.py   # Pont Hermes <-> exécution locale (tâches, workflows)
+├── knowledge_base.py       # Base de connaissances RAG locale (ChromaDB ou SQLite)
+├── taches.py               # Gestionnaire de tâches de l'espace privé (JSON local)
+├── crypto.py               # Chiffrement local des fichiers sensibles (Fernet/AES)
+├── cli.py                  # CLI unifiée : chat, translate, kb, taches, notes, encrypt...
+├── config.py               # Configuration par défaut (espaces pro/privé, chemins)
 ├── requirements.txt        # Dépendances Python
 ├── install.sh              # Script d'installation
-├── verify.sh               # Script de vérification
+├── verify.sh               # Script de vérification (inclut les tests)
+├── tests/                  # Tests unitaires (pytest)
 ├── examples/
 │   ├── professionnel/
 │   │   ├── traduction_document.py  # Traduction de documents
 │   │   └── analyser_document.py    # Analyse complète de documents
 │   └── prive/
-│       └── organisateur_notes.py   # Organisation de notes personnelles
+│       ├── organisateur_notes.py   # Organisation de notes personnelles
+│       └── gestionnaire_taches.py  # Gestion de tâches personnelles
 └── README.md               # Documentation
 ```
 
 ## 💡 Utilisation
+
+### 0. CLI unifiée (recommandé)
+
+Toutes les fonctionnalités passent par `cli.py` :
+
+```bash
+# État des services
+python cli.py status
+
+# Chat avec le modèle local
+python cli.py chat "Explique la photosynthèse"
+
+# Traduction (100 % local avec --local-only)
+python cli.py translate --text "Hello world" --lang en-fr
+python cli.py translate --fichier contrat.pdf --lang fr-en --sortie contrat_en.txt --local-only
+
+# Analyse de document professionnel
+python cli.py analyse --fichier rapport.pdf --sortie analyse.md
+
+# Base de connaissances (RAG)
+python cli.py kb add document.pdf rapport.docx
+python cli.py kb search "clause de résiliation"
+python cli.py kb ask "Quelles sont les échéances du contrat ?"
+python cli.py kb stats
+
+# Tâches (espace privé)
+python cli.py taches add "Préparer la réunion" --priorite haute --echeance 2025-01-15 --tag travail
+python cli.py taches list --statut a_faire
+python cli.py taches done <id>
+python cli.py taches extract --fichier compte_rendu.txt
+python cli.py taches export --sortie taches.md
+
+# Notes personnelles
+python cli.py notes --dossier ~/Notes --recherche "idée de projet"
+
+# Chiffrement local
+python cli.py encrypt --fichier secret.txt            # clé maître locale (~/.hermes_local/.master_key)
+python cli.py encrypt --fichier secret.txt --password "mon-mot-de-passe"
+python cli.py decrypt --fichier secret.txt.enc
+```
 
 ### 1. Utilisation basique
 
@@ -331,6 +379,71 @@ L'espace privé est conçu pour :
 
 ## 🔍 Fonctionnalités avancées
 
+## 🧠 Base de connaissances locale (RAG)
+
+`knowledge_base.py` ingère vos documents et permet de les interroger en langage naturel, 100 % en local :
+
+```bash
+# Ingérer des documents (PDF, DOCX, PPTX, HTML, TXT, MD)
+python cli.py kb add contrat.pdf notes_reunion.docx
+
+# Recherche sémantique
+python cli.py kb search "clause de résiliation" --top-k 5
+
+# Question-réponse avec contexte (RAG)
+python cli.py kb ask "Quelles sont les obligations du prestataire ?"
+```
+
+```python
+from knowledge_base import KnowledgeBase
+
+kb = KnowledgeBase()                      # ChromaDB si installé, sinon SQLite local
+kb.add_file("contrat.pdf")
+kb.add_text("Note interne : le budget validé est de 50k.", source="notes.txt")
+
+for r in kb.search("budget du projet", top_k=3):
+    print(r["score"], r["source"], r["text"][:100])
+
+reponse, source = kb.ask("Quel est le budget validé ?")
+print(kb.stats())                          # backend, documents, chunks
+kb.deduplicate(threshold=0.95)             # supprime les chunks en double
+```
+
+Pipeline : extraction du texte → découpage en chunks (800 caractères avec recouvrement) → embeddings `bge-m3` via Ollama (mis en cache SQLite) → stockage vectoriel → recherche par similarité cosinus. Si ChromaDB n'est pas installé, un vector store SQLite maison prend le relais automatiquement.
+
+## ✅ Gestionnaire de tâches (espace privé)
+
+`taches.py` stocke les tâches en JSON local (`~/.hermes_local/espace_prive/taches/taches.json`) :
+
+```python
+from taches import TaskManager
+
+tm = TaskManager()
+t = tm.add("Envoyer le rapport", priorite="haute", echeance="2025-01-20", tags=["mail"])
+tm.list(statut="a_faire")
+tm.complete(t.id)
+taches = tm.extract_from_text(open("compte_rendu.txt").read())  # extraction IA locale
+tm.export_markdown("taches.md")
+```
+
+## 🔐 Chiffrement local
+
+`crypto.py` chiffre les fichiers sensibles avec Fernet (AES-128-CBC + HMAC) :
+
+```python
+from crypto import LocalCrypto
+
+c = LocalCrypto()                          # clé maître dans ~/.hermes_local/.master_key (chmod 600)
+c.encrypt_file("notes_privees.txt")        # -> notes_privees.txt.enc
+c.decrypt_file("notes_privees.txt.enc")
+
+# Ou avec un mot de passe (PBKDF2-HMAC-SHA256, 480k itérations)
+c2 = LocalCrypto(password="mon-mot-de-passe")
+c2.encrypt_file("secret.txt", password="mon-mot-de-passe")
+```
+
+La clé maître est résolue dans l'ordre : argument → variable `HERMES_MASTER_KEY` → fichier `~/.hermes_local/.master_key` (créé automatiquement, jamais commité grâce à `.gitignore`).
+
 ### 1. Cache intelligent
 
 Le système utilise un cache SQLite pour éviter de refaire les mêmes calculs :
@@ -392,6 +505,15 @@ IAConfig.MODELES = {
 ```
 
 ## 🛠️ Développement
+
+### Lancer les tests
+
+```bash
+uv pip install pytest
+python -m pytest tests/ -q
+```
+
+Les tests couvrent le cache SQLite, le découpage en chunks, le vector store, la base de connaissances, le gestionnaire de tâches, le chiffrement et la CLI. Ils ne nécessitent ni Ollama ni ChromaDB (embeddings simulés, backend SQLite).
 
 ### Ajouter un nouveau type de tâche
 
@@ -479,6 +601,7 @@ response, source = ia_manager.generate("Test")
 2. **Chiffrer les données sensibles** : Utilisez des outils comme `gpg` pour les données critiques
 3. **Mettre à jour régulièrement** : Maintenez Ollama et les modèles à jour
 4. **Sauvegarder le cache** : Le cache contient des données précieuses
+5. **Chiffrer les fichiers sensibles** : utiliser `crypto.py` / `python cli.py encrypt --fichier ...` pour les notes privées et documents confidentiels ; la clé maître reste dans `~/.hermes_local/.master_key` (hors dépôt, chmod 600)
 
 ## 📖 Documentation des modules
 
@@ -522,6 +645,44 @@ Module d'intégration avec Hermes.
 - `@hermes_task` : Décorateur pour tâches Hermes
 
 ## 🤝 Contribution
+
+### `knowledge_base.py`
+
+Base de connaissances RAG locale.
+
+**Classes principales :**
+- `KnowledgeBase` : ingestion, recherche sémantique, `ask()` (RAG), déduplication, stats
+- `SQLiteVectorStore` : vector store de secours (similarité cosinus en pur Python)
+
+**Fonctions utilitaires :**
+- `chunk_text()` : découpage en chunks avec recouvrement
+- `extract_text_from_file()` : extraction PDF/DOCX/PPTX/HTML/TXT
+- `search()`, `ask()`, `add_file()`, `add_text()`, `get_stats()`
+
+### `taches.py`
+
+Gestionnaire de tâches de l'espace privé (JSON local).
+
+**Classes principales :**
+- `TaskManager` : add/list/update/complete/delete, `extract_from_text()` (IA locale), `export_markdown()`, `stats()`
+- `Tache`, `Statut`, `Priorite`
+
+### `crypto.py`
+
+Chiffrement local (Fernet/AES via `cryptography`).
+
+**Classes principales :**
+- `LocalCrypto` : `encrypt_text`/`decrypt_text`, `encrypt_file`/`decrypt_file`, `is_encrypted_file`, `generate_key()`
+- `CryptoError`
+
+### `cli.py`
+
+CLI unifiée : `status`, `chat`, `translate`, `analyse`, `kb` (add/search/ask/stats/list/rm/dedup/clear), `taches` (add/list/done/rm/extract/export/stats), `notes`, `encrypt`, `decrypt`.
+
+```bash
+python cli.py --help
+python cli.py kb --help
+```
 
 Les contributions sont les bienvenues ! Voici comment contribuer :
 
