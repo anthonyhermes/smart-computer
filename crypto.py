@@ -31,6 +31,7 @@ logger = logging.getLogger(__name__)
 
 ENC_SUFFIX = ".enc"
 PASSWORD_MAGIC = b"HPWD"
+BINARY_MAGIC = b"HBIN"  # préfixe des fichiers binaires chiffrés (base64 du token Fernet)
 SALT_SIZE = 16
 DEFAULT_KEY_FILE = Config.BASE_DIR / ".master_key"
 
@@ -154,24 +155,44 @@ class LocalCrypto:
             raise CryptoError(f"Token invalide : {e}") from e
 
     def encrypt_file(self, src, dst=None, password: Optional[str] = None) -> Path:
-        """Chiffre un fichier. dst défaut : src + '.enc'. Permissions 600."""
+        """
+        Chiffre un fichier (texte UTF-8 ou binaire : PDF, image...). dst défaut : src + '.enc'.
+
+        Texte : token Fernet en clair (format historique, rétrocompatible).
+        Binaire : préfixe HBIN + token Fernet (encrypt_bytes) en base64.
+        Le fichier chiffré est créé avec les permissions 600.
+        """
         src = Path(src)
         if not src.exists():
             raise FileNotFoundError(f"Fichier introuvable : {src}")
         dst = Path(dst) if dst else src.with_name(src.name + ENC_SUFFIX)
-        token = self.encrypt_text(src.read_text(encoding="utf-8"), password=password)
-        dst.write_text(token + "\n", encoding="ascii")
+        data = src.read_bytes()
+        try:
+            texte = data.decode("utf-8")
+        except UnicodeDecodeError:
+            token = base64.urlsafe_b64encode(self.encrypt_bytes(data, password=password))
+            dst.write_text(BINARY_MAGIC.decode("ascii") + token.decode("ascii") + "\n", encoding="ascii")
+        else:
+            dst.write_text(self.encrypt_text(texte, password=password) + "\n", encoding="ascii")
         dst.chmod(stat.S_IRUSR | stat.S_IWUSR)
         return dst
 
     def decrypt_file(self, src, dst=None, password: Optional[str] = None) -> Path:
-        """Déchiffre un fichier .enc. dst défaut : src sans le suffixe .enc."""
+        """
+        Déchiffre un fichier .enc (texte ou binaire). dst défaut : src sans le suffixe .enc.
+        Le fichier déchiffré est créé avec les permissions 600.
+        """
         src = Path(src)
         if not src.exists():
             raise FileNotFoundError(f"Fichier introuvable : {src}")
         dst = Path(dst) if dst else src.with_name(src.name[:-len(ENC_SUFFIX)] if src.name.endswith(ENC_SUFFIX) else src.name + ".dec")
         token = src.read_text(encoding="ascii").strip()
-        dst.write_text(self.decrypt_text(token, password=password), encoding="utf-8")
+        if token.startswith(BINARY_MAGIC.decode("ascii")):
+            data = self.decrypt_bytes(base64.urlsafe_b64decode(token[len(BINARY_MAGIC):]), password=password)
+            dst.write_bytes(data)
+        else:
+            dst.write_text(self.decrypt_text(token, password=password), encoding="utf-8")
+        dst.chmod(stat.S_IRUSR | stat.S_IWUSR)
         return dst
 
     @staticmethod
@@ -183,7 +204,7 @@ class LocalCrypto:
         except OSError:
             return False
         text = head.decode("ascii", errors="ignore").strip()
-        if text.startswith("gAAAAA"):
+        if text.startswith("gAAAAA") or text.startswith(BINARY_MAGIC.decode("ascii")):
             return True
         if LocalCrypto._looks_hex_password(text):
             try:

@@ -19,6 +19,8 @@ Point d'entrée unique pour toutes les fonctionnalités :
     python cli.py notes --dossier ~/Notes --recherche "idée projet"
     python cli.py encrypt --fichier secret.txt
     python cli.py decrypt --fichier secret.txt.enc
+    python cli.py decrypt --fichier secret.txt.enc --stdout   # clair vers stdout, aucun fichier créé
+    python cli.py grep-enc "cholestérol"        # recherche dans les .enc (déchiffrement en mémoire)
 
 Compatibilité : Python 3.12+
 """
@@ -386,14 +388,67 @@ def cmd_encrypt(args) -> int:
 
 
 def cmd_decrypt(args) -> int:
-    from crypto import LocalCrypto, CryptoError
+    from crypto import BINARY_MAGIC, CryptoError, LocalCrypto
     c = LocalCrypto(password=args.password)
     try:
+        if args.stdout:
+            token = Path(args.fichier).read_text(encoding="ascii").strip()
+            if token.startswith(BINARY_MAGIC.decode("ascii")):
+                print("Fichier binaire : --stdout impossible, utilisez --sortie.", file=sys.stderr)
+                return 2
+            print(c.decrypt_text(token, password=args.password))
+            return 0
         dst = c.decrypt_file(args.fichier, dst=args.sortie, password=args.password)
     except CryptoError as e:
         print(f"Erreur : {e}", file=sys.stderr)
         return 1
     print(f"Fichier déchiffré : {dst}")
+    return 0
+
+
+def cmd_grep_enc(args) -> int:
+    """Recherche dans les fichiers chiffrés .enc : déchiffrement en mémoire, aucun clair n'est écrit."""
+    import base64
+
+    from config import Config
+    from crypto import BINARY_MAGIC, ENC_SUFFIX, CryptoError, LocalCrypto
+    from recherche import score_mots_cles
+
+    c = LocalCrypto(password=args.password)
+    dossier = Path(args.dossier) if args.dossier else Path(Config.PRIVE_DIR)
+    if not dossier.is_dir():
+        print(f"Dossier introuvable : {dossier}", file=sys.stderr)
+        return 2
+    trouve = []
+    erreurs = 0
+    binaires = 0
+    for enc in sorted(dossier.rglob(f"*{ENC_SUFFIX}")):
+        try:
+            token = enc.read_text(encoding="ascii").strip()
+            if token.startswith(BINARY_MAGIC.decode("ascii")):
+                data = c.decrypt_bytes(base64.urlsafe_b64decode(token[len(BINARY_MAGIC):]),
+                                       password=args.password)
+                try:
+                    texte = data.decode("utf-8")
+                except UnicodeDecodeError:
+                    binaires += 1
+                    continue
+            else:
+                texte = c.decrypt_text(token, password=args.password)
+        except (CryptoError, ValueError, OSError):
+            erreurs += 1
+            continue
+        for i, ligne in enumerate(texte.splitlines(), 1):
+            if score_mots_cles(args.requete, ligne) > 0:
+                trouve.append({"fichier": str(enc), "ligne": i, "texte": ligne.strip()[:300]})
+    if args.json:
+        _print_json({"requete": args.requete, "dossier": str(dossier),
+                     "resultats": trouve, "erreurs": erreurs, "binaires_ignores": binaires})
+    else:
+        for r in trouve:
+            print(f"{r['fichier']}:{r['ligne']}: {r['texte']}")
+        print(f"— {len(trouve)} ligne(s) trouvée(s) dans {dossier} "
+              f"({erreurs} illisible(s), {binaires} binaire(s) ignoré(s))", file=sys.stderr)
     return 0
 
 
@@ -1353,8 +1408,18 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("decrypt", help="Déchiffrer un fichier .enc")
     p.add_argument("--fichier", required=True)
     p.add_argument("--sortie")
+    p.add_argument("--stdout", action="store_true",
+                   help="Écrire le clair sur stdout (aucun fichier créé ; texte uniquement)")
     p.add_argument("--password")
     p.set_defaults(func=cmd_decrypt)
+
+    p = sub.add_parser("grep-enc", help="Rechercher dans les fichiers chiffrés .enc "
+                                        "(déchiffrement en mémoire, aucun clair écrit)")
+    p.add_argument("requete")
+    p.add_argument("--dossier", help="Dossier à scanner (défaut: espace privé ~/.hermes_local/espace_prive)")
+    p.add_argument("--password")
+    p.add_argument("--json", action="store_true")
+    p.set_defaults(func=cmd_grep_enc)
 
     p = sub.add_parser("serve", help="Serveur API local (loopback 127.0.0.1 + token, écriture désactivée par défaut)")
     p.add_argument("--port", type=int, default=None, help="Port (défaut: config, 11435)")

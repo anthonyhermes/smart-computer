@@ -1,0 +1,68 @@
+"""Accès local aux données chiffrées : decrypt --stdout et grep-enc (aucun clair écrit)."""
+
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+
+
+def _run_cli(*args, tmp_path):
+    env = dict(os.environ)
+    env["BASE_DIR"] = str(tmp_path / "base")
+    env["CACHE_DIR"] = str(tmp_path / "cache")
+    env.pop("HERMES_MASTER_KEY", None)
+    env.pop("MISTRAL_API_KEY", None)
+    return subprocess.run(
+        [sys.executable, str(ROOT / "cli.py"), *args],
+        capture_output=True, text=True, cwd=ROOT, env=env, timeout=120
+    )
+
+
+def test_decrypt_stdout_aucun_fichier_cree(tmp_path):
+    secret = tmp_path / "secret.txt"
+    secret.write_text("contenu top secret", encoding="utf-8")
+    r = _run_cli("encrypt", "--fichier", str(secret), tmp_path=tmp_path)
+    assert r.returncode == 0, r.stderr
+    enc = tmp_path / "secret.txt.enc"
+    avant = {p for p in tmp_path.rglob("*") if p.is_file()}
+    r = _run_cli("decrypt", "--fichier", str(enc), "--stdout", tmp_path=tmp_path)
+    assert r.returncode == 0, r.stderr
+    assert "contenu top secret" in r.stdout
+    assert {p for p in tmp_path.rglob("*") if p.is_file()} == avant  # aucun fichier créé
+
+
+def test_decrypt_binaire_refuse_stdout(tmp_path):
+    src = tmp_path / "scan.pdf"
+    src.write_bytes(b"%PDF-1.4\x00\xff binaire \x80")
+    r = _run_cli("encrypt", "--fichier", str(src), tmp_path=tmp_path)
+    assert r.returncode == 0, r.stderr
+    r = _run_cli("decrypt", "--fichier", str(tmp_path / "scan.pdf.enc"), "--stdout", tmp_path=tmp_path)
+    assert r.returncode == 2
+    # le binaire se déchiffre bien vers un fichier
+    r = _run_cli("decrypt", "--fichier", str(tmp_path / "scan.pdf.enc"),
+                 "--sortie", str(tmp_path / "scan_out.pdf"), tmp_path=tmp_path)
+    assert r.returncode == 0, r.stderr
+    assert (tmp_path / "scan_out.pdf").read_bytes() == b"%PDF-1.4\x00\xff binaire \x80"
+
+
+def test_grep_enc_trouve_sans_ecrire_de_clair(tmp_path):
+    prive = tmp_path / "base" / "espace_prive" / "medical"
+    prive.mkdir(parents=True)
+    analyse = prive / "analyse.txt"
+    analyse.write_text("Cholestérol total 2,4 g/L en 2025, en hausse.", encoding="utf-8")
+    r = _run_cli("encrypt", "--fichier", str(analyse), tmp_path=tmp_path)
+    assert r.returncode == 0, r.stderr
+    analyse.unlink()  # seul le .enc reste
+    enc = prive / "analyse.txt.enc"
+    assert "Cholestérol" not in enc.read_text(encoding="ascii")  # le clair n'est pas dans le .enc
+
+    r = _run_cli("grep-enc", "cholestérol", "--dossier", str(prive), "--json", tmp_path=tmp_path)
+    assert r.returncode == 0, r.stderr
+    data = json.loads(r.stdout)
+    assert data["erreurs"] == 0 and len(data["resultats"]) == 1
+    assert "Cholestérol" in data["resultats"][0]["texte"]
+    assert data["resultats"][0]["fichier"].endswith("analyse.txt.enc")
+    assert not analyse.exists()  # aucun clair recréé

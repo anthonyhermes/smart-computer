@@ -271,6 +271,11 @@ python cli.py notes --dossier ~/Notes --recherche "idée de projet"
 python cli.py encrypt --fichier secret.txt            # clé maître locale (~/.hermes_local/.master_key)
 python cli.py encrypt --fichier secret.txt --password "mon-mot-de-passe"
 python cli.py decrypt --fichier secret.txt.enc
+python cli.py decrypt --fichier secret.txt.enc --stdout   # clair vers stdout : aucun fichier créé (texte)
+python cli.py grep-enc "cholestérol"                       # recherche dans les .enc de l'espace privé
+                                                           # (déchiffrement en mémoire, aucun clair écrit)
+# Binaire OK (PDF, images : préfixe HBIN) ; le fichier déchiffré est créé en 600.
+# Tes données restent les tiennes : déchiffre à la demande, travaille en local, rechiffre ensuite.
 ```
 
 
