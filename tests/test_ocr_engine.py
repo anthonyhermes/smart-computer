@@ -105,3 +105,44 @@ def test_download_pack_latin_une_fois_seule(monkeypatch, tmp_path):
     paths2 = kb._download_ocr_latin_models()
     assert paths2 == paths
     assert len(telecharges) == 3
+
+
+def test_config_preview_max_pages():
+    assert Config.OCR_PREVIEW_MAX_PAGES == 3
+
+
+def test_ocr_pdf_max_pages_limite_les_pages(monkeypatch, tmp_path):
+    import pymupdf
+
+    doc = pymupdf.open()
+    for _ in range(5):
+        doc.new_page()
+    pdf = tmp_path / "scan5.pdf"
+    doc.save(str(pdf))
+
+    appels = []
+    monkeypatch.setattr(kb, "_ocr_image_bytes",
+                        lambda b, lang="fra+eng": appels.append(1) or "PAGE")
+    assert kb.extract_text_from_file(pdf, max_pages=2) == "PAGE\nPAGE"
+    assert len(appels) == 2
+
+    appels.clear()
+    kb.extract_text_from_file(pdf)
+    assert len(appels) == 5
+
+
+def test_texte_apercu_passe_max_pages(monkeypatch, tmp_path):
+    import ingestion
+    import knowledge_base
+
+    vu = {}
+
+    def fake_extract(path, max_pages=None):
+        vu["max_pages"] = max_pages
+        return "x" * 100
+
+    monkeypatch.setattr(knowledge_base, "extract_text_from_file", fake_extract)
+    p = tmp_path / "doc.pdf"
+    p.write_bytes(b"%PDF-1.4")
+    assert ingestion._texte_apercu(p) == "x" * 100
+    assert vu["max_pages"] == Config.OCR_PREVIEW_MAX_PAGES

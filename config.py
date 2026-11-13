@@ -159,6 +159,11 @@ class Config:
         "rec_keys_path": "languages/latin/dict.txt",
     }
     
+    # Aperçu de classement (ingest) : seules les N premières pages d'un PDF
+    # scanné subissent l'OCR à cette étape (suffisant pour classer) ;
+    # l'indexation KB relit ensuite le document complet
+    OCR_PREVIEW_MAX_PAGES = int(os.environ.get("HERMES_OCR_PREVIEW_MAX_PAGES", "3"))
+    
     # ========================================================================
     # API EXTERNES
     # ========================================================================

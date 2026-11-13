@@ -475,7 +475,7 @@ python cli.py relecture --fichier brouillon.md --niveau style --sortie propre.md
 
 Un seul dossier d'entrée : `~/.hermes_local/inbox/`. Tout fichier déposé là
 (y compris un PDF scanné au nom opaque comme `3245824689.pdf`) est **ouvert et
-lu** (texte extrait, OCR RapidOCR pack latin — fallback Tesseract — si scanné), puis classé **par son contenu** :
+lu** (texte extrait, OCR RapidOCR pack latin — fallback Tesseract — si scanné ; pour un PDF scanné, seules les `Config.OCR_PREVIEW_MAX_PAGES` = 3 premières pages passent l'OCR à cette étape, l'indexation KB relit ensuite le document complet), puis classé **par son contenu** :
 
 > Schéma Mermaid de toute l'arborescence de tri : [docs/tri_documents.md](docs/tri_documents.md)
 

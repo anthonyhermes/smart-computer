@@ -158,22 +158,29 @@ def _ocr_image_bytes(image_bytes: bytes, lang: str = "fra+eng") -> str:
     raise RuntimeError(f"OCR indisponible (rapidocr + tesseract) : {last_err}")
 
 
-def _ocr_pdf(path: Path, lang: str = "fra+eng") -> str:
-    """OCR d'un PDF scanné : rendu des pages en image puis OCR (lazy)."""
+def _ocr_pdf(path: Path, lang: str = "fra+eng", max_pages: Optional[int] = None) -> str:
+    """OCR d'un PDF scanné : rendu des pages en image puis OCR (lazy).
+
+    max_pages : limite l'OCR aux N premières pages (aperçu de classement).
+    """
     import pymupdf
     doc = pymupdf.open(str(path))
     textes = []
-    for page in doc.pages:
-        pix = page.get_pixmap(dpi=200)
+    for i in range(doc.page_count):
+        if max_pages is not None and i >= max_pages:
+            break
+        pix = doc.load_page(i).get_pixmap(dpi=200)
         textes.append(_ocr_image_bytes(pix.tobytes("png"), lang=lang))
     return "\n".join(textes)
 
 
-def extract_text_from_file(path: Path) -> str:
+def extract_text_from_file(path: Path, max_pages: Optional[int] = None) -> str:
     """Extrait le texte d'un fichier selon son extension (imports lazy).
 
     PDF : couche texte d'abord, OCR (Config.OCR_ENGINE) si le PDF est scanné.
     Images (png/jpg/...) : OCR direct.
+    max_pages : limite l'OCR d'un PDF scanné aux N premières pages (aperçu) ;
+    sans effet sur la couche texte ni sur les autres formats.
     """
     path = Path(path)
     suffix = path.suffix.lower()
@@ -181,10 +188,10 @@ def extract_text_from_file(path: Path) -> str:
     if suffix == ".pdf":
         import pymupdf
         doc = pymupdf.open(str(path))
-        texte = "\n".join(page.get_text() for page in doc.pages)
+        texte = "\n".join(doc.load_page(i).get_text() for i in range(doc.page_count))
         if texte.strip():
             return texte
-        return _ocr_pdf(path)
+        return _ocr_pdf(path, max_pages=max_pages)
     if suffix in IMAGE_SUFFIXES:
         return _ocr_image_bytes(path.read_bytes())
     if suffix == ".docx":
