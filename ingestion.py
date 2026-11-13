@@ -130,10 +130,14 @@ def _stems(texte: str) -> set:
 
 
 def _texte_apercu(path: Path, max_chars: int = 4000) -> str:
-    """Extrait le début du contenu d'un fichier (OCR compris si scanné)."""
+    """Extrait le début du contenu d'un fichier (OCR compris si scanné).
+
+    PDF scanné : l'OCR est limité aux Config.OCR_PREVIEW_MAX_PAGES premières
+    pages (suffisant pour classer) ; l'indexation KB relit tout le document.
+    """
     try:
         from knowledge_base import extract_text_from_file
-        return extract_text_from_file(path)[:max_chars]
+        return extract_text_from_file(path, max_pages=Config.OCR_PREVIEW_MAX_PAGES)[:max_chars]
     except Exception as e:
         logger.info("Extraction impossible pour %s (%s)", path.name, e)
         return ""

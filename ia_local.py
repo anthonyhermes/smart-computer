@@ -47,7 +47,7 @@ class IAConfig:
     MODELES = {
         "generation": "qwen2.5:3b-instruct-q4_K_M",
         "embedding": "bge-m3",
-        "vision": "qwen2.5vl:3b"
+        "vision": "glm-ocr"
     }
     
     # API externe (Mistral)

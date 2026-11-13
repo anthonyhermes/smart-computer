@@ -73,37 +73,114 @@ def chunk_text(text: str, chunk_size: int = CHUNK_SIZE,
 
 IMAGE_SUFFIXES = (".png", ".jpg", ".jpeg", ".tiff", ".bmp", ".webp")
 
+_rapidocr_engine = None
 
-def _ocr_image_bytes(image_bytes: bytes, lang: str = "fra+eng") -> str:
-    """OCR d'une image (octets) via pytesseract, import lazy."""
+
+def _download_ocr_latin_models() -> Dict[str, str]:
+    """Télécharge le pack latin ONNX (det v5 + rec latin) dans Config.OCR_MODELS_DIR.
+
+    Premier usage uniquement : les fichiers sont ensuite réutilisés hors-ligne.
+    Retourne {paramètre RapidOCR: chemin local}.
+    """
+    import requests
+
+    dest = Path(Config.OCR_MODELS_DIR)
+    paths: Dict[str, str] = {}
+    for param, rel in Config.OCR_LATIN_FILES.items():
+        target = dest / rel
+        if not target.exists():
+            target.parent.mkdir(parents=True, exist_ok=True)
+            url = f"{Config.OCR_MODELS_REPO}/{rel}"
+            logger.info("Téléchargement du modèle OCR %s -> %s", url, target)
+            r = requests.get(url, timeout=600, stream=True)
+            r.raise_for_status()
+            tmp = target.with_name(target.name + ".part")
+            with open(tmp, "wb") as f:
+                for chunk in r.iter_content(chunk_size=1 << 20):
+                    f.write(chunk)
+            tmp.rename(target)
+        paths[param] = str(target)
+    return paths
+
+
+def _get_rapidocr_engine():
+    """Moteur RapidOCR (singleton, import lazy) configuré avec le pack latin."""
+    global _rapidocr_engine
+    if _rapidocr_engine is None:
+        from rapidocr_onnxruntime import RapidOCR
+        _rapidocr_engine = RapidOCR(**_download_ocr_latin_models())
+    return _rapidocr_engine
+
+
+def _ocr_image_bytes_rapidocr(image_bytes: bytes) -> str:
+    """OCR d'une image (octets) via RapidOCR pack latin (ONNX, CPU, lazy)."""
+    import io
+
+    import numpy as np
+    from PIL import Image
+
+    engine = _get_rapidocr_engine()
+    img = np.array(Image.open(io.BytesIO(image_bytes)).convert("RGB"))
+    result, _ = engine(img)
+    if not result:
+        return ""
+    return "\n".join(line[1] for line in result)
+
+
+def _ocr_image_bytes_tesseract(image_bytes: bytes, lang: str = "fra+eng") -> str:
+    """OCR d'une image (octets) via pytesseract (binaire tesseract requis, lazy)."""
     try:
         import pytesseract
         from PIL import Image
         import io
     except ImportError as e:
         raise RuntimeError(
-            "OCR indisponible : uv pip install pytesseract Pillow (+ binaire tesseract)"
+            "OCR indisponible : uv pip install rapidocr-onnxruntime "
+            "ou pytesseract Pillow (+ binaire tesseract)"
         ) from e
     image = Image.open(io.BytesIO(image_bytes))
     return pytesseract.image_to_string(image, lang=lang)
 
 
-def _ocr_pdf(path: Path, lang: str = "fra+eng") -> str:
-    """OCR d'un PDF scanné : rendu des pages en image puis tesseract (lazy)."""
+def _ocr_image_bytes(image_bytes: bytes, lang: str = "fra+eng") -> str:
+    """OCR d'une image selon Config.OCR_ENGINE, avec fallback sur l'autre moteur."""
+    preferred = getattr(Config, "OCR_ENGINE", "rapidocr")
+    order = ["tesseract", "rapidocr"] if preferred == "tesseract" else ["rapidocr", "tesseract"]
+    last_err: Optional[Exception] = None
+    for name in order:
+        try:
+            if name == "rapidocr":
+                return _ocr_image_bytes_rapidocr(image_bytes)
+            return _ocr_image_bytes_tesseract(image_bytes, lang=lang)
+        except Exception as e:
+            last_err = e
+            logger.warning("Moteur OCR %s indisponible (%s)", name, e)
+    raise RuntimeError(f"OCR indisponible (rapidocr + tesseract) : {last_err}")
+
+
+def _ocr_pdf(path: Path, lang: str = "fra+eng", max_pages: Optional[int] = None) -> str:
+    """OCR d'un PDF scanné : rendu des pages en image puis OCR (lazy).
+
+    max_pages : limite l'OCR aux N premières pages (aperçu de classement).
+    """
     import pymupdf
     doc = pymupdf.open(str(path))
     textes = []
-    for page in doc.pages:
-        pix = page.get_pixmap(dpi=200)
+    for i in range(doc.page_count):
+        if max_pages is not None and i >= max_pages:
+            break
+        pix = doc.load_page(i).get_pixmap(dpi=200)
         textes.append(_ocr_image_bytes(pix.tobytes("png"), lang=lang))
     return "\n".join(textes)
 
 
-def extract_text_from_file(path: Path) -> str:
+def extract_text_from_file(path: Path, max_pages: Optional[int] = None) -> str:
     """Extrait le texte d'un fichier selon son extension (imports lazy).
 
-    PDF : couche texte d'abord, OCR (tesseract) si le PDF est scanné.
+    PDF : couche texte d'abord, OCR (Config.OCR_ENGINE) si le PDF est scanné.
     Images (png/jpg/...) : OCR direct.
+    max_pages : limite l'OCR d'un PDF scanné aux N premières pages (aperçu) ;
+    sans effet sur la couche texte ni sur les autres formats.
     """
     path = Path(path)
     suffix = path.suffix.lower()
@@ -111,10 +188,10 @@ def extract_text_from_file(path: Path) -> str:
     if suffix == ".pdf":
         import pymupdf
         doc = pymupdf.open(str(path))
-        texte = "\n".join(page.get_text() for page in doc.pages)
+        texte = "\n".join(doc.load_page(i).get_text() for i in range(doc.page_count))
         if texte.strip():
             return texte
-        return _ocr_pdf(path)
+        return _ocr_pdf(path, max_pages=max_pages)
     if suffix in IMAGE_SUFFIXES:
         return _ocr_image_bytes(path.read_bytes())
     if suffix == ".docx":

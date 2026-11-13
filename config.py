@@ -129,15 +129,40 @@ class Config:
     DEFAULT_MODELS = {
         "generation": "qwen2.5:3b-instruct-q4_K_M",
         "embedding": "bge-m3",
-        "vision": "qwen2.5vl:3b"
+        "vision": "glm-ocr"
     }
     
     # Modèles Ollama requis (install.sh / update.sh / verify.sh s'appuient dessus)
     OLLAMA_MODELS_REQUIRED = [
         "qwen2.5:3b-instruct-q4_K_M",
         "bge-m3",
-        "qwen2.5vl:3b"
+        "glm-ocr"
     ]
+    
+    # ========================================================================
+    # OCR (PDF scannés / images -> texte, 100 % local)
+    # ========================================================================
+    
+    # Moteur OCR : "rapidocr" (défaut, ONNX embarqué, pack latin) ou "tesseract"
+    # (binaire système requis) ; si le moteur choisi est indisponible, l'autre
+    # est essayé en fallback (voir knowledge_base._ocr_image_bytes)
+    OCR_ENGINE = os.environ.get("HERMES_OCR_ENGINE", "rapidocr")
+    
+    # Modèles OCR téléchargés au premier usage puis réutilisés hors-ligne
+    OCR_MODELS_DIR = MODELS_DIR / "ocr"
+    
+    # Pack latin (PaddleOCR -> ONNX) : couvre le français et les accents
+    OCR_MODELS_REPO = "https://huggingface.co/monkt/paddleocr-onnx/resolve/main"
+    OCR_LATIN_FILES = {
+        "det_model_path": "detection/v5/det.onnx",
+        "rec_model_path": "languages/latin/rec.onnx",
+        "rec_keys_path": "languages/latin/dict.txt",
+    }
+    
+    # Aperçu de classement (ingest) : seules les N premières pages d'un PDF
+    # scanné subissent l'OCR à cette étape (suffisant pour classer) ;
+    # l'indexation KB relit ensuite le document complet
+    OCR_PREVIEW_MAX_PAGES = int(os.environ.get("HERMES_OCR_PREVIEW_MAX_PAGES", "3"))
     
     # ========================================================================
     # API EXTERNES

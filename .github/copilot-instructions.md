@@ -92,7 +92,7 @@ Options fréquentes de `bulk_translate.py` : `--config`, `--dry-run`, `--simulat
 
 ## Intégrations externes
 
-- **Ollama (local)** : `http://127.0.0.1:11434`, binaire `C:\Users\antho\AppData\Local\Programs\Ollama\ollama.exe` (v0.40.16, nov. 2026). Modèles : `qwen2.5:3b-instruct-q4_K_M` (génération), `qwen2.5vl:3b` (vision), `bge-m3` (embedding, appelé via API HTTP avec `requests`, **pas** de module Python `ollama`). Le service est souvent arrêté par l'updater : vérifier avec `curl http://127.0.0.1:11434/api/tags`, sinon relancer `ollama.exe serve` en arrière-plan.
+- **Ollama (local)** : `http://127.0.0.1:11434`, binaire `C:\Users\antho\AppData\Local\Programs\Ollama\ollama.exe` (v0.40.16, nov. 2026). Modèles : `qwen2.5:3b-instruct-q4_K_M` (génération), `glm-ocr` (vision/OCR documents, 0,9B), `bge-m3` (embedding, appelé via API HTTP avec `requests`, **pas** de module Python `ollama`). Le service est souvent arrêté par l'updater : vérifier avec `curl http://127.0.0.1:11434/api/tags`, sinon relancer `ollama.exe serve` en arrière-plan.
 - **API Mistral** : payante, dernier recours uniquement dans la chaîne de fallback. Ne jamais l'appeler en premier.
 - **OmegaT 6.1.1** : intégration prévue des services Mistral ; outil batch séparé : `bulk_translate.py`.
 
@@ -124,7 +124,7 @@ Texte source → Cache exact (SHA-256) → Cache fuzzy (par chunk, seuil 0.97, s
 
 - Code pipeline compatible **Python 3.12** (version du venv) ; pas de syntaxe postérieure.
 - **Nouveau code** : utiliser les modules `ia_local.py` et `hermes_integration.py`
-- Dépendances venv : `requests`, `python-docx`, `bs4`, `pypdf`, `python-pptx`, `reportlab`, `argostranslate`, `chromadb`, `pymupdf`, `pytesseract`, `cryptography` (chiffrement), `pytest` (tests).
+- Dépendances venv : `requests`, `python-docx`, `bs4`, `pypdf`, `python-pptx`, `reportlab`, `argostranslate`, `chromadb`, `pymupdf`, `rapidocr-onnxruntime` (OCR par défaut, pack latin ONNX), `pytesseract` (fallback OCR), `cryptography` (chiffrement), `pytest` (tests).
 - **Nouveaux paquets** : `uv add <pkg>` ou `uv pip install <pkg>`
 - Interdire toute dépendance à `pip` ou au module `ollama` dans le code.
 - Fichiers `.sh` en POSIX strict, sans extensions bashismes Windows.
@@ -210,6 +210,6 @@ result = hermes_translate(text, from_lang="fr", to_lang="en")
 result = hermes_generate(prompt, temperature=0.7)
 ```
 - Garde-fou anti-fuite : `HERMES_LOCAL_ONLY=1` (Config.LOCAL_ONLY / IAConfig.LOCAL_ONLY) désactive l'API Mistral partout et refuse tout réseau (web/veille) ; `--local-only` par commande, `--sensible` sur `chat`/`kb ask` (no-cache + session non persistée)
-- `ingestion.py` : inbox unique `~/.hermes_local/inbox` (Config.INGEST_DIR), `cli.py ingest` scanne le CONTENU (OCR si PDF scanné) pour classer pro/privé, déplacer, indexer (KB) et chiffrer les sensibles (fiscal/banque/paie/médical -> .enc, non indexés) ; règles de classement = REGLES par défaut + règles perso prioritaires dans `<BASE_DIR>/regles_classement.json` (jamais committé), `cli.py classer <fichiers>` prévisualise sans déplacer, `cli.py classer --regles` liste les règles actives, `espaces.py` crée aussi les dossiers des catégories perso
+- `ingestion.py` : inbox unique `~/.hermes_local/inbox` (Config.INGEST_DIR), `cli.py ingest` scanne le CONTENU (OCR si PDF scanné, aperçu limité aux `Config.OCR_PREVIEW_MAX_PAGES` premières pages ; l'indexation KB relit tout le document) pour classer pro/privé, déplacer, indexer (KB) et chiffrer les sensibles (fiscal/banque/paie/médical -> .enc, non indexés) ; règles de classement = REGLES par défaut + règles perso prioritaires dans `<BASE_DIR>/regles_classement.json` (jamais committé), `cli.py classer <fichiers>` prévisualise sans déplacer, `cli.py classer --regles` liste les règles actives, `espaces.py` crée aussi les dossiers des catégories perso
 - `scan.py` : scan LECTURE SEULE du disque (racine par défaut = dossier utilisateur ; exclusions : dossiers/fichiers cachés, .git, node_modules, venvs, AppData, `~/.hermes_local` lui-même) pour trouver les fichiers utiles : usage "kb" (documents indexables, avec indicateur "déjà indexé KB"), "suivi" (todo/notes/journal/budget... repérés par le nom), "chiffre" (.enc listés sans être lus) ; classement espace/catégorie par les mêmes règles que l'ingestion (par le nom, ou par le contenu avec `--contenu`) ; catalogue persisté dans `Config.SCAN_FILE` (`~/.hermes_local/scan/scan.json`) pour rendre `--nouveaux` incrémental ; exposé via `cli.py scan [--dossier ...] [--usage tous|kb|suivi|chiffre] [--ext pdf,md] [--profondeur N] [--taille-max Mo] [--contenu] [--nouveaux] [--no-kb] [--no-sauvegarde] [--copier-inbox] [--json] [--rapport F]` ; le scan ne déplace/supprime JAMAIS rien, et `--copier-inbox` ne fait que COPIER (shutil.copy2) les fichiers trouvés vers Config.INGEST_DIR (originaux conservés, même sur clé USB/disque externe)
 - `espaces.py` : arborescence des espaces pro/privé (`cli.py init` la crée sous `~/.hermes_local`, `cli.py espaces` l'affiche) + collections KB séparées par espace (`hermes_kb_pro` / `hermes_kb_prive`, `kb ... --espace pro|prive` ; `ingest` y route par défaut, `--collection` force une collection unique)
