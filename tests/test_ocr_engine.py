@@ -112,7 +112,7 @@ def test_config_preview_max_pages():
 
 
 def test_ocr_pdf_max_pages_limite_les_pages(monkeypatch, tmp_path):
-    import pymupdf
+    pymupdf = pytest.importorskip("pymupdf")
 
     doc = pymupdf.open()
     for _ in range(5):
