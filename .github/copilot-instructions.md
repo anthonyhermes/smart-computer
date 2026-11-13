@@ -22,14 +22,15 @@ Pipelines IA personnels d'Anthony Palairet avec **fallback automatique** :
 - `hermes_integration.py` : Pont entre Hermes et l'exécution locale
 - `knowledge_base.py` : Base de connaissances RAG locale (ChromaDB si dispo, sinon vector store SQLite maison, embeddings bge-m3 via Ollama)
 - `taches.py` : Gestionnaire de tâches de l'espace privé (JSON local dans `~/.hermes_local/espace_prive/taches/`)
-- `crypto.py` : Chiffrement local Fernet/AES (`cryptography`), clé maître `~/.hermes_local/.master_key` (chmod 600, jamais commitée) ou mot de passe PBKDF2
-- `cli.py` : CLI unifiée (`python cli.py status|chat|translate|analyse|kb|taches|notes|encrypt|decrypt`)
+- `crypto.py` : Chiffrement local Fernet/AES (`cryptography`), clé maître `~/.hermes_local/.master_key` (chmod 600, jamais commitée) ou mot de passe PBKDF2 ; binaires (PDF/images) chiffrés avec préfixe HBIN (rétrocompatible texte), clair recréé en 600 ; accès à la demande : `cli.py decrypt --fichier x.enc --stdout` (aucun fichier créé) et `cli.py grep-enc "terme" [--dossier ...]` (recherche dans les .enc, déchiffrement en mémoire, aucun clair écrit) ; pour travailler sur un ensemble : `cli.py decrypt-dir --dossier X [--sortie DIR]` (dossier de travail temporaire 0700, fichiers 0600) puis `cli.py encrypt-dir --dossier DIR [--supprimer-clair]` pour rechiffrer — formats ouverts (JSON/CSV/texte + Fernet, clé locale) : aucun enfermement propriétaire
+- `cli.py` : CLI unifiée (`python cli.py status|init|espaces|classer|scan|chat|translate|analyse|kb|taches|notes|encrypt|decrypt`)
 - `server.py` : API HTTP **loopback uniquement** (127.0.0.1, refus de 0.0.0.0) avec token (`~/.hermes_local/.api_token`, chmod 600), contrôle Host/Origin, pas de CORS, écriture désactivée par défaut (`Config.LOCAL_API_ALLOW_WRITE=False`) + mini UI web sur `GET /`
 - `memoire.py` : mémoire long terme (JSON + collection KB `hermes_memoire`), injectée via `chat --memoire`
 - `sessions.py` : sessions de chat persistantes (`chat --session <id>`)
 - `recherche.py` : recherche globale unifiée (kb, mémoire, tâches, notes, agenda, contacts, projets)
 - `scheduler.py` : rappels/réccurences/échéances locaux (JSONL de notifications) ; action récurrente `veille` (params {cible: all|sources|sujet_id, ...}, exécutée in-process, aucun script)
 - `skills.py` : registre de skills appelables (écriture gérée par `write` + `allow_write`)
+- `office_addin.py` + `addins/` : complément Office.js (task pane Word/Excel/PowerPoint 2019, sideload via `cli.py addin manifest`) servi par `server.py` sur `/addin/*` (statique, loopback, sans token Bearer) ; consigne sur la sélection du document via `POST /api/office/assist` (token) + skill `office_assist` ; insertion dans le document côté client (`setSelectedDataAsync`) ; `cli.py addin office-js` télécharge office.js en local (volet hors-ligne) — voir `docs/07-addin-office.md`
 - `sandbox.py` : exécution de code Python en subprocess isolé (réseau bloqué, timeout, env sans secrets)
 - `web.py` : fetch/résumé de pages web — réseau UNIQUEMENT sur appel explicite (`--local-only` refuse tout réseau)
 - `agenda.py` : agenda JSON + export/import iCalendar ; `projets.py` : kanban/jalons/budget ; `contacts.py` : CRM léger
@@ -106,7 +107,7 @@ Prompt utilisateur → Cache SQLite → Ollama local → API Mistral (secours) �
 ### Traduction (Nouveau)
 
 ```
-Texte source → Cache exact (SHA-256) → Cache fuzzy → Ollama local → Argos Translate → API Mistral (secours) → Mise à jour cache
+Texte source → Cache exact (SHA-256) → Cache fuzzy (par chunk, seuil 0.97, scan borné FUZZY_SCAN_LIMIT + éviction LRU FUZZY_MAX_ENTRIES) → Ollama local → Argos Translate → API Mistral (secours, opt-in) → Mise à jour cache ; documents longs découpés en chunks (~2000 car., IAManager.translate_document) ; `cli.py translate --sensible` = local-only sans cache
 ```
 
 ### Knowledge Base (RAG)
@@ -209,5 +210,6 @@ result = hermes_translate(text, from_lang="fr", to_lang="en")
 result = hermes_generate(prompt, temperature=0.7)
 ```
 - Garde-fou anti-fuite : `HERMES_LOCAL_ONLY=1` (Config.LOCAL_ONLY / IAConfig.LOCAL_ONLY) désactive l'API Mistral partout et refuse tout réseau (web/veille) ; `--local-only` par commande, `--sensible` sur `chat`/`kb ask` (no-cache + session non persistée)
-- `ingestion.py` : inbox unique `~/.hermes_local/inbox` (Config.INGEST_DIR), `cli.py ingest` scanne le CONTENU (OCR si PDF scanné) pour classer pro/privé, déplacer, indexer (KB) et chiffrer les sensibles (fiscal/banque/paie/médical -> .enc, non indexés)
+- `ingestion.py` : inbox unique `~/.hermes_local/inbox` (Config.INGEST_DIR), `cli.py ingest` scanne le CONTENU (OCR si PDF scanné) pour classer pro/privé, déplacer, indexer (KB) et chiffrer les sensibles (fiscal/banque/paie/médical -> .enc, non indexés) ; règles de classement = REGLES par défaut + règles perso prioritaires dans `<BASE_DIR>/regles_classement.json` (jamais committé), `cli.py classer <fichiers>` prévisualise sans déplacer, `cli.py classer --regles` liste les règles actives, `espaces.py` crée aussi les dossiers des catégories perso
 - `scan.py` : scan LECTURE SEULE du disque (racine par défaut = dossier utilisateur ; exclusions : dossiers/fichiers cachés, .git, node_modules, venvs, AppData, `~/.hermes_local` lui-même) pour trouver les fichiers utiles : usage "kb" (documents indexables, avec indicateur "déjà indexé KB"), "suivi" (todo/notes/journal/budget... repérés par le nom), "chiffre" (.enc listés sans être lus) ; classement espace/catégorie par les mêmes règles que l'ingestion (par le nom, ou par le contenu avec `--contenu`) ; catalogue persisté dans `Config.SCAN_FILE` (`~/.hermes_local/scan/scan.json`) pour rendre `--nouveaux` incrémental ; exposé via `cli.py scan [--dossier ...] [--usage tous|kb|suivi|chiffre] [--ext pdf,md] [--profondeur N] [--taille-max Mo] [--contenu] [--nouveaux] [--no-kb] [--no-sauvegarde] [--copier-inbox] [--json] [--rapport F]` ; le scan ne déplace/supprime JAMAIS rien, et `--copier-inbox` ne fait que COPIER (shutil.copy2) les fichiers trouvés vers Config.INGEST_DIR (originaux conservés, même sur clé USB/disque externe)
+- `espaces.py` : arborescence des espaces pro/privé (`cli.py init` la crée sous `~/.hermes_local`, `cli.py espaces` l'affiche) + collections KB séparées par espace (`hermes_kb_pro` / `hermes_kb_prive`, `kb ... --espace pro|prive` ; `ingest` y route par défaut, `--collection` force une collection unique)
