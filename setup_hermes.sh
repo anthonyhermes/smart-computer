@@ -30,6 +30,8 @@ SKIP_KEYS=0
 WITH_VISION=0
 FAILED=0
 AGENT_OK=0
+HERMES_PROVIDER=''
+HERMES_MODEL=''
 
 OS_KIND=linux
 IS_WINDOWS=0
@@ -279,6 +281,8 @@ Options :
                      leur compatibilité avec le projet, sans rien installer
       --progress     force la fenêtre de progression (barre par tâche), même sans TTY
       --no-progress  désactive la fenêtre de progression (logs texte seuls)
+      --hermes-provider <p>  configure le provider par défaut de Hermes (hermes config set provider)
+      --hermes-model <m>     configure le modèle par défaut de Hermes (hermes config set model)
       --skip-agent   ne pas installer l'agent Hermes
       --skip-ollama  ne pas installer ni démarrer Ollama
       --skip-models  ne pas télécharger les modèles Ollama
@@ -720,6 +724,7 @@ step_keys() {
     say "  - tout le reste       ->  $HERMES_HOME/config.yaml"
     say "Ensuite :  hermes setup | hermes model | hermes doctor"
     say "ou à la main :  hermes config set <NOM_DE_CLE> <valeur>  (écrit dans .env)"
+    say "ou non interactif :  ./setup_hermes.sh --hermes-provider <p> --hermes-model <m>"
     say ""
     run touch "$ENV_FILE"
     run chmod 600 "$ENV_FILE"
@@ -759,6 +764,24 @@ step_keys() {
     fi
 }
 
+hermes_configure() {
+    # Configure Hermes (provider / modèle par défaut) si demandé, sans interaction.
+    if [ -z "$HERMES_PROVIDER" ] && [ -z "$HERMES_MODEL" ]; then return 0; fi
+    if [ "$AGENT_OK" -ne 1 ]; then
+        warn "--hermes-provider/--hermes-model ignorés : agent Hermes non installé (--skip-agent ?)"
+        return 0
+    fi
+    if [ -n "$HERMES_PROVIDER" ]; then
+        say "Configuration Hermes : provider par défaut = $HERMES_PROVIDER"
+        run hermes config set provider "$HERMES_PROVIDER" || warn "échec de 'hermes config set provider' — à faire à la main : hermes setup"
+    fi
+    if [ -n "$HERMES_MODEL" ]; then
+        say "Configuration Hermes : modèle par défaut = $HERMES_MODEL"
+        run hermes config set model "$HERMES_MODEL" || warn "échec de 'hermes config set model' — à faire à la main : hermes model"
+    fi
+    run hermes doctor || true
+}
+
 step_summary() {
     if [ "$UI" -eq 1 ]; then
         ui_render
@@ -796,6 +819,12 @@ main() {
             --check)        CHECK_ONLY=1 ;;
             --progress)     UI_FORCE=1 ;;
             --no-progress)  UI_OFF=1 ;;
+            --hermes-provider)
+                [ $# -ge 2 ] || { err "--hermes-provider attend une valeur"; exit 2; }
+                HERMES_PROVIDER="$2"; shift ;;
+            --hermes-model)
+                [ $# -ge 2 ] || { err "--hermes-model attend une valeur"; exit 2; }
+                HERMES_MODEL="$2"; shift ;;
             --skip-agent)   SKIP_AGENT=1 ;;
             --skip-ollama)  SKIP_OLLAMA=1 ;;
             --skip-models)  SKIP_MODELS=1 ;;
@@ -847,6 +876,7 @@ main() {
     run_step dirs step_dirs
     run_step methodo step_methodo
     run_step keys step_keys
+    hermes_configure
     run_step verify step_verify
     run_step summary step_summary
 

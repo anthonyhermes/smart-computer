@@ -35,15 +35,29 @@ exit 0
 """
 
 
-def _run_launcher(tmp_path, args, uv_tag="v0.9.9", ollama_tag="v0.99.0", hermes_tag="v0.51.0", ui=None):
+STUB_HERMES = """#!/bin/sh
+echo "$*" >> "$STUB_HERMES_LOG"
+if [ "$1" = "--version" ]; then echo "hermes-agent 0.51.0"; fi
+exit 0
+"""
+
+
+def _run_launcher(tmp_path, args, uv_tag="v0.9.9", ollama_tag="v0.99.0", hermes_tag="v0.51.0", ui=None, hermes=False):
     stub_bin = tmp_path / "bin"
     stub_bin.mkdir(exist_ok=True)
     curl = stub_bin / "curl"
     curl.write_text(STUB_CURL, encoding="utf-8")
     curl.chmod(curl.stat().st_mode | stat.S_IEXEC)
+    if hermes:
+        h = stub_bin / "hermes"
+        h.write_text(STUB_HERMES, encoding="utf-8")
+        h.chmod(h.stat().st_mode | stat.S_IEXEC)
+        env_log = str(tmp_path / "hermes_calls.log")
     env = dict(os.environ)
     env["PATH"] = f"{stub_bin}{os.pathsep}{env['PATH']}"
     env["HOME"] = str(tmp_path / "home")
+    if hermes:
+        env["STUB_HERMES_LOG"] = env_log
     env["STUB_UV_TAG"] = uv_tag
     env["STUB_OLLAMA_TAG"] = ollama_tag
     env["STUB_HERMES_TAG"] = hermes_tag
@@ -128,6 +142,50 @@ def test_launcher_bar_str():
     assert lines[1] == "[##########----------]"
     assert lines[2] == "[####################]"
     assert lines[3] == "[####################]"  # borné à 100%
+
+
+def test_launcher_hermes_config_dry_run(tmp_path):
+    r = _run_launcher(
+        tmp_path,
+        ["--dry-run", "-y", "--skip-keys", "--hermes-provider", "mistral", "--hermes-model", "mistral/mistral-small"],
+        hermes=True,
+    )
+    out = r.stdout + r.stderr
+    assert r.returncode == 0, out
+    assert "hermes config set provider mistral" in out
+    assert "hermes config set model mistral/mistral-small" in out
+    assert "hermes doctor" in out
+
+
+def test_launcher_hermes_configure_exec(tmp_path):
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    log = tmp_path / "hermes_calls.log"
+    h = bin_dir / "hermes"
+    h.write_text('#!/bin/sh\necho "$*" >> "%s"\nif [ "$1" = "--version" ]; then echo "hermes-agent 0.51.0"; fi\nexit 0\n' % log)
+    h.chmod(0o755)
+    probe = (
+        f'. "{SCRIPT}"; UI=0; DRY_RUN=0; AGENT_OK=1; '
+        'HERMES_PROVIDER=mistral; HERMES_MODEL=mistral/mistral-small; '
+        f'PATH="{bin_dir}:$PATH"; hermes_configure'
+    )
+    r = subprocess.run(["sh", "-c", probe], capture_output=True, text=True, timeout=30)
+    calls = log.read_text(encoding="utf-8")
+    assert "config set provider mistral" in calls, calls
+    assert "config set model mistral/mistral-small" in calls, calls
+    assert "doctor" in calls, calls
+
+
+def test_launcher_hermes_configure_sans_flags_ne_fait_rien(tmp_path):
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    log = tmp_path / "hermes_calls.log"
+    h = bin_dir / "hermes"
+    h.write_text('#!/bin/sh\necho "$*" >> "%s"\nexit 0\n' % log)
+    h.chmod(0o755)
+    probe = f'. "{SCRIPT}"; UI=0; DRY_RUN=0; AGENT_OK=1; HERMES_PROVIDER=; HERMES_MODEL=; PATH="{bin_dir}:$PATH"; hermes_configure'
+    subprocess.run(["sh", "-c", probe], capture_output=True, text=True, timeout=30)
+    assert not log.exists() or log.read_text(encoding="utf-8") == ""
 
 
 def test_launcher_ver_ge():

@@ -103,6 +103,9 @@ chmod +x setup_hermes.sh
 ./setup_hermes.sh            # fenêtre TUI automatique si TTY
 ./setup_hermes.sh --no-progress   # logs texte seuls
 
+# Configurer aussi Hermes (provider + modèle par défaut, sans interaction) :
+./setup_hermes.sh --hermes-provider mistral --hermes-model mistral/mistral-small
+
 # Toutes les options (--skip-keys, --skip-models, --with-vision, -y, ...) :
 ./setup_hermes.sh --help
 ```
