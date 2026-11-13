@@ -98,6 +98,13 @@ def test_cli_translate_simulate_no_backend(tmp_path):
     assert "SIMULATION en->fr" in contenu and "Hello world" in contenu
 
 
+def test_cli_translate_help_sensible(tmp_path):
+    r = _run_cli("translate", "--help", tmp_path=tmp_path)
+    assert r.returncode == 0, r.stderr
+    assert "--sensible" in r.stdout
+    assert "--dry-run" in r.stdout
+
+
 def test_cli_privacy(tmp_path):
     f = tmp_path / "contrat_confidentiel.txt"
     f.write_text("Contact jean.dupont@example.com", encoding="utf-8")

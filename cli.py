@@ -151,8 +151,11 @@ def cmd_chat(args) -> int:
 
 
 def cmd_translate(args) -> int:
-    if args.local_only:
+    sensible = getattr(args, "sensible", False)
+    if args.local_only or sensible:
         ia_manager.mistral.api_key = None
+    if sensible:
+        print("[mode sensible : local-only, sans cache]", file=sys.stderr)
     if args.text:
         texte = args.text
     elif args.fichier:
@@ -177,7 +180,20 @@ def cmd_translate(args) -> int:
         traduction = f"[SIMULATION {from_lang}->{to_lang}] {texte}"
         source = "simulate"
     else:
-        traduction, source = ia_manager.translate(texte, from_lang, to_lang, use_cache=not args.no_cache)
+        from config import Config
+        use_cache = not args.no_cache and not sensible
+        progress = None
+        if args.verbose:
+            progress = lambda i, n, _c: print(f"Traduction du chunk {i}/{n}...", file=sys.stderr)
+        traduction, sources = ia_manager.translate_document(
+            texte, from_lang, to_lang,
+            chunk_size=Config.TRANSLATION_CHUNK_SIZE,
+            use_cache=use_cache,
+            progress=progress,
+        )
+        source = ",".join(sources) if sources else "unavailable"
+        if sources and all(s == "unavailable" for s in sources):
+            traduction = None
     if traduction is None:
         print("Échec de la traduction.", file=sys.stderr)
         return 1
@@ -1718,6 +1734,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--lang", default="en-fr", help="Paire de langues (ex: en-fr)")
     p.add_argument("--sortie", help="Fichier de sortie")
     p.add_argument("--local-only", action="store_true", help="Jamais d'appel API externe")
+    p.add_argument("--sensible", action="store_true",
+                   help="Sujet sensible (fiscal/bancaire/médical) : local-only, sans cache (rien d'écrit en clair)")
     p.add_argument("--dry-run", action="store_true", help="Affiche le plan sans aucun appel backend ni écriture")
     p.add_argument("--simulate", action="store_true", help="Traduction simulée : aucun backend, aucune écriture dans le cache")
     p.add_argument("--no-cache", action="store_true")

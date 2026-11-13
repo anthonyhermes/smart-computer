@@ -279,6 +279,8 @@ python cli.py translate --text "Hello world" --lang en-fr
 python cli.py translate --fichier contrat.pdf --lang fr-en --sortie contrat_en.txt --local-only
 python cli.py translate --fichier contrat.pdf --lang fr-en --dry-run    # plan JSON, aucun appel backend
 python cli.py translate --fichier contrat.pdf --lang fr-en --simulate   # traduction simulée, aucun cache
+python cli.py translate --fichier bilan.pdf --lang en-fr --sensible     # local-only + sans cache (rien d'écrit en clair)
+# Documents longs : traduits par chunks (~2000 car., Config.TRANSLATION_CHUNK_SIZE) ; le cache flou s'applique par chunk
 
 # Confidentialité : PII détectées (masquées) + verdict sur le nom du fichier
 python cli.py privacy --fichier contrat.pdf --json

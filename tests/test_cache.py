@@ -1,4 +1,6 @@
-from ia_local import IACache
+import sqlite3
+
+from ia_local import IACache, IAConfig
 
 
 def test_cache_texte_roundtrip(tmp_path):
@@ -39,3 +41,46 @@ def test_cache_fuzzy_threshold(tmp_path):
     assert hit is not None and hit[0] == "Le contrat traduit."
     assert cache.get_fuzzy("en-fr", "zzz contenu sans aucun rapport ici", threshold=0.97) is None
     assert cache.get_fuzzy("fr-en", variante, threshold=0.97) is None
+
+
+def test_cache_fuzzy_migration_timestamp(tmp_path):
+    db = tmp_path / "old.db"
+    with sqlite3.connect(db) as conn:
+        conn.execute(
+            "CREATE TABLE fuzzy_cache (lang_pair TEXT, source_hash TEXT, source_text TEXT, "
+            "target_text TEXT, similarity REAL, PRIMARY KEY (lang_pair, source_hash))"
+        )
+        conn.commit()
+    cache = IACache(db_path=db)
+    cache.set_fuzzy("en-fr", "hello", "bonjour")
+    hit = cache.get_fuzzy("en-fr", "hello")
+    assert hit is not None and hit[0] == "bonjour"
+
+
+def test_cache_fuzzy_eviction_lru(monkeypatch, tmp_path):
+    monkeypatch.setattr(IAConfig, "FUZZY_MAX_ENTRIES", 3)
+    cache = IACache(db_path=tmp_path / "c.db")
+    for i in range(5):
+        cache.set_fuzzy("en-fr", f"texte numero {i}", f"trad {i}")
+    with sqlite3.connect(cache.db_path) as conn:
+        n = conn.execute("SELECT COUNT(*) FROM fuzzy_cache WHERE lang_pair='en-fr'").fetchone()[0]
+    assert n == 3
+    assert cache.get_fuzzy("en-fr", "texte numero 4") is not None
+    assert cache.get_fuzzy("en-fr", "texte numero 0") is None
+
+
+def test_cache_fuzzy_scan_limit(monkeypatch, tmp_path):
+    monkeypatch.setattr(IAConfig, "FUZZY_SCAN_LIMIT", 1)
+    cache = IACache(db_path=tmp_path / "c.db")
+    cache.set_fuzzy("en-fr", "premier texte ancien", "traduit ancien")
+    cache.set_fuzzy("en-fr", "texte recent", "traduit recent")
+    assert cache.get_fuzzy("en-fr", "premier texte ancien") is None
+    assert cache.get_fuzzy("en-fr", "texte recent") is not None
+    monkeypatch.setattr(IAConfig, "FUZZY_SCAN_LIMIT", 100)
+    assert cache.get_fuzzy("en-fr", "premier texte ancien") is not None
+
+
+def test_cache_fuzzy_prefiltre_longueur(tmp_path):
+    cache = IACache(db_path=tmp_path / "c.db")
+    cache.set_fuzzy("en-fr", "x" * 1000, "trad long")
+    assert cache.get_fuzzy("en-fr", "court", threshold=0.97) is None

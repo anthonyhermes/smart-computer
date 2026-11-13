@@ -14,17 +14,17 @@ Source retournée : `cache`, `ollama` ou `mistral`.
 
 ## Traduction
 
-`ia_local.py:624` (`IAManager.translate`) :
+`ia_local.py` (`IAManager.translate`) :
 
 ```
-Cache exact (SHA-256) -> Ollama local -> Argos Translate (hors ligne) -> API Mistral (dernier recours)
+Cache exact (SHA-256) -> cache flou (similarité >= 0.97, par chunk) -> Ollama local -> Argos Translate (hors ligne) -> API Mistral (dernier recours, opt-in)
 ```
 
-Source retournée : `cache`, `ollama`, `argos` ou `mistral`.
+Source retournée : `cache`, `cache_fuzzy`, `ollama`, `argos` ou `mistral`.
 
-Note factuelle : le schéma SQLite contient une table `fuzzy_cache` (`ia_local.py:108-110`) mais elle n'est utilisée par aucune méthode à ce jour — il n'y a pas de réutilisation floue dans ce dépôt.
-
-Traduction de documents longs par chunks : `examples/professionnel/traduction_document.py` (`traduire_par_chunks`, chunk de 2000 caractères, `Config.TRANSLATION_CHUNK_SIZE`).
+- **Cache flou borné** (`IACache.get_fuzzy` / `set_fuzzy`) : scan limité aux `FUZZY_SCAN_LIMIT` entrées les plus récentes par paire de langues, pré-filtre sur la longueur (`ratio <= 2*min/(n+m)`) avant tout `SequenceMatcher`, colonne `timestamp` + éviction LRU au-delà de `FUZZY_MAX_ENTRIES` entrées par paire de langues.
+- **Documents longs** : découpés en chunks d'environ `Config.TRANSLATION_CHUNK_SIZE` (2000 car.) par `IAManager.translate_document` / `chunk_text` — utilisé par `cli.py translate`, `POST /api/translate` et le skill `translate` ; le cache flou s'applique alors **par chunk**, pas par document entier.
+- **`cli.py translate --sensible`** : local-only + sans cache — rien n'est écrit en clair dans `ia_cache.db` (utile pour fiscal/médical, le cache flou stockant sinon le texte source en clair).
 
 ## Embeddings
 

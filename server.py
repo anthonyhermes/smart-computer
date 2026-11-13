@@ -251,8 +251,8 @@ class HermesRequestHandler(BaseHTTPRequestHandler):
                 except ValueError:
                     self._send_json(400, {"error": "lang au format 'xx-yy'"})
                     return
-                traduction, source = ia_manager.translate(body.get("text", ""), from_lang, to_lang)
-                self._send_json(200, {"traduction": traduction, "source": source})
+                traduction, sources = ia_manager.translate_document(body.get("text", ""), from_lang, to_lang)
+                self._send_json(200, {"traduction": traduction, "source": ",".join(sources) if sources else "unavailable"})
                 return
             if path == "/api/kb/ask":
                 from knowledge_base import KnowledgeBase
