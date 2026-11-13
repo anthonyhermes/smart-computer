@@ -200,6 +200,7 @@ smart-computer/
 ├── knowledge_base.py       # Base de connaissances RAG locale (ChromaDB ou SQLite, OCR)
 ├── taches.py               # Gestionnaire de tâches de l'espace privé (JSON local)
 ├── crypto.py               # Chiffrement local (Fernet/AES, clé maître ou mot de passe)
+├── privacy.py              # Détection PII (masquées) + classification confidentiel
 ├── cli.py                  # CLI unifiée : toutes les commandes (voir ci-dessous)
 ├── config.py               # Configuration par défaut (espaces pro/privé, chemins, API locale)
 ├── server.py               # API HTTP loopback sécurisée (127.0.0.1 + token) + mini UI web
@@ -239,6 +240,15 @@ smart-computer/
 │   └── prive/
 │       ├── organisateur_notes.py   # Organisation de notes personnelles
 │       └── gestionnaire_taches.py  # Gestion de tâches personnelles
+├── docs/                   # Documentation détaillée (voir docs/README.md)
+│   ├── 01-espaces-pro-prive.md     # Organisation espace pro / privé
+│   ├── 02-pipelines.md             # Chaînes de fallback (code vérifié)
+│   ├── 03-prototype-local.md       # Prototype PC <-> modules du dépôt
+│   ├── 04-vigilance-securite.md    # Règles non négociables (chemins, iCloud, secrets)
+│   ├── 05-prototype-fonctionnement-detail.md  # Lecture complète des 51 .py + ia.sh (PC)
+│   └── 06-integration-prototype.md # Intégration du prototype : prototype/ + ports propres
+├── prototype/              # Miroir versionné du prototype PC (ia/) + lanceur 07_tools/ia.sh
+│   └── cas_usages/         # scripts du PC copiés (SHA-256 vérifié) ; données d'exécution ignorées
 └── README.md               # Documentation
 ```
 
@@ -264,6 +274,11 @@ python cli.py chat "Explique la photosynthèse"
 # Traduction (100 % local avec --local-only)
 python cli.py translate --text "Hello world" --lang en-fr
 python cli.py translate --fichier contrat.pdf --lang fr-en --sortie contrat_en.txt --local-only
+python cli.py translate --fichier contrat.pdf --lang fr-en --dry-run    # plan JSON, aucun appel backend
+python cli.py translate --fichier contrat.pdf --lang fr-en --simulate   # traduction simulée, aucun cache
+
+# Confidentialité : PII détectées (masquées) + verdict sur le nom du fichier
+python cli.py privacy --fichier contrat.pdf --json
 
 # Analyse de document professionnel
 python cli.py analyse --fichier rapport.pdf --sortie analyse.md

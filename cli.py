@@ -157,7 +157,23 @@ def cmd_translate(args) -> int:
         print("Précisez --text ou --fichier", file=sys.stderr)
         return 2
     from_lang, to_lang = args.lang.split("-")
-    traduction, source = ia_manager.translate(texte, from_lang, to_lang, use_cache=not args.no_cache)
+    if args.dry_run:
+        from config import Config
+        nb_chunks = max(1, -(-len(texte) // Config.TRANSLATION_CHUNK_SIZE))
+        _print_json({
+            "mode": "dry-run",
+            "entree": args.fichier or "--text",
+            "lang": args.lang,
+            "caracteres": len(texte),
+            "chunks_estimes": nb_chunks,
+            "effets": "aucun appel backend, aucune écriture, aucun cache modifié",
+        })
+        return 0
+    if args.simulate:
+        traduction = f"[SIMULATION {from_lang}->{to_lang}] {texte}"
+        source = "simulate"
+    else:
+        traduction, source = ia_manager.translate(texte, from_lang, to_lang, use_cache=not args.no_cache)
     if traduction is None:
         print("Échec de la traduction.", file=sys.stderr)
         return 1
@@ -386,6 +402,37 @@ def cmd_encrypt(args) -> int:
     c = LocalCrypto(password=args.password)
     dst = c.encrypt_file(args.fichier, dst=args.sortie, password=args.password)
     print(f"Fichier chiffré : {dst}")
+    return 0
+
+
+def cmd_privacy(args) -> int:
+    from privacy import detect_pii, redact_pii, is_confidential
+    if args.text:
+        texte = args.text
+        chemin = None
+    elif args.fichier:
+        chemin = args.fichier
+        texte = Path(args.fichier).read_text(encoding="utf-8", errors="replace")
+    else:
+        print("Précisez --text ou --fichier", file=sys.stderr)
+        return 2
+    findings = detect_pii(texte)
+    result = {
+        "entree": chemin or "--text",
+        "confidentiel": is_confidential(chemin) if chemin else False,
+        "nb_pii": len(findings),
+        "pii": findings,
+    }
+    if args.json:
+        _print_json(result)
+    else:
+        print(f"Entrée : {result['entree']} — confidentiel : {result['confidentiel']}")
+        print(f"PII détectées : {len(findings)} (valeurs masquées)")
+        for f in findings:
+            print(f"  - {f['type']} @ {f['position']} : {f['valeur_masquee']}")
+        if args.redact:
+            print("\nTexte redacté :")
+            print(redact_pii(texte))
     return 0
 
 
@@ -1545,6 +1592,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--lang", default="en-fr", help="Paire de langues (ex: en-fr)")
     p.add_argument("--sortie", help="Fichier de sortie")
     p.add_argument("--local-only", action="store_true", help="Jamais d'appel API externe")
+    p.add_argument("--dry-run", action="store_true", help="Affiche le plan sans aucun appel backend ni écriture")
+    p.add_argument("--simulate", action="store_true", help="Traduction simulée : aucun backend, aucune écriture dans le cache")
     p.add_argument("--no-cache", action="store_true")
     p.add_argument("--verbose", "-v", action="store_true")
     p.set_defaults(func=cmd_translate)
@@ -2260,6 +2309,12 @@ def build_parser() -> argparse.ArgumentParser:
                    help="Collection KB explicite (défaut: hermes_kb_pro / hermes_kb_prive selon l'espace)")
     p.add_argument("--json", action="store_true")
     p.set_defaults(func=cmd_ingest)
+    p = sub.add_parser("privacy", help="Détecter les PII et classer un fichier comme confidentiel")
+    p.add_argument("--fichier", help="Fichier à analyser")
+    p.add_argument("--text", help="Texte à analyser")
+    p.add_argument("--redact", action="store_true", help="Afficher aussi le texte redacté")
+    p.add_argument("--json", action="store_true")
+    p.set_defaults(func=cmd_privacy)
 
     return parser
 

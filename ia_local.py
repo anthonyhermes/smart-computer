@@ -11,6 +11,7 @@ Compatibilité : Python 3.12+
 Dépendances : requests
 """
 
+import difflib
 import json
 import hashlib
 import os
@@ -63,6 +64,9 @@ class IAConfig:
     
     # Argos Translate
     ARGOS_AVAILABLE = True  # Désactiver si argostranslate non installé
+    
+    # Cache flou (traduction) : réutilise une traduction si similarité >= seuil
+    FUZZY_THRESHOLD = 0.97
     
     @classmethod
     def load_from_env(cls):
@@ -230,6 +234,45 @@ class IACache:
                     time.time()
                 ))
     
+    def get_fuzzy(self, lang_pair: str, source_text: str,
+                  threshold: float = None) -> Optional[Tuple[str, float]]:
+        """Recherche floue dans le cache de traduction.
+
+        Retourne (target_text, similarité) du meilleur candidat si >= threshold,
+        sinon None.
+        """
+        threshold = IAConfig.FUZZY_THRESHOLD if threshold is None else threshold
+        with sqlite3.connect(self.db_path) as conn:
+            cursor = conn.cursor()
+            cursor.execute(
+                "SELECT source_text, target_text FROM fuzzy_cache WHERE lang_pair = ?",
+                (lang_pair,)
+            )
+            best = None
+            for src, tgt in cursor.fetchall():
+                ratio = difflib.SequenceMatcher(None, source_text, src).ratio()
+                if ratio >= threshold and (best is None or ratio > best[1]):
+                    best = (tgt, ratio)
+            return best
+
+    def set_fuzzy(self, lang_pair: str, source_text: str, target_text: str,
+                  similarity: float = 1.0):
+        """Stocke une paire source -> traduction dans le cache flou."""
+        with sqlite3.connect(self.db_path) as conn:
+            cursor = conn.cursor()
+            cursor.execute("""
+                INSERT OR REPLACE INTO fuzzy_cache
+                (lang_pair, source_hash, source_text, target_text, similarity)
+                VALUES (?, ?, ?, ?, ?)
+            """, (
+                lang_pair,
+                self._hash_text(source_text),
+                source_text,
+                target_text,
+                similarity
+            ))
+            conn.commit()
+
     @staticmethod
     def _hash_text(text: str) -> str:
         """Génère un hash SHA-256 pour du texte"""
@@ -677,9 +720,10 @@ class IAManager:
         
         Stratégie :
         1. Cache exact (SHA-256 du texte)
-        2. Ollama local
-        3. Argos Translate
-        4. API Mistral
+        2. Cache flou (similarité >= FUZZY_THRESHOLD)
+        3. Ollama local
+        4. Argos Translate
+        5. API Mistral
         
         Args:
             text: Texte à traduire
@@ -692,13 +736,23 @@ class IAManager:
         """
         cache_key = f"translate:{from_lang}:{to_lang}:{text}"
         
-        # 1. Vérifier le cache
+        # 1. Vérifier le cache exact
         if use_cache:
             cached = self.cache.get_text(cache_key, "translation")
             if cached:
                 return cached, "cache"
         
-        # 2. Essayer Ollama
+        # 2. Cache flou : variante proche d'un segment déjà traduit
+        if use_cache:
+            lang_pair = f"{from_lang}-{to_lang}"
+            fuzzy = self.cache.get_fuzzy(lang_pair, text)
+            if fuzzy:
+                result, sim = fuzzy
+                self.cache.set_text(cache_key, result, "translation", "cache_fuzzy")
+                self.cache.set_fuzzy(lang_pair, text, result, sim)
+                return result, "cache_fuzzy"
+        
+        # 3. Essayer Ollama
         if self.ollama.is_available():
             prompt = f"Traduis ce texte du {from_lang} vers le {to_lang}. " \
                      f"Ne retourne que la traduction, sans explication.\n\n{text}"
@@ -706,14 +760,16 @@ class IAManager:
             if result:
                 if use_cache:
                     self.cache.set_text(cache_key, result, "translation", "ollama")
+                    self.cache.set_fuzzy(f"{from_lang}-{to_lang}", text, result)
                 return result, "ollama"
         
-        # 3. Essayer Argos Translate
+        # 4. Essayer Argos Translate
         if self.argos.is_available():
             result = self.argos.translate(text, from_lang, to_lang)
             if result:
                 if use_cache:
                     self.cache.set_text(cache_key, result, "translation", "argos")
+                    self.cache.set_fuzzy(f"{from_lang}-{to_lang}", text, result)
                 return result, "argos"
         
         # 4. Essayer API Mistral (uniquement si opt-in explicite)
@@ -729,6 +785,7 @@ class IAManager:
             if result:
                 if use_cache:
                     self.cache.set_text(cache_key, result, "translation", "mistral")
+                    self.cache.set_fuzzy(f"{from_lang}-{to_lang}", text, result)
                 return result, "mistral"
         
         return None, "unavailable"
