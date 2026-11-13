@@ -53,13 +53,13 @@ Le système utilise une **chaîne de fallback intelligente** :
 ### Pour la génération de texte :
 1. **Cache** → Vérifie si la réponse est déjà en cache (SHA-256 du prompt)
 2. **Ollama** → Utilise les modèles locaux (qwen2.5, etc.)
-3. **API Mistral** → Dernier recours (si configuré)
+3. **API Mistral** → Dernier recours, **uniquement si opt-in explicite** (`HERMES_ALLOW_API_FALLBACK=1` + clé configurée). Désactivé par défaut : aucune donnée ne quitte la machine sans votre accord.
 
 ### Pour la traduction :
 1. **Cache** → Vérifie si la traduction existe déjà
 2. **Ollama** → Traduction via modèle local
 3. **Argos Translate** → Traduction hors ligne (si installé)
-4. **API Mistral** → Traduction via API externe
+4. **API Mistral** → Traduction via API externe (opt-in `HERMES_ALLOW_API_FALLBACK=1` uniquement)
 
 ### Pour les embeddings :
 1. **Cache** → Vérifie si l'embedding existe
@@ -85,6 +85,20 @@ cd smart-computer
 chmod +x install.sh
 ./install.sh
 ```
+
+#### Sur Windows 11 :
+
+```powershell
+# PowerShell natif (recommandé)
+powershell -ExecutionPolicy Bypass -File install.ps1
+```
+
+```bash
+# Ou sous Git Bash (le script détecte Windows et utilise Scripts\activate)
+bash install.sh
+```
+
+> **Console Windows** : définissez `PYTHONUTF8=1` (ou utilisez Windows Terminal en UTF-8) pour un affichage correct des caractères spéciaux (`✓`, accents).
 
 ### 3. Configuration manuelle
 
@@ -145,6 +159,9 @@ Politique de versions du projet :
 # Clé API Mistral (optionnelle, dernier recours)
 export MISTRAL_API_KEY="votre_clé_api"
 
+# Autoriser le fallback vers l'API externe (désactivé par défaut)
+# export HERMES_ALLOW_API_FALLBACK="1"
+
 # Hôte Ollama (par défaut : http://127.0.0.1:11434)
 export OLLAMA_HOST="http://127.0.0.1:11434"
 
@@ -171,7 +188,7 @@ Config.OLLAMA_HOST = "http://127.0.0.1:11434"
 Config.MISTRAL_API_KEY = "votre_clé_api"
 Config.BASE_DIR = "chemin/vers/votre/dossier"
 Config.USE_CACHE = True
-Config.FALLBACK_TO_API = True
+Config.FALLBACK_TO_API = False  # opt-in : laissez False pour rester 100% local
 ```
 
 ## 📂 Structure du projet
@@ -823,10 +840,13 @@ adresse non-loopback) : aucune exposition réseau, aucun tunnel. De plus :
 ### Bonnes pratiques :
 
 1. **Ne pas commiter les clés API** : Ajoutez `.env` et `config_local.py` à `.gitignore`
-2. **Chiffrer les données sensibles** : Utilisez des outils comme `gpg` pour les données critiques
-3. **Mettre à jour régulièrement** : Maintenez Ollama et les modèles à jour
-4. **Sauvegarder le cache** : Le cache contient des données précieuses
-5. **Chiffrer les fichiers sensibles** : utiliser `crypto.py` / `python cli.py encrypt --fichier ...` pour les notes privées et documents confidentiels ; la clé maître reste dans `~/.hermes_local/.master_key` (hors dépôt, chmod 600)
+2. **Fallback API désactivé par défaut** : aucune donnée n'est envoyée vers `api.mistral.ai` sauf si vous définissez `HERMES_ALLOW_API_FALLBACK=1` (chaque appel API est alors loggé en WARNING)
+3. **Cache protégé** : les embeddings sont stockés en JSON (jamais en `pickle`, qui serait une exécution de code arbitraire si le fichier est modifié) ; le répertoire `~/.hermes_cache` et la base sont en `0700`/`0600` (POSIX)
+4. **Ne pointez jamais `OLLAMA_HOST` vers un hôte non local** sans le savoir (un avertissement est loggé sinon)
+5. **Chiffrer les données sensibles** : Utilisez des outils comme `gpg` pour les données critiques
+6. **Chiffrer les fichiers sensibles** : utiliser `crypto.py` / `python cli.py encrypt --fichier ...` pour les notes privées et documents confidentiels ; la clé maêtre reste dans `~/.hermes_local/.master_key` (hors dépôt, chmod 600)
+7. **Mettre à jour régulièrement** : Maintenez Ollama et les modèles à jour
+8. **Sauvegarder le cache** : Le cache contient des données précieuses
 
 ## 📖 Documentation des modules
 

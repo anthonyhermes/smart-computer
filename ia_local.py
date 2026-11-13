@@ -13,10 +13,13 @@ Dépendances : requests
 
 import json
 import hashlib
+import os
 import sqlite3
 import time
+from contextlib import closing
 from pathlib import Path
 from typing import Optional, Dict, Any, List, Tuple
+from urllib.parse import urlparse
 import requests
 import logging
 
@@ -54,13 +57,16 @@ class IAConfig:
     # considérée comme INDISPONIBLE, même si une clé est définie.
     LOCAL_ONLY = False
     
+    # Fallback vers l'API externe : OPT-IN uniquement (jamais par défaut),
+    # pour éviter tout envoi silencieux de données vers l'extérieur.
+    ALLOW_API_FALLBACK = False
+    
     # Argos Translate
     ARGOS_AVAILABLE = True  # Désactiver si argostranslate non installé
     
     @classmethod
     def load_from_env(cls):
         """Charge la configuration depuis les variables d'environnement"""
-        import os
         if os.environ.get("MISTRAL_API_KEY"):
             cls.API_MISTRAL_KEY = os.environ["MISTRAL_API_KEY"]
         if os.environ.get("OLLAMA_HOST"):
@@ -70,22 +76,39 @@ class IAConfig:
             cls.CACHE_DB = cls.CACHE_DIR / "ia_cache.db"
         if os.environ.get("HERMES_LOCAL_ONLY", "").lower() in ("1", "true", "yes", "oui"):
             cls.LOCAL_ONLY = True
+        if os.environ.get("HERMES_ALLOW_API_FALLBACK"):
+            cls.ALLOW_API_FALLBACK = os.environ["HERMES_ALLOW_API_FALLBACK"].lower() in ("1", "true", "yes", "on")
+        cls._warn_if_remote_ollama()
+    
+    @classmethod
+    def _warn_if_remote_ollama(cls):
+        """Avertit si OLLAMA_HOST pointe ailleurs que la boucle locale"""
+        try:
+            host = urlparse(cls.OLLAMA_HOST).hostname or ""
+        except Exception:
+            host = ""
+        if host not in ("127.0.0.1", "localhost", "::1"):
+            logger.warning(
+                f"OLLAMA_HOST={cls.OLLAMA_HOST} ne pointe pas vers la boucle locale : "
+                "les prompts seront envoyes vers cet hote. Verifiez qu'il est fiable."
+            )
 
 
 class IACache:
     """Gestion du cache SQLite pour éviter les appels répétitifs"""
     
-    def __init__(self, db_path: Path = IAConfig.CACHE_DB):
-        self.db_path = Path(db_path)
+    def __init__(self, db_path: Optional[Path] = None):
+        self.db_path = Path(db_path or IAConfig.CACHE_DB)
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
         self._init_db()
     
     def _init_db(self):
         """Initialise la base de données SQLite"""
-        IAConfig.CACHE_DIR.mkdir(parents=True, exist_ok=True)
+        self.db_path.parent.mkdir(parents=True, exist_ok=True)
         
-        with sqlite3.connect(self.db_path) as conn:
-            cursor = conn.cursor()
+        with closing(sqlite3.connect(self.db_path)) as conn:
+            with conn:
+                cursor = conn.cursor()
             
             # Table pour les réponses textuelles (génération, traduction)
             cursor.execute("""
@@ -122,14 +145,20 @@ class IACache:
                     PRIMARY KEY (lang_pair, source_hash)
                 )
             """)
-            
-            conn.commit()
+        
+        # Restreindre les permissions (POSIX) : le cache contient des prompts potentiellement sensibles
+        if os.name == "posix":
+            try:
+                os.chmod(self.db_path.parent, 0o700)
+                os.chmod(self.db_path, 0o600)
+            except OSError:
+                pass
     
     def get_text(self, prompt: str, model: str = "default") -> Optional[str]:
         """Récupère une réponse textuelle depuis le cache"""
         prompt_hash = self._hash_text(prompt + model)
         
-        with sqlite3.connect(self.db_path) as conn:
+        with closing(sqlite3.connect(self.db_path)) as conn:
             cursor = conn.cursor()
             cursor.execute(
                 "SELECT response FROM text_responses WHERE hash = ?",
@@ -143,28 +172,28 @@ class IACache:
         """Stocke une réponse textuelle dans le cache"""
         prompt_hash = self._hash_text(prompt + model)
         
-        with sqlite3.connect(self.db_path) as conn:
-            cursor = conn.cursor()
-            cursor.execute("""
-                INSERT OR REPLACE INTO text_responses 
-                (hash, prompt, response, model, source, timestamp, metadata)
-                VALUES (?, ?, ?, ?, ?, ?, ?)
-            """, (
-                prompt_hash,
-                prompt,
-                response,
-                model,
-                source,
-                time.time(),
-                json.dumps(metadata) if metadata else None
-            ))
-            conn.commit()
+        with closing(sqlite3.connect(self.db_path)) as conn:
+            with conn:
+                cursor = conn.cursor()
+                cursor.execute("""
+                    INSERT OR REPLACE INTO text_responses 
+                    (hash, prompt, response, model, source, timestamp, metadata)
+                    VALUES (?, ?, ?, ?, ?, ?, ?)
+                """, (
+                    prompt_hash,
+                    prompt,
+                    response,
+                    model,
+                    source,
+                    time.time(),
+                    json.dumps(metadata) if metadata else None
+                ))
     
     def get_embedding(self, text: str, model: str = "bge-m3") -> Optional[List[float]]:
-        """Récupère un embedding depuis le cache"""
+        """Récupère un embedding depuis le cache (stocké en JSON, jamais en pickle)"""
         text_hash = self._hash_text(text + model)
         
-        with sqlite3.connect(self.db_path) as conn:
+        with closing(sqlite3.connect(self.db_path)) as conn:
             cursor = conn.cursor()
             cursor.execute(
                 "SELECT embedding FROM embeddings WHERE hash = ?",
@@ -172,29 +201,34 @@ class IACache:
             )
             result = cursor.fetchone()
             if result:
-                import pickle
-                return pickle.loads(result[0])
+                try:
+                    raw = result[0]
+                    if isinstance(raw, bytes):
+                        raw = raw.decode("utf-8")
+                    return json.loads(raw)
+                except (ValueError, TypeError, UnicodeDecodeError):
+                    # Ancienne entrée pickle ou format inconnu : on ignore (cache miss)
+                    return None
             return None
     
     def set_embedding(self, text: str, embedding: List[float], model: str = "bge-m3"):
-        """Stocke un embedding dans le cache"""
+        """Stocke un embedding dans le cache (JSON, pas de pickle)"""
         text_hash = self._hash_text(text + model)
         
-        import pickle
-        with sqlite3.connect(self.db_path) as conn:
-            cursor = conn.cursor()
-            cursor.execute("""
-                INSERT OR REPLACE INTO embeddings 
-                (hash, text, embedding, model, timestamp)
-                VALUES (?, ?, ?, ?, ?)
-            """, (
-                text_hash,
-                text,
-                pickle.dumps(embedding),
-                model,
-                time.time()
-            ))
-            conn.commit()
+        with closing(sqlite3.connect(self.db_path)) as conn:
+            with conn:
+                cursor = conn.cursor()
+                cursor.execute("""
+                    INSERT OR REPLACE INTO embeddings 
+                    (hash, text, embedding, model, timestamp)
+                    VALUES (?, ?, ?, ?, ?)
+                """, (
+                    text_hash,
+                    text,
+                    json.dumps(embedding).encode("utf-8"),
+                    model,
+                    time.time()
+                ))
     
     @staticmethod
     def _hash_text(text: str) -> str:
@@ -513,6 +547,11 @@ class MistralAPIClient:
             logger.error("Clé API Mistral non configurée")
             return None
         
+        logger.warning(
+            "ENVOI DE DONNEES VERS L'API EXTERNE (api.mistral.ai). "
+            "Desactivez le fallback avec HERMES_ALLOW_API_FALLBACK=0 (valeur par defaut : desactive)."
+        )
+        
         headers = {
             "Authorization": f"Bearer {self.api_key}",
             "Content-Type": "application/json"
@@ -597,8 +636,8 @@ class IAManager:
                     self.cache.set_text(cache_key, result, model_key, "ollama")
                 return result, "ollama"
         
-        # 3. Essayer Mistral API
-        if self.mistral.is_available():
+        # 3. Essayer Mistral API (uniquement si opt-in explicite)
+        if IAConfig.ALLOW_API_FALLBACK and self.mistral.is_available():
             result = self.mistral.chat(messages, model, temperature, max_tokens)
             if result:
                 if use_cache:
@@ -677,8 +716,8 @@ class IAManager:
                     self.cache.set_text(cache_key, result, "translation", "argos")
                 return result, "argos"
         
-        # 4. Essayer API Mistral
-        if self.mistral.is_available():
+        # 4. Essayer API Mistral (uniquement si opt-in explicite)
+        if IAConfig.ALLOW_API_FALLBACK and self.mistral.is_available():
             messages = [
                 {
                     "role": "system",

@@ -156,8 +156,9 @@ class Config:
     # Utiliser le cache par défaut
     USE_CACHE = True
 
-    # Escalade automatique vers l'API
-    FALLBACK_TO_API = True
+    # Escalade automatique vers l'API : OPT-IN uniquement (désactivé par défaut
+    # pour éviter tout envoi silencieux de données vers l'extérieur)
+    FALLBACK_TO_API = False
 
     # GARDE-FOU GLOBAL local-only : HERMES_LOCAL_ONLY=1 désactive TOUT appel
     # externe (API Mistral) et refuse tout appel réseau (web, veille).
@@ -229,6 +230,8 @@ class Config:
             cls.LOG_LEVEL = os.environ["LOG_LEVEL"]
         if os.environ.get("HERMES_LOCAL_ONLY", "").lower() in ("1", "true", "yes", "oui"):
             cls.LOCAL_ONLY = True
+        if os.environ.get("HERMES_FALLBACK_TO_API"):
+            cls.FALLBACK_TO_API = os.environ["HERMES_FALLBACK_TO_API"].lower() in ("1", "true", "yes", "on")
     
     @classmethod
     def _update_paths(cls):
