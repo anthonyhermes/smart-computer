@@ -76,12 +76,62 @@ Le système utilise une **chaîne de fallback intelligente** :
 
 ### 2. Installation rapide
 
+#### Lanceur tout-en-un (recommandé)
+
+Un seul exécutable télécharge tout ce qui est nécessaire — agent **Hermes** (Nous), **uv**,
+**Ollama** + modèles (`qwen2.5:3b-instruct-q4_K_M`, `bge-m3`), venv Python 3.12 + dépendances,
+dossiers espace pro/privé — puis vous accompagne **pas à pas** pour renseigner les clés API
+dans `~/.hermes/.env` (saisie masquée, fichier en `chmod 600`, valeurs jamais affichées) :
+
 ```bash
 # Cloner le dépôt
 git clone https://github.com/anthonyhermes/smart-computer.git
 cd smart-computer
 
-# Exécuter le script d'installation
+# Lancer l'installation guidée
+chmod +x setup_hermes.sh
+./setup_hermes.sh
+
+# Voir exactement ce qui sera téléchargé/exécuté, sans rien faire :
+./setup_hermes.sh --dry-run
+
+# Dernières versions de chaque logiciel + vérification de compatibilité avec le projet, sans rien installer :
+./setup_hermes.sh --check
+
+# Toutes les options (--skip-keys, --skip-models, --with-vision, -y, ...) :
+./setup_hermes.sh --help
+```
+
+#### Sous Windows 11 : lanceur PowerShell ou `.exe`
+
+```powershell
+# Sans rien compiler : lanceur natif PowerShell (Git Bash requis)
+powershell -ExecutionPolicy Bypass -File .\setup_hermes.ps1
+
+# Pour obtenir un vrai setup_hermes.exe (double-clic possible) :
+powershell -ExecutionPolicy Bypass -File .\build_exe.ps1   # installe ps2exe, puis compile
+.\setup_hermes.exe --help
+```
+
+L'`.exe` généré embarque `setup_hermes.ps1` et délègue à `setup_hermes.sh` via le `sh.exe`
+de Git for Windows : **une seule source de vérité** (le script POSIX), et l'exécutable doit
+rester dans le dossier du dépôt, à côté de `setup_hermes.sh`.
+
+#### Ce que le lanceur installe réellement (au-delà des téléchargements)
+
+- venv Python 3.12 **isolé** + toutes les dépendances (`requirements.txt` via `uv`)
+- **contrôle d'import des pipelines** avec le venv : `config`, puis `ia_local` + `hermes_integration`
+- **méthodologie installée dans Hermes** : skill `~/.hermes/skills/hermes-local/SKILL.md`
+  (chaîne local-first : cache → Ollama/`bge-m3` → Argos → API Mistral en dernier recours,
+  commandes des pipelines, espaces pro/privé)
+- arborescence `~/.hermes_local` complète (cache, logs, kb, `espace_pro`, `espace_prive`) + `config_local.py`
+- serveur Ollama démarré en arrière-plan si besoin, modèles téléchargés (`bge-m3`, `qwen2.5...`)
+- clés API guidées pas à pas dans `~/.hermes/.env` (`chmod 600`, saisie masquée) + `./.env`
+- en option : exécution de `./verify.sh` en fin d'installation
+
+`install.sh` reste disponible pour une installation légère (venv + dépendances seules) :
+
+```bash
 chmod +x install.sh
 ./install.sh
 ```
@@ -176,6 +226,10 @@ export LOG_LEVEL="INFO"
 export HERMES_LOCAL_ONLY=1
 ```
 
+> Les clés API de l'agent **Hermes** (Nous) se renseignent dans `~/.hermes/.env`
+> (jamais dans `config.yaml`) — `./setup_hermes.sh` vous y guide pas à pas.
+> Pour les charger dans votre shell courant : `set -a; . ~/.hermes/.env; set +a`
+
 ### Fichier de configuration
 
 Copiez `config.py` en `config_local.py` et modifiez les paramètres :
@@ -233,7 +287,10 @@ smart-computer/
 ├── dashboard.py            # Métriques d'usage locales + rapport hebdomadaire
 ├── relecture.py            # Correction/relecture de textes 100 % locale
 ├── requirements.txt        # Dépendances Python
-├── install.sh              # Script d'installation
+├── setup_hermes.sh         # Lanceur tout-en-un : téléchargements + méthodologie + guide des clés API
+├── setup_hermes.ps1        # Lanceur Windows natif (délègue à setup_hermes.sh via Git Bash)
+├── build_exe.ps1           # Compile setup_hermes.ps1 en setup_hermes.exe (ps2exe)
+├── install.sh              # Script d'installation léger
 ├── verify.sh               # Script de vérification (inclut les tests)
 ├── tests/                  # Tests unitaires (pytest)
 ├── examples/
