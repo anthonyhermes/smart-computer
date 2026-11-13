@@ -7,7 +7,7 @@ import urllib.request
 import pytest
 
 from conftest import fake_embed  # noqa: F401  (résout le chemin racine)
-from server import create_server, get_or_create_token
+from hermes_local.interfaces.server import create_server, get_or_create_token
 
 
 @pytest.fixture

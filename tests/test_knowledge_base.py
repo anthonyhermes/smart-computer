@@ -1,6 +1,6 @@
 import pytest
 
-from knowledge_base import KnowledgeBase, extract_text_from_file
+from hermes_local.knowledge.knowledge_base import KnowledgeBase, extract_text_from_file
 from conftest import fake_embed
 
 

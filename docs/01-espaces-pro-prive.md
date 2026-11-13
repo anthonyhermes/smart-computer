@@ -1,6 +1,6 @@
 # 01 — Organisation des espaces pro / privé
 
-Tout part de `Config.BASE_DIR` (`~/.hermes_local`, `config.py`) :
+Tout part de `Config.BASE_DIR` (`~/.hermes_local`, `hermes_local/core/config.py`) :
 
 ```
 ~/.hermes_local/
@@ -18,7 +18,7 @@ Tout part de `Config.BASE_DIR` (`~/.hermes_local`, `config.py`) :
 └── logs/
 ```
 
-Les chemins sont définis dans `config.py` (`Config.PRO_DIR`, `Config.PRO_DOCS_DIR`, `Config.PRIVE_DIR`, `Config.PRIVE_TACHES_DIR`, ...) et surchargeables via la variable `BASE_DIR`.
+Les chemins sont définis dans `hermes_local/core/config.py` (`Config.PRO_DIR`, `Config.PRO_DOCS_DIR`, `Config.PRIVE_DIR`, `Config.PRIVE_TACHES_DIR`, ...) et surchargeables via la variable `BASE_DIR`.
 
 ## Espace professionnel
 
@@ -61,9 +61,9 @@ Exemples scriptés : `examples/prive/organisateur_notes.py`, `examples/prive/ges
 
 ## Séparation pro / privé dans la base de connaissances
 
-`knowledge_base.py` accepte une collection par espace (`--collection` côté CLI, paramètre `collection` côté Python) : `kb_pro` pour les documents professionnels, `kb_prive` pour les documents personnels sensibles. Le backend est ChromaDB si installé, sinon un vector store SQLite maison (`SQLiteVectorStore`), persistant dans `Config.VECTOR_DB_DIR`.
+`hermes_local/knowledge/knowledge_base.py` accepte une collection par espace (`--collection` côté CLI, paramètre `collection` côté Python) : `kb_pro` pour les documents professionnels, `kb_prive` pour les documents personnels sensibles. Le backend est ChromaDB si installé, sinon un vector store SQLite maison (`SQLiteVectorStore`), persistant dans `Config.VECTOR_DB_DIR`.
 
 ## Ce qui protège l'espace privé
 
-- `crypto.py` (`LocalCrypto`) : chiffrement Fernet ; la clé maître est résolue dans l'ordre : argument → variable `HERMES_MASTER_KEY` → fichier `~/.hermes_local/.master_key` (créé automatiquement, chmod 600). Alternative par mot de passe (PBKDF2-HMAC-SHA256).
+- `hermes_local/securite/crypto.py` (`LocalCrypto`) : chiffrement Fernet ; la clé maître est résolue dans l'ordre : argument → variable `HERMES_MASTER_KEY` → fichier `~/.hermes_local/.master_key` (créé automatiquement, chmod 600). Alternative par mot de passe (PBKDF2-HMAC-SHA256).
 - `.gitignore` exclut `.hermes_local/`, `*.key`, `config_local.py`, `.env` : aucune donnée privée ni secret ne peut être commité par accident.

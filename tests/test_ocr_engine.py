@@ -2,8 +2,8 @@ from pathlib import Path
 
 import pytest
 
-import knowledge_base as kb
-from config import Config
+import hermes_local.knowledge.knowledge_base as kb
+from hermes_local.core.config import Config
 
 
 @pytest.fixture(autouse=True)
@@ -132,8 +132,8 @@ def test_ocr_pdf_max_pages_limite_les_pages(monkeypatch, tmp_path):
 
 
 def test_texte_apercu_passe_max_pages(monkeypatch, tmp_path):
-    import ingestion
-    import knowledge_base
+    import hermes_local.knowledge.ingestion as ingestion
+    import hermes_local.knowledge.knowledge_base as knowledge_base
 
     vu = {}
 

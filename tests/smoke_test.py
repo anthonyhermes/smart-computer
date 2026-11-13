@@ -21,8 +21,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 os.environ.setdefault("CACHE_DIR", tempfile.mkdtemp(prefix="hermes_ci_"))
 
-from ia_local import IACache, IAConfig, ia_manager
-from hermes_integration import bridge, TaskConfig, TaskType, HermesWorkflow
+from hermes_local.core.ia_local import IACache, IAConfig, ia_manager
+from hermes_local.core.hermes_integration import bridge, TaskConfig, TaskType, HermesWorkflow
 
 
 def test_cache_json():

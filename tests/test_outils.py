@@ -13,7 +13,7 @@ from conftest import fake_embed
 # ---------------------------------------------------------------- mémoire
 
 def test_memoire_keyword_et_oubli(tmp_path):
-    from memoire import MemoireManager
+    from hermes_local.espaces.memoire import MemoireManager
     mm = MemoireManager(db_path=tmp_path / "memoire.json")
     m = mm.remember("Je préfère les réponses courtes", categorie="preference", indexer=False)
     assert mm.recall("style de réponse")[0]["id"] == m.id  # racine "répon"
@@ -22,8 +22,8 @@ def test_memoire_keyword_et_oubli(tmp_path):
 
 
 def test_memoire_semantique_avec_kb(tmp_path):
-    from knowledge_base import KnowledgeBase
-    from memoire import MemoireManager
+    from hermes_local.knowledge.knowledge_base import KnowledgeBase
+    from hermes_local.espaces.memoire import MemoireManager
     kb = KnowledgeBase(collection="memoire_test", persist_dir=tmp_path / "kb",
                        embedding_fn=fake_embed, backend="sqlite")
     mm = MemoireManager(db_path=tmp_path / "memoire.json", kb=kb)
@@ -37,7 +37,7 @@ def test_memoire_semantique_avec_kb(tmp_path):
 # ---------------------------------------------------------------- sessions
 
 def test_sessions_cycle_de_vie(tmp_path):
-    from sessions import SessionManager, SessionError
+    from hermes_local.espaces.sessions import SessionManager, SessionError
     sm = SessionManager(sessions_dir=tmp_path / "sessions")
     s = sm.create(name="test")
     sm.append(s["id"], "user", "bonjour")
@@ -57,7 +57,7 @@ def test_sessions_cycle_de_vie(tmp_path):
 # ---------------------------------------------------------------- agenda
 
 def test_agenda_crud_et_ics_aller_retour(tmp_path):
-    from agenda import AgendaManager
+    from hermes_local.espaces.agenda import AgendaManager
     am = AgendaManager(db_path=tmp_path / "agenda.json")
     futur = (datetime.now() + timedelta(days=3)).strftime("%Y-%m-%d %H:%M")
     ev = am.add("Réunion, équipe", debut=futur, lieu="Salle A; étage 2")
@@ -73,8 +73,8 @@ def test_agenda_crud_et_ics_aller_retour(tmp_path):
 
 
 def test_agenda_date_invalide(tmp_path):
-    from agenda import AgendaManager
-    from scheduler import SchedulerError
+    from hermes_local.espaces.agenda import AgendaManager
+    from hermes_local.espaces.scheduler import SchedulerError
     am = AgendaManager(db_path=tmp_path / "agenda.json")
     with pytest.raises(SchedulerError):
         am.add("X", debut="pas une date")
@@ -83,7 +83,7 @@ def test_agenda_date_invalide(tmp_path):
 # ---------------------------------------------------------------- projets / contacts
 
 def test_projets_kanban_jalons_budget(tmp_path):
-    from projets import ProjectManager
+    from hermes_local.espaces.projets import ProjectManager
     pm = ProjectManager(db_path=tmp_path / "projets.json")
     p = pm.add("Site web", budget_prevu=5000)
     pm.add_task(p.id, "Maquette")
@@ -97,7 +97,7 @@ def test_projets_kanban_jalons_budget(tmp_path):
 
 
 def test_contacts_crud_recherche(tmp_path):
-    from contacts import ContactManager
+    from hermes_local.espaces.contacts import ContactManager
     cm = ContactManager(db_path=tmp_path / "contacts.json")
     c = cm.add("Dupont", prenom="Jean", societe="Acme", email="j@acme.fr", tags=["client"])
     assert cm.search("acme")[0]["id"] == c.id
@@ -110,7 +110,7 @@ def test_contacts_crud_recherche(tmp_path):
 # ---------------------------------------------------------------- NER / diff / relecture
 
 def test_ner_regex():
-    from ner import extract_entities
+    from hermes_local.knowledge.ner import extract_entities
     res = extract_entities(
         "Accord signé le 2026-03-10 pour 15 000 €, contact : jean@acme.fr, tél 06 12 34 56 78, "
         "voir https://exemple.fr/contrat", use_ia=False)
@@ -122,14 +122,14 @@ def test_ner_regex():
 
 
 def test_diff_textes():
-    from diff_docs import compare_texts
+    from hermes_local.knowledge.diff_docs import compare_texts
     res = compare_texts("ligne 1\nligne 2", "ligne 1\nligne 3", use_ia=False)
     assert res["nb_ajouts"] == 1 and res["nb_suppressions"] == 1
     assert "ligne 3" in res["ajouts"][0]
 
 
 def test_relecture_sans_ia_retourne_texte(tmp_path, monkeypatch):
-    import relecture
+    import hermes_local.knowledge.relecture as relecture
     monkeypatch.setattr(relecture.ia_manager, "generate", lambda *a, **k: (None, "unavailable"))
     corrige, source = relecture.relire("Texte avec fotes.", niveau="orthographe")
     assert corrige == "Texte avec fotes." and source == "indisponible"
@@ -140,8 +140,8 @@ def test_relecture_sans_ia_retourne_texte(tmp_path, monkeypatch):
 # ---------------------------------------------------------------- vault / backup / crypto bytes
 
 def test_vault_chiffre_au_repos(tmp_path):
-    from crypto import LocalCrypto
-    from vault import Vault
+    from hermes_local.securite.crypto import LocalCrypto
+    from hermes_local.securite.vault import Vault
     crypto = LocalCrypto(key_file=tmp_path / ".master_key")
     v = Vault(db_path=tmp_path / "vault.json", crypto=crypto)
     e = v.add("GitHub", login="anthony", mot_de_passe="S3cret!")
@@ -155,16 +155,16 @@ def test_vault_chiffre_au_repos(tmp_path):
 
 
 def test_backup_chiffre_et_restore(tmp_path):
-    from backup import backup, restore, list_backups
+    from hermes_local.securite.backup import backup, restore, list_backups
     src = tmp_path / "base"
     (src / "sous").mkdir(parents=True)
     (src / "a.txt").write_text("contenu secret", encoding="utf-8")
     (src / "sous" / "b.bin").write_bytes(b"\x00\x01\x02binary")
-    res = backup(src=src, dest=tmp_path / "bk", crypto=__import__("crypto").LocalCrypto(key_file=tmp_path / ".mk"))
+    res = backup(src=src, dest=tmp_path / "bk", crypto=__import__("hermes_local.securite.crypto", fromlist=["*"]).LocalCrypto(key_file=tmp_path / ".mk"))
     assert res["fichiers"] == 2
     assert "contenu secret" not in (tmp_path / "bk" / "a.txt").read_text(encoding="ascii", errors="ignore")
     out = restore(tmp_path / "bk", target=tmp_path / "restaure",
-                  crypto=__import__("crypto").LocalCrypto(key_file=tmp_path / ".mk"))
+                  crypto=__import__("hermes_local.securite.crypto", fromlist=["*"]).LocalCrypto(key_file=tmp_path / ".mk"))
     assert out["restaures"] == 2 and not out["erreurs"]
     assert (tmp_path / "restaure" / "a.txt").read_text(encoding="utf-8") == "contenu secret"
     assert (tmp_path / "restaure" / "sous" / "b.bin").read_bytes() == b"\x00\x01\x02binary"
@@ -172,7 +172,7 @@ def test_backup_chiffre_et_restore(tmp_path):
 
 
 def test_crypto_bytes_roundtrip(tmp_path):
-    from crypto import LocalCrypto, CryptoError
+    from hermes_local.securite.crypto import LocalCrypto, CryptoError
     c = LocalCrypto(key_file=tmp_path / ".mk")
     data = bytes(range(256))
     assert c.decrypt_bytes(c.encrypt_bytes(data)) == data
@@ -186,7 +186,7 @@ def test_crypto_bytes_roundtrip(tmp_path):
 # ---------------------------------------------------------------- finances / habitudes / journal
 
 def test_finances_stats_et_csv(tmp_path):
-    from finances import Finances
+    from hermes_local.espaces.finances import Finances
     f = Finances(db_path=tmp_path / "fin.json")
     f.add(date_str="2026-03-05", montant=-42.5, categorie="courses", description="Super")
     f.add(date_str="2026-03-01", montant=1500, categorie="salaire")
@@ -200,8 +200,8 @@ def test_finances_stats_et_csv(tmp_path):
 
 
 def test_habitudes_streak_et_journal_chiffre(tmp_path):
-    from crypto import LocalCrypto
-    from habitudes import Habitudes, journal_ecrire, journal_lire, journal_list
+    from hermes_local.securite.crypto import LocalCrypto
+    from hermes_local.espaces.habitudes import Habitudes, journal_ecrire, journal_lire, journal_list
     h = Habitudes(db_path=tmp_path / "hab.json")
     hab = h.add("Lecture", frequence="quotidien")
     h.check(hab.id, date_str=date.today().isoformat())
@@ -222,8 +222,8 @@ def test_habitudes_streak_et_journal_chiffre(tmp_path):
 # ---------------------------------------------------------------- scheduler / skills / sandbox
 
 def test_scheduler_rappel_et_echeances(tmp_path):
-    from scheduler import Scheduler
-    from taches import TaskManager
+    from hermes_local.espaces.scheduler import Scheduler
+    from hermes_local.espaces.taches import TaskManager
     tdb = tmp_path / "taches.json"
     tm = TaskManager(db_path=tdb)
     tm.add("Rapport", echeance=(date.today() + timedelta(days=1)).isoformat())
@@ -240,7 +240,7 @@ def test_scheduler_rappel_et_echeances(tmp_path):
 
 
 def test_skills_liste_et_run_readonly():
-    from skills import list_skills, run_skill, SkillsError
+    from hermes_local.espaces.skills import list_skills, run_skill, SkillsError
     noms = [s["nom"] for s in list_skills(inclure_write=False)]
     assert "kb_search" in noms and "taches_add" not in noms
     with pytest.raises(SkillsError):
@@ -250,7 +250,7 @@ def test_skills_liste_et_run_readonly():
 
 
 def test_sandbox_exec_et_timeout_et_reseau_bloque(tmp_path):
-    from sandbox import run_code
+    from hermes_local.securite.sandbox import run_code
     res = run_code("print(6*7)")
     assert res["ok"] and "42" in res["stdout"]
     res = run_code("import socket\nsocket.socket()", allow_network=False)
@@ -264,29 +264,29 @@ def test_sandbox_exec_et_timeout_et_reseau_bloque(tmp_path):
 # ---------------------------------------------------------------- recherche / imports / mails / web / veille
 
 def test_recherche_unifiee_keyword(tmp_path, monkeypatch):
-    import taches as taches_mod
-    import agenda as agenda_mod
-    from taches import TaskManager
-    from agenda import AgendaManager
+    import hermes_local.espaces.taches as taches_mod
+    import hermes_local.espaces.agenda as agenda_mod
+    from hermes_local.espaces.taches import TaskManager
+    from hermes_local.espaces.agenda import AgendaManager
     from datetime import datetime as dt
     tdb = tmp_path / "t.json"
     adb = tmp_path / "a.json"
     monkeypatch.setattr(taches_mod, "DEFAULT_DB", tdb)
     monkeypatch.setattr(agenda_mod, "DEFAULT_FILE", adb)
-    monkeypatch.setattr("recherche.Config.PRIVE_NOTES_DIR", tmp_path / "inexistant")
-    monkeypatch.setattr("recherche.Config.PRO_NOTES_DIR", tmp_path / "inexistant")
+    monkeypatch.setattr("hermes_local.knowledge.recherche.Config.PRIVE_NOTES_DIR", tmp_path / "inexistant")
+    monkeypatch.setattr("hermes_local.knowledge.recherche.Config.PRO_NOTES_DIR", tmp_path / "inexistant")
     TaskManager(db_path=tdb).add("Préparer la réunion client", tags=["reunion"])
     AgendaManager(db_path=adb).add("Réunion client",
                                    debut=(dt.now() + timedelta(days=2)).strftime("%Y-%m-%d %H:%M"))
-    from recherche import RechercheUnifiee
+    from hermes_local.knowledge.recherche import RechercheUnifiee
     res = RechercheUnifiee().search("réunion client")
     sources = {r["source"] for r in res}
     assert "taches" in sources and "agenda" in sources
 
 
 def test_imports_todoist_et_csv(tmp_path):
-    from imports import import_todoist_json, import_csv_taches
-    from taches import TaskManager
+    from hermes_local.knowledge.imports import import_todoist_json, import_csv_taches
+    from hermes_local.espaces.taches import TaskManager
     tm = TaskManager(db_path=tmp_path / "t.json")
     todoist = tmp_path / "todoist.json"
     todoist.write_text(json.dumps({"items": [
@@ -302,7 +302,7 @@ def test_imports_todoist_et_csv(tmp_path):
 
 
 def test_mail_eml(tmp_path):
-    from mails import lire_eml, resumer_mail
+    from hermes_local.knowledge.mails import lire_eml, resumer_mail
     msg = EmailMessage()
     msg["Subject"] = "Contrat v2"
     msg["From"] = "client@acme.fr"
@@ -313,14 +313,14 @@ def test_mail_eml(tmp_path):
     eml.write_bytes(msg.as_bytes())
     infos = lire_eml(eml)
     assert infos["sujet"] == "Contrat v2" and "version 2" in infos["corps"]
-    import mails
+    import hermes_local.knowledge.mails as mails
     mails.ia_manager.generate = lambda *a, **k: ("Résumé IA indisponible en test", "unavailable")
     res = resumer_mail(eml, extraire_actions=False)
     assert res["sujet"] == "Contrat v2"
 
 
 def test_web_local_only_et_html_to_text():
-    from web import fetch_url, search_web, html_to_text
+    from hermes_local.interfaces.web import fetch_url, search_web, html_to_text
     with pytest.raises(ValueError):
         fetch_url("https://exemple.fr", local_only=True)
     with pytest.raises(ValueError):
@@ -332,7 +332,7 @@ def test_web_local_only_et_html_to_text():
 
 
 def test_veille_signets_sans_reseau(tmp_path):
-    from veille import Veille
+    from hermes_local.espaces.veille import Veille
     v = Veille(db_path=tmp_path / "signets.json")
     s = v.ajouter_signet("https://exemple.fr/article", titre="Article test",
                          resumer=False)
@@ -344,7 +344,7 @@ def test_veille_signets_sans_reseau(tmp_path):
 # ---------------------------------------------------------------- génération docs / dashboard
 
 def test_generation_template():
-    from generation_docs import render_template, list_templates, _vars_from_option
+    from hermes_local.knowledge.generation_docs import render_template, list_templates, _vars_from_option
     assert "mail_pro" in list_templates()
     texte = render_template("mail_pro", **_vars_from_option("destinataire=Jean,corps=Salut,signature= Moi"))
     assert "Bonjour Jean," in texte and "Salut" in texte
@@ -353,9 +353,9 @@ def test_generation_template():
 
 
 def test_dashboard_metrics_et_rapport(tmp_path, monkeypatch):
-    import dashboard
-    import taches as taches_mod
-    from taches import TaskManager
+    import hermes_local.espaces.dashboard as dashboard
+    import hermes_local.espaces.taches as taches_mod
+    from hermes_local.espaces.taches import TaskManager
     monkeypatch.setattr(dashboard.Config, "CACHE_DB", tmp_path / "nope.db")
     monkeypatch.setattr(taches_mod, "DEFAULT_DB", tmp_path / "taches" / "taches.json")
     TaskManager().add("Une tâche")

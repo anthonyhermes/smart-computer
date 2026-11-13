@@ -1,6 +1,6 @@
 import sqlite3
 
-from ia_local import IACache, IAConfig
+from hermes_local.core.ia_local import IACache, IAConfig
 
 
 def test_cache_texte_roundtrip(tmp_path):

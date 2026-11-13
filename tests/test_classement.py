@@ -6,7 +6,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from config import Config
+from hermes_local.core.config import Config
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -24,7 +24,7 @@ def _run_cli(*args, tmp_path):
 
 
 def test_regles_utilisateur_prioritaires(tmp_path, monkeypatch):
-    import ingestion
+    import hermes_local.knowledge.ingestion as ingestion
     monkeypatch.setattr(Config, "BASE_DIR", tmp_path)
     (tmp_path / "regles_classement.json").write_text(json.dumps([
         {"espace": "pro", "categorie": "concurrence", "sensible": False,
@@ -39,7 +39,7 @@ def test_regles_utilisateur_prioritaires(tmp_path, monkeypatch):
 
 
 def test_regles_utilisateur_json_invalide_ignorees(tmp_path, monkeypatch):
-    import ingestion
+    import hermes_local.knowledge.ingestion as ingestion
     monkeypatch.setattr(Config, "BASE_DIR", tmp_path)
     (tmp_path / "regles_classement.json").write_text("{ pas du json", encoding="utf-8")
     assert ingestion.charger_regles_utilisateur() == []
@@ -47,7 +47,7 @@ def test_regles_utilisateur_json_invalide_ignorees(tmp_path, monkeypatch):
 
 
 def test_regles_utilisateur_entrent_dans_la_structure(tmp_path, monkeypatch):
-    import espaces
+    import hermes_local.espaces.espaces as espaces
     monkeypatch.setattr(Config, "BASE_DIR", tmp_path)
     (tmp_path / "regles_classement.json").write_text(json.dumps([
         {"espace": "prive", "categorie": "recettes", "mots": ["recette"]}

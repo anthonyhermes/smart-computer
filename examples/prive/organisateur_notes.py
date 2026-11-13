@@ -29,8 +29,8 @@ sys.path.insert(0, str(Path(__file__).parent.parent.parent))
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
-from ia_local import ia_manager
-from hermes_integration import bridge, TaskConfig, TaskType, HermesWorkflow
+from hermes_local.core.ia_local import ia_manager
+from hermes_local.core.hermes_integration import bridge, TaskConfig, TaskType, HermesWorkflow
 
 
 class Note:

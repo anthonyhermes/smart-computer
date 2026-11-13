@@ -6,7 +6,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from config import Config
+from hermes_local.core.config import Config
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -24,14 +24,14 @@ def _run_cli(*args, tmp_path):
 
 
 def test_collection_pour_espace():
-    import espaces
+    import hermes_local.espaces.espaces as espaces
     assert espaces.collection_pour_espace("pro") == "hermes_kb_pro"
     assert espaces.collection_pour_espace("prive") == "hermes_kb_prive"
 
 
 def test_dossiers_couvrent_les_categories_d_ingestion():
-    import espaces
-    import ingestion
+    import hermes_local.espaces.espaces as espaces
+    import hermes_local.knowledge.ingestion as ingestion
     d = espaces.dossiers()
     cats = {(r["espace"], r["categorie"]) for r in ingestion.REGLES}
     pro = {p.name for p in d["pro"]}
@@ -42,7 +42,7 @@ def test_dossiers_couvrent_les_categories_d_ingestion():
 
 
 def test_creer_structure_idempotent_et_arborescence(tmp_path, monkeypatch):
-    import espaces
+    import hermes_local.espaces.espaces as espaces
     monkeypatch.setattr(Config, "BASE_DIR", tmp_path)
 
     crees = espaces.creer_structure()
@@ -64,8 +64,8 @@ def test_creer_structure_idempotent_et_arborescence(tmp_path, monkeypatch):
 
 
 def test_ingestion_route_les_collections_par_espace(tmp_path, monkeypatch):
-    import ingestion
-    import knowledge_base
+    import hermes_local.knowledge.ingestion as ingestion
+    import hermes_local.knowledge.knowledge_base as knowledge_base
     monkeypatch.setattr(Config, "PRO_DOCS_DIR", tmp_path / "pro" / "documents")
     monkeypatch.setattr(Config, "PRIVE_DIR", tmp_path / "prive")
 

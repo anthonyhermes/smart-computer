@@ -6,13 +6,13 @@ from pathlib import Path
 
 import pytest
 
-from config import Config
-from crypto import LocalCrypto
+from hermes_local.core.config import Config
+from hermes_local.securite.crypto import LocalCrypto
 
 
 def test_classement_par_contenu_fichier_sans_nom_explicite(tmp_path, monkeypatch):
     """Un fichier au nom opaque (3245824689) est classé sur son CONTENU scanné."""
-    import ingestion
+    import hermes_local.knowledge.ingestion as ingestion
     monkeypatch.setattr(Config, "PRO_DOCS_DIR", tmp_path / "pro" / "documents")
     monkeypatch.setattr(Config, "PRIVE_DIR", tmp_path / "prive")
     monkeypatch.setattr(ingestion, "DEFAULT_INGEST_DIR", tmp_path / "inbox")
@@ -32,7 +32,7 @@ def test_classement_par_contenu_fichier_sans_nom_explicite(tmp_path, monkeypatch
 
 
 def test_ingerer_tri_complet_deplace_indexe_chiffre(tmp_path, monkeypatch):
-    import ingestion
+    import hermes_local.knowledge.ingestion as ingestion
     monkeypatch.setattr(Config, "PRO_DOCS_DIR", tmp_path / "pro" / "documents")
     monkeypatch.setattr(Config, "PRIVE_DIR", tmp_path / "prive")
 
@@ -73,7 +73,7 @@ def test_ingerer_tri_complet_deplace_indexe_chiffre(tmp_path, monkeypatch):
 
 
 def test_dry_run_ne_deplace_rien(tmp_path, monkeypatch):
-    import ingestion
+    import hermes_local.knowledge.ingestion as ingestion
     monkeypatch.setattr(Config, "PRO_DOCS_DIR", tmp_path / "pro")
     monkeypatch.setattr(Config, "PRIVE_DIR", tmp_path / "prive")
     inbox = tmp_path / "inbox"
@@ -89,8 +89,8 @@ def test_dry_run_ne_deplace_rien(tmp_path, monkeypatch):
 def test_classification_ia_jamais_externe(tmp_path, monkeypatch):
     """Même avec une clé Mistral définie et Ollama arrêté, la classification
     de contenu d'un document ne doit JAMAIS appeler l'API externe."""
-    import ingestion
-    from ia_local import ia_manager, MistralAPIClient
+    import hermes_local.knowledge.ingestion as ingestion
+    from hermes_local.core.ia_local import ia_manager, MistralAPIClient
 
     def _interdit(*a, **k):
         raise AssertionError("l'API Mistral ne doit jamais être appelée pour classer un document")

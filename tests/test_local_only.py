@@ -8,8 +8,8 @@ from pathlib import Path
 import pytest
 
 from conftest import fake_embed  # noqa: F401
-from config import Config
-from ia_local import IAConfig, MistralAPIClient, ia_manager
+from hermes_local.core.config import Config
+from hermes_local.core.ia_local import IAConfig, MistralAPIClient, ia_manager
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -50,7 +50,7 @@ def test_chat_ne_fuit_pas_sur_api_externe_en_local_only(monkeypatch):
 
 
 def test_web_refuse_le_reseau_en_local_only(monkeypatch):
-    import web
+    import hermes_local.interfaces.web as web
     monkeypatch.setattr(Config, "LOCAL_ONLY", True)
     with pytest.raises(ValueError, match="local-only"):
         web.fetch_url("https://www.impots.gouv.fr")
@@ -61,7 +61,7 @@ def test_web_refuse_le_reseau_en_local_only(monkeypatch):
 
 
 def test_veille_refuse_le_reseau_en_local_only(monkeypatch):
-    import veille
+    import hermes_local.espaces.veille as veille
     monkeypatch.setattr(Config, "LOCAL_ONLY", True)
     with pytest.raises(ValueError, match="local-only"):
         veille.fetch_flux("https://exemple.fr/feed.xml")

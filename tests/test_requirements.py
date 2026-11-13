@@ -26,8 +26,8 @@ def test_planchers_uniquement_pas_de_pin_bloquant():
 
 
 def test_modeles_requis_coherents_avec_ia_config():
-    from config import Config
-    from ia_local import IAConfig
+    from hermes_local.core.config import Config
+    from hermes_local.core.ia_local import IAConfig
     for role, model in IAConfig.MODELES.items():
         assert model in Config.OLLAMA_MODELS_REQUIRED, (
             f"le modèle {role}={model} doit être dans Config.OLLAMA_MODELS_REQUIRED"

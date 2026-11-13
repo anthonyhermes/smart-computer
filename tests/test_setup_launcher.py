@@ -10,7 +10,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-SCRIPT = ROOT / "setup_hermes.sh"
+SCRIPT = ROOT / "scripts" / "setup_hermes.sh"
 
 STUB_CURL = """#!/bin/sh
 # Faux curl pour les tests : ne fait aucun appel réseau.

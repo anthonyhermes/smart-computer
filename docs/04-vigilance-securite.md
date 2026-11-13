@@ -5,7 +5,7 @@
 1. **État réel vérifié** : toute affirmation sur un état (fichier, service, données) doit s'appuyer sur une sortie d'outil réelle. Jamais de donnée fabriquée.
 2. **Paralléliser** les opérations indépendantes ; sérialiser uniquement en cas de dépendance.
 3. **Jamais de secrets dans le dépôt** : pas de clé API, mot de passe, `.env`, clé maître. `.gitignore` couvre `.hermes_local/`, `*.key`, `config_local.py`, `.env`. La clé API Mistral se passe uniquement via la variable d'environnement `MISTRAL_API_KEY`.
-4. **Chiffrement de l'espace privé** : tout fichier sensible passe par `crypto.py` / `python cli.py encrypt --fichier ...` (Fernet/AES, clé maître `~/.hermes_local/.master_key` chmod 600, ou mot de passe PBKDF2).
+4. **Chiffrement de l'espace privé** : tout fichier sensible passe par `hermes_local/securite/crypto.py` / `python cli.py encrypt --fichier ...` (Fernet/AES, clé maître `~/.hermes_local/.master_key` chmod 600, ou mot de passe PBKDF2).
 
 ## Pièges Windows / MSYS (prototype PC)
 
@@ -36,4 +36,4 @@ Règles de sélection : qui est l'utilisateur / préférences permanentes → m�
 - Toute évolution de pipeline est accompagnée de tests dans `tests/` (`python -m pytest tests/ -q`, sans dépendance à Ollama/ChromaDB).
 - Toute PR modifiant un pipeline inclut la preuve d'exécution (`--dry-run` ou `--simulate`) dans sa description.
 - `requirements.txt` : planchers `>=` uniquement, jamais de pin `==` (test `tests/test_requirements.py`, CI sur chaque PR).
-- Mises à jour non bloquantes : `./update.sh` (check) puis `./update.sh --apply`.
+- Mises à jour non bloquantes : `./scripts/update.sh` (check) puis `./scripts/update.sh --apply`.

@@ -6,7 +6,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from config import Config
+from hermes_local.core.config import Config
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -50,7 +50,7 @@ def _patch_config(tmp_path, monkeypatch):
 
 
 def test_scan_trouve_classe_et_exclut(tmp_path, monkeypatch):
-    import scan
+    import hermes_local.knowledge.scan as scan
     base = _patch_config(tmp_path, monkeypatch)
     (base / "espace_pro").mkdir(parents=True)
     (base / "espace_pro" / "deja_la.txt").write_text("x", encoding="utf-8")
@@ -78,7 +78,7 @@ def test_scan_trouve_classe_et_exclut(tmp_path, monkeypatch):
 
 
 def test_scan_profondeur_limite(tmp_path, monkeypatch):
-    import scan
+    import hermes_local.knowledge.scan as scan
     _patch_config(tmp_path, monkeypatch)
     tree = tmp_path / "pc"
     _arborescence(tree)
@@ -94,7 +94,7 @@ def test_scan_profondeur_limite(tmp_path, monkeypatch):
 
 
 def test_scan_filtre_extensions(tmp_path, monkeypatch):
-    import scan
+    import hermes_local.knowledge.scan as scan
     _patch_config(tmp_path, monkeypatch)
     tree = tmp_path / "pc"
     _arborescence(tree)
@@ -105,7 +105,7 @@ def test_scan_filtre_extensions(tmp_path, monkeypatch):
 
 
 def test_scan_filtre_usage(tmp_path, monkeypatch):
-    import scan
+    import hermes_local.knowledge.scan as scan
     _patch_config(tmp_path, monkeypatch)
     tree = tmp_path / "pc"
     _arborescence(tree)
@@ -120,7 +120,7 @@ def test_scan_filtre_usage(tmp_path, monkeypatch):
 
 
 def test_scan_contenu_classe_par_texte(tmp_path, monkeypatch):
-    import scan
+    import hermes_local.knowledge.scan as scan
     _patch_config(tmp_path, monkeypatch)
     tree = tmp_path / "pc"
     tree.mkdir()
@@ -138,7 +138,7 @@ def test_scan_contenu_classe_par_texte(tmp_path, monkeypatch):
 
 
 def test_scan_catalogue_et_nouveaux(tmp_path, monkeypatch):
-    import scan
+    import hermes_local.knowledge.scan as scan
     _patch_config(tmp_path, monkeypatch)
     tree = tmp_path / "pc"
     _arborescence(tree)
@@ -161,8 +161,8 @@ def test_scan_catalogue_et_nouveaux(tmp_path, monkeypatch):
 
 
 def test_scan_deja_indexe_kb(tmp_path, monkeypatch):
-    import scan
-    from knowledge_base import KnowledgeBase
+    import hermes_local.knowledge.scan as scan
+    from hermes_local.knowledge.knowledge_base import KnowledgeBase
     from conftest import fake_embed
     base = _patch_config(tmp_path, monkeypatch)
     tree = tmp_path / "pc"
@@ -181,7 +181,7 @@ def test_scan_deja_indexe_kb(tmp_path, monkeypatch):
 
 
 def test_scan_taille_max(tmp_path, monkeypatch):
-    import scan
+    import hermes_local.knowledge.scan as scan
     _patch_config(tmp_path, monkeypatch)
     tree = tmp_path / "pc"
     tree.mkdir()
@@ -256,7 +256,7 @@ def test_cli_scan_rapport_fichier(tmp_path):
 
 
 def test_copier_inbox_copie_mais_ne_supprime_rien(tmp_path, monkeypatch):
-    import scan
+    import hermes_local.knowledge.scan as scan
     base = _patch_config(tmp_path, monkeypatch)
     monkeypatch.setattr(Config, "INGEST_DIR", base / "inbox")
     tree = tmp_path / "cle_usb"  # simule une clé USB

@@ -4,13 +4,13 @@ Le prototype opérationnel (`C:\Users\antho\iCloudDrive\ia\`, 51 `.py` + `ia.sh`
 
 ## Niveau 1 — cœur propre (racine du dépôt, testé, CI)
 
-Les modules existants (`ia_local.py`, `knowledge_base.py`, `cli.py`, ...) restent le système propre. Les fonctionnalités du prototype qui manquaient y ont été portées proprement :
+Les modules existants (`hermes_local/core/ia_local.py`, `hermes_local/knowledge/knowledge_base.py`, `cli.py`, ...) restent le système propre. Les fonctionnalités du prototype qui manquaient y ont été portées proprement :
 
 | Fonctionnalité du prototype | Port dans le dépôt |
 |---|---|
-| Cache flou traduction (ratio ≥ 0.97) de `bulk_translate.py` | `IACache.get_fuzzy` / `set_fuzzy` + étape « cache flou » dans `IAManager.translate` (`ia_local.py`), seuil `IAConfig.FUZZY_THRESHOLD = 0.97` ; chaque traduction réussie alimente aussi le cache flou |
+| Cache flou traduction (ratio ≥ 0.97) de `bulk_translate.py` | `IACache.get_fuzzy` / `set_fuzzy` + étape « cache flou » dans `IAManager.translate` (`hermes_local/core/ia_local.py`), seuil `IAConfig.FUZZY_THRESHOLD = 0.97` ; chaque traduction réussie alimente aussi le cache flou |
 | `--dry-run` / `--simulate` de `bulk_translate.py` | `python cli.py translate ... --dry-run` (plan JSON : caractères, chunks estimés, **aucun** appel backend ni écriture) et `--simulate` (traduction simulée, aucun backend, aucun cache modifié) |
-| `core/privacy.py` (regex PII, `redact_pii`, `is_confidential`) | nouveau module `privacy.py` + `python cli.py privacy --fichier ...` (PII masquées, jamais en clair ; `--redact` pour le texte redacté ; `--json`) |
+| `core/privacy.py` (regex PII, `redact_pii`, `is_confidential`) | nouveau module `hermes_local/securite/privacy.py` + `python cli.py privacy --fichier ...` (PII masquées, jamais en clair ; `--redact` pour le texte redacté ; `--json`) |
 | Lanceur `ia.sh` (venv 3.12, conversion `/c/...` → `C:/...`) | `prototype/07_tools/ia.sh` (voir niveau 2) |
 
 Chaîne de traduction résultante dans le dépôt :

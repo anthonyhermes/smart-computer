@@ -1,4 +1,4 @@
-from privacy import detect_pii, redact_pii, is_confidential
+from hermes_local.securite.privacy import detect_pii, redact_pii, is_confidential
 
 
 def test_detect_email_iban_siret_telephone():

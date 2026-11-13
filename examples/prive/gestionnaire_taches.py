@@ -23,7 +23,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent.parent.parent))
 
-from taches import TaskManager, Statut
+from hermes_local.espaces.taches import TaskManager, Statut
 
 
 def main():

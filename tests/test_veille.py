@@ -10,9 +10,9 @@ from pathlib import Path
 import pytest
 
 from conftest import fake_embed  # noqa: F401
-from config import Config
-import veille
-from veille import Veille, recherche_actus, recherche_documents, recherche_litterature, telecharger_document
+from hermes_local.core.config import Config
+import hermes_local.espaces.veille as veille
+from hermes_local.espaces.veille import Veille, recherche_actus, recherche_documents, recherche_litterature, telecharger_document
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -254,7 +254,7 @@ def test_executer_sujet_dedoublonne_et_telecharge(monkeypatch, v, tmp_path):
 
 
 def test_executer_sujet_ingere_dans_kb(monkeypatch, v):
-    import knowledge_base
+    import hermes_local.knowledge.knowledge_base as knowledge_base
     ajoutes = []
 
     class _FakeKB:
@@ -347,8 +347,8 @@ def test_sujet_rattache_a_une_source_par_tag(v):
 
 def test_scheduler_action_veille_quotidien(monkeypatch, tmp_path):
     from datetime import datetime
-    import scheduler as sched_mod
-    from scheduler import Scheduler
+    import hermes_local.espaces.scheduler as sched_mod
+    from hermes_local.espaces.scheduler import Scheduler
     assert "veille" in sched_mod.ACTIONS_RECURRENTES
     monkeypatch.setattr(veille, "fetch_flux", lambda url, max_items=10: [
         {"titre": "News", "lien": "https://x.fr/n", "date": "", "resume": "r"}])
@@ -368,7 +368,7 @@ def test_scheduler_action_veille_quotidien(monkeypatch, tmp_path):
 
 def test_scheduler_veille_refuse_en_local_only(monkeypatch, tmp_path):
     from datetime import datetime
-    from scheduler import Scheduler
+    from hermes_local.espaces.scheduler import Scheduler
     monkeypatch.setattr(Config, "LOCAL_ONLY", True)
     sch = Scheduler(jobs_file=tmp_path / "jobs.json",
                     notifications_file=tmp_path / "notifs.jsonl")

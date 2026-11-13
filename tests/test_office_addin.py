@@ -11,10 +11,10 @@ from pathlib import Path
 import pytest
 
 from conftest import fake_embed  # noqa: F401  (résout le chemin racine)
-import ia_local
-import office_addin
-from office_addin import ADDIN_DIR, assist, build_manifest, build_messages, safe_addin_path
-from server import create_server, get_or_create_token
+import hermes_local.core.ia_local as ia_local
+import hermes_local.interfaces.office_addin as office_addin
+from hermes_local.interfaces.office_addin import ADDIN_DIR, assist, build_manifest, build_messages, safe_addin_path
+from hermes_local.interfaces.server import create_server, get_or_create_token
 
 ROOT = Path(__file__).resolve().parent.parent
 NS = "{http://schemas.microsoft.com/office/appforoffice/1.1}"

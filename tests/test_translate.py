@@ -1,5 +1,5 @@
 """Tests du pipeline de traduction : chunking, cache flou par chunk, mode sans cache."""
-from ia_local import ia_manager
+from hermes_local.core.ia_local import ia_manager
 
 
 def _fake_ollama(monkeypatch, reply="TRADUIT"):
