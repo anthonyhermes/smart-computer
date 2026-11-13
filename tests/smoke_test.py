@@ -71,8 +71,13 @@ def test_workflow_placeholder():
 
 
 if __name__ == "__main__":
+    class _MonkeyPatch:
+        """Shim minimal : la CI exécute ce fichier en script, sans pytest installé."""
+        def setattr(self, obj, name, value):
+            setattr(obj, name, value)
+
     test_cache_json()
-    test_api_fallback_opt_in()
+    test_api_fallback_opt_in(_MonkeyPatch())
     test_bridge_custom()
     test_workflow_placeholder()
     print("SMOKE OK")

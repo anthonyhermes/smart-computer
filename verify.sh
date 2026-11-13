@@ -123,6 +123,7 @@ check "config" "python3 -c 'import sys; sys.path.insert(0, \".\"); from config i
 check "knowledge_base" "python3 -c 'import sys; sys.path.insert(0, \".\"); from knowledge_base import KnowledgeBase, chunk_text'"
 check "taches" "python3 -c 'import sys; sys.path.insert(0, \".\"); from taches import TaskManager'"
 check "crypto" "python3 -c 'import sys; sys.path.insert(0, \".\"); from crypto import LocalCrypto'"
+check "office_addin" "python3 -c 'import sys; sys.path.insert(0, \".\"); from office_addin import build_manifest, assist, safe_addin_path'"
 check "cli" "python3 cli.py status > /dev/null"
 
 echo ""

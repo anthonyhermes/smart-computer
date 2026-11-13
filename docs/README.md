@@ -10,7 +10,8 @@ Principe directeur : **Hermes (NOUS) comme interface**, tout le travail récurre
 - [04 — Vigilance et sécurité](04-vigilance-securite.md) : règles non négociables (chemins Windows, iCloud, isolation des environnements, secrets, mémoire Hermes)
 - [05 — Prototype PC : fonctionnement détaillé](05-prototype-fonctionnement-detail.md) : lecture complète des 51 fichiers `.py` + `ia.sh` sur le PC (traduction, RAG, orchestrateur, MCP, maintenance KB)
 - [06 — Intégration du prototype dans le dépôt](06-integration-prototype.md) : `prototype/` (miroir du dossier `ia/` du PC + lanceur `ia.sh`) + fonctionnalités portées dans le cœur propre (cache flou, `--dry-run`/`--simulate`, `privacy.py`)
-- [07 — Application iOS (TestFlight)](../ios/README.md) : app iPhone 100 % locale (SwiftUI, AES-256-GCM, Keychain) pour les espaces pro/privé, avec procédure de déploiement TestFlight
+- [07 — Complément Office](07-addin-office.md) : volet « Hermes » dans Word/Excel/PowerPoint 2019 (Office.js, sideload du manifeste, consigne sur la sélection du document, 100 % local via `server.py` loopback)
+- [08 — Application iOS (TestFlight)](../ios/README.md) : app iPhone 100 % locale (SwiftUI, AES-256-GCM, Keychain) pour les espaces pro/privé, avec procédure de déploiement TestFlight
 
 ## Règle de vérité
 

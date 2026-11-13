@@ -213,6 +213,8 @@ smart-computer/
 ├── recherche.py            # Recherche globale unifiée (kb, mémoire, tâches, notes, agenda...)
 ├── scheduler.py            # Planificateur local (rappels, récurrences, échéances)
 ├── skills.py               # Registre de skills appelables (lecture/écriture contrôlée)
+│   ├── office_addin.py         # Complément Office (volet Word/Excel/PowerPoint 2019) : manifeste + assist() + /addin/*
+│   ├── addins/                 # Fichiers statiques du complément (hermes.html ES5, icônes ; office.js téléchargé en local, gitignoré)
 ├── sandbox.py              # Exécution de code Python en sandbox locale (réseau bloqué)
 ├── web.py                  # Fetch/résumé de pages web (réseau UNIQUEMENT sur appel explicite)
 ├── agenda.py               # Agenda local + export/import iCalendar (.ics)
@@ -325,6 +327,12 @@ python cli.py encrypt-dir --dossier /tmp/hermes_session_x --supprimer-clair  # r
 python cli.py serve --port 11435     # UI web sur http://127.0.0.1:11435 (token demandé dans la page)
 # Garde-fous : bind 127.0.0.1 strict, token dans ~/.hermes_local/.api_token (chmod 600),
 # contrôle Host/Origin, pas de CORS, écriture désactivée (Config.LOCAL_API_ALLOW_WRITE=False)
+
+# Complément Office 2019 (volet « Hermes » dans Word/Excel/PowerPoint, 100 % local — voir docs/07-addin-office.md)
+python cli.py addin manifest --app word --sortie hermes-word.xml   # manifeste à sideloader dans Office
+python cli.py addin test "résume ce texte" --selection "..."      # test de la consigne sans Office
+python cli.py addin office-js                                     # office.js en local (volet hors-ligne)
+# Dans Word : sélectionnez du texte > volet Hermes > « Lire la sélection » > consigne > « Envoyer » > « Insérer dans le document »
 
 # Chat avec session persistante + mémoire long terme
 python cli.py chat "Bonjour" --session abc12345 --memoire
