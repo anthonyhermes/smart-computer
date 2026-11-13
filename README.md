@@ -332,12 +332,26 @@ python cli.py journal ecrire --texte "Ma journée" && python cli.py journal list
 python cli.py veille signet --url https://exemple.fr/article --tag rag && python cli.py veille kb
 
 # Veille internet par sujets (définis à l'utilisation ; réseau sur appel explicite uniquement)
-python cli.py veille sujet add "RAG local" --requete "rag local ollama" --type litterature --type actus --type documents --flux https://exemple.fr/feed.xml
+python cli.py veille sujet add "RAG local" --requete "rag local ollama" --type litterature --type actus --type documents --source ia
 python cli.py veille sujet list
 python cli.py veille run <id_sujet> --telecharger --resumer --kb --espace pro   # ou: veille run all
 python cli.py veille chercher "vector store sqlite" --type documents --telecharger --json
 # Les documents téléchargés vont dans ~/.hermes_local/espace_prive/veille/telechargements/<sujet>/
 # et les résultats sont dédoublonnés par URL dans ~/.hermes_local/espace_prive/veille/sujets.json
+
+# Sources de veille indépendantes des sujets : fichier de données JSON uniquement
+# (~/.hermes_local/espace_prive/veille/sources.json, éditable à la main — liste d'URLs
+# ou objets {"url", "nom"?, "tags"?} ; aucun exécutable ni script) :
+#   ["https://exemple.fr/feed.xml", {"url": "https://autre.fr/atom", "tags": ["tech"]}]
+python cli.py veille source add https://exemple.fr/feed.xml --nom "Exemple" --tag ia
+python cli.py veille source list && python cli.py veille source run --max 10 --kb
+# Les sujets rattachent des sources par id ou tag : veille sujet add ... --source ia
+
+# Fréquence quotidienne : job récurrent du scheduler (jobs.json, exécution in-process
+# au `scheduler run` par cron/tâche système — aucun script écrit) :
+python cli.py veille planifier all --frequence quotidien --telecharger --kb --espace pro
+python cli.py veille planifier sources --frequence quotidien
+python cli.py scheduler list && python cli.py scheduler run   # exécute les jobs dus
 python cli.py voix transcrire --audio reunion.wav && python cli.py voix dire --texte "Bonjour"
 
 # Divers

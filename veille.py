@@ -1,9 +1,13 @@
 """
 Veille locale : sujets de veille internet + flux RSS + signets résumés (espace privé).
 
+    - sources de veille définies indépendamment des sujets (Config.VEILLE_SOURCES_FILE,
+      fichier JSON de données éditable à la main : liste d'URLs ou d'objets) :
+      flux RSS/Atom suivis tels quels, exécutables seuls (`executer_sources`)
+      ou rattachés à un sujet par id/tag
     - sujets de veille définis à l'utilisation (Config.VEILLE_SUJJETS_FILE) :
-      littérature (arXiv + Crossref), actualités (recherche web + flux RSS du sujet),
-      documents téléchargeables (recherche web filetype:pdf + téléchargement local)
+      littérature (arXiv + Crossref), actualités (recherche web + flux RSS du sujet
+      et des sources rattachées), documents téléchargeables (filetype:pdf + download)
     - flux RSS/Atom parsés en stdlib (xml.etree), sans dépendance
     - signets stockés en JSON (Config.VEILLE_FILE) avec résumé IA local
       de la page (via web.fetch_url)
@@ -33,6 +37,7 @@ logger = logging.getLogger(__name__)
 
 DEFAULT_FILE = Config.VEILLE_FILE
 DEFAULT_SUJJETS_FILE = getattr(Config, "VEILLE_SUJJETS_FILE", Config.VEILLE_DIR / "sujets.json")
+DEFAULT_SOURCES_FILE = getattr(Config, "VEILLE_SOURCES_FILE", Config.VEILLE_DIR / "sources.json")
 DEFAULT_DOWNLOADS_DIR = getattr(Config, "VEILLE_DOWNLOADS_DIR", Config.VEILLE_DIR / "telechargements")
 VEILLE_COLLECTION = "hermes_veille"
 TYPES_VEILLE = ("litterature", "actus", "documents")
@@ -260,7 +265,8 @@ def telecharger_document(url: str, dossier, max_bytes: int = DEFAULT_MAX_DOWNLOA
 class Veille:
     """Signets résumés + sujets de veille internet, en JSON local."""
 
-    def __init__(self, db_path: Optional[Path] = None, sujets_path: Optional[Path] = None):
+    def __init__(self, db_path: Optional[Path] = None, sujets_path: Optional[Path] = None,
+                 sources_path: Optional[Path] = None):
         self.db_path = Path(db_path or DEFAULT_FILE)
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
         self.signets: List[Dict[str, Any]] = []
@@ -269,11 +275,18 @@ class Veille:
         self.sujets_path.parent.mkdir(parents=True, exist_ok=True)
         self.sujets: List[Dict[str, Any]] = []
         self._load_sujets()
+        self.sources_path = Path(sources_path or DEFAULT_SOURCES_FILE)
+        self.sources_path.parent.mkdir(parents=True, exist_ok=True)
+        self.sources: List[Dict[str, Any]] = []
+        self._load_sources()
 
     def _load(self) -> None:
         if self.db_path.exists():
             try:
-                self.signets = json.loads(self.db_path.read_text(encoding="utf-8")).get("signets", [])
+                data = json.loads(self.db_path.read_text(encoding="utf-8"))
+                self.signets = data.get("signets", []) if isinstance(data, dict) else data
+                if not isinstance(self.signets, list):
+                    self.signets = []
             except json.JSONDecodeError as e:
                 logger.error("Signets illisibles (%s), démarrage à vide", e)
                 self.signets = []
@@ -287,7 +300,10 @@ class Veille:
     def _load_sujets(self) -> None:
         if self.sujets_path.exists():
             try:
-                self.sujets = json.loads(self.sujets_path.read_text(encoding="utf-8")).get("sujets", [])
+                data = json.loads(self.sujets_path.read_text(encoding="utf-8"))
+                self.sujets = data.get("sujets", []) if isinstance(data, dict) else data
+                if not isinstance(self.sujets, list):
+                    self.sujets = []
             except json.JSONDecodeError as e:
                 logger.error("Sujets illisibles (%s), démarrage à vide", e)
                 self.sujets = []
@@ -295,6 +311,43 @@ class Veille:
     def _save_sujets(self) -> None:
         self.sujets_path.write_text(
             json.dumps({"sujets": self.sujets}, indent=2, ensure_ascii=False),
+            encoding="utf-8"
+        )
+
+    def _load_sources(self) -> None:
+        """Charge les sources depuis un fichier JSON de données (éditable à la main).
+
+        Formats acceptés : {"sources": [...]} ou une simple liste ; chaque élément
+        est une URL (str) ou un objet {"id"?, "nom"?, "url", "type"?, "tags"?}."""
+        self.sources = []
+        if not self.sources_path.exists():
+            return
+        try:
+            data = json.loads(self.sources_path.read_text(encoding="utf-8"))
+        except json.JSONDecodeError as e:
+            logger.error("Sources illisibles (%s), démarrage à vide", e)
+            return
+        brut = data.get("sources", []) if isinstance(data, dict) else data
+        if not isinstance(brut, list):
+            logger.error("Format de sources inattendu dans %s", self.sources_path)
+            return
+        for item in brut:
+            if isinstance(item, str):
+                item = {"url": item}
+            if not isinstance(item, dict) or not item.get("url"):
+                continue
+            item.setdefault("id", uuid.uuid4().hex[:8])
+            item.setdefault("nom", item["url"])
+            item.setdefault("type", "rss")
+            item.setdefault("tags", [])
+            item.setdefault("date_ajout", datetime.now().isoformat(timespec="seconds"))
+            item.setdefault("dernier_run", None)
+            item.setdefault("resultats", [])
+            self.sources.append(item)
+
+    def _save_sources(self) -> None:
+        self.sources_path.write_text(
+            json.dumps({"sources": self.sources}, indent=2, ensure_ascii=False),
             encoding="utf-8"
         )
 
@@ -365,8 +418,10 @@ class Veille:
     def ajouter_sujet(self, nom: str, requetes: List[str],
                       types: Optional[List[str]] = None,
                       flux: Optional[List[str]] = None,
+                      sources: Optional[List[str]] = None,
                       tags: Optional[List[str]] = None) -> Dict[str, Any]:
-        """Définit un sujet de veille (nom + requêtes + types + flux RSS optionnels)."""
+        """Définit un sujet de veille (nom + requêtes + types + flux RSS et/ou
+        sources rattachées par id ou tag, optionnels)."""
         requetes = [r.strip() for r in (requetes or []) if r and r.strip()]
         if not nom or not nom.strip():
             raise ValueError("Un sujet exige un nom")
@@ -379,6 +434,7 @@ class Veille:
             "requetes": requetes,
             "types": types,
             "flux": [f for f in (flux or []) if f],
+            "sources": [s for s in (sources or []) if s],
             "tags": list(tags or []),
             "date_creation": datetime.now().isoformat(timespec="seconds"),
             "dernier_run": None,
@@ -409,6 +465,126 @@ class Veille:
         """Dossier de téléchargement des documents d'un sujet."""
         return Path(DEFAULT_DOWNLOADS_DIR) / _slug(sujet["nom"])
 
+    def ajouter_source(self, url: str, nom: Optional[str] = None,
+                       tags: Optional[List[str]] = None) -> Dict[str, Any]:
+        """Ajoute une source (flux RSS/Atom) indépendante des sujets, dans le
+        fichier JSON de données (sources.json, éditable aussi à la main)."""
+        if not url or not re.match(r"^https?://", url, re.IGNORECASE):
+            raise ValueError(f"URL de source invalide (http/https attendu) : {url!r}")
+        source = {
+            "id": uuid.uuid4().hex[:8],
+            "nom": (nom or url).strip(),
+            "url": url.strip(),
+            "type": "rss",
+            "tags": list(tags or []),
+            "date_ajout": datetime.now().isoformat(timespec="seconds"),
+            "dernier_run": None,
+            "resultats": [],
+        }
+        self.sources.append(source)
+        self._save_sources()
+        return source
+
+    def list_sources(self, tag: Optional[str] = None) -> List[Dict[str, Any]]:
+        res = self.sources
+        if tag:
+            res = [s for s in res if tag in s.get("tags", [])]
+        return sorted(res, key=lambda s: s.get("date_ajout", ""), reverse=True)
+
+    def get_source(self, ref: str) -> Optional[Dict[str, Any]]:
+        """Retrouve une source par id (préfixe accepté) ou par tag."""
+        for s in self.sources:
+            if s["id"] == ref or s["id"].startswith(ref):
+                return s
+        for s in self.sources:
+            if ref in s.get("tags", []):
+                return s
+        return None
+
+    def supprimer_source(self, ref: str) -> bool:
+        s = self.get_source(ref)
+        if not s:
+            return False
+        self.sources.remove(s)
+        self._save_sources()
+        return True
+
+    def _flux_sujet(self, sujet: Dict[str, Any]) -> List[str]:
+        """Flux RSS d'un sujet : URLs explicites + URLs des sources rattachées (id/tag)."""
+        flux = list(sujet.get("flux", []))
+        for ref in sujet.get("sources", []):
+            s = self.get_source(ref)
+            if s and s["url"] not in flux:
+                flux.append(s["url"])
+        return flux
+
+    def executer_sources(self, source_ids: Optional[List[str]] = None,
+                         max_items: int = 10, resumer: bool = False,
+                         kb_collection: Optional[str] = None) -> List[Dict[str, Any]]:
+        """Exécute les sources seules (sans sujet) : lit chaque flux, dédoublonne
+        par URL dans la source, résume (IA locale) et/ou ingère dans la KB.
+        Retourne un récapitulatif par source."""
+        _guard_reseau()
+        if source_ids:
+            sources = []
+            for ref in source_ids:
+                if ref == "all":
+                    sources = self.sources
+                    break
+                s = self.get_source(ref)
+                if s:
+                    sources.append(s)
+        else:
+            sources = self.sources
+        recaps: List[Dict[str, Any]] = []
+        for s in sources:
+            deja = {r.get("url") for r in s.get("resultats", []) if r.get("url")}
+            nouveaux = 0
+            try:
+                items = fetch_flux(s["url"], max_items=max_items)
+            except Exception as e:
+                logger.info("Source %s indisponible (%s)", s["url"], e)
+                items = []
+            for item in items:
+                lien = item.get("lien", "")
+                if not lien or lien in deja:
+                    continue
+                deja.add(lien)
+                res = {
+                    "type": "actus", "source": "rss", "source_id": s["id"],
+                    "titre": item.get("titre", ""), "url": lien, "pdf": "",
+                    "auteurs": "", "date": (item.get("date") or "")[:10],
+                    "resume": item.get("resume", "")[:500],
+                    "requete": s["url"], "date_vu": datetime.now().isoformat(timespec="seconds"),
+                }
+                if resumer and not res.get("resume"):
+                    try:
+                        from web import fetch_url
+                        texte = fetch_url(lien, max_bytes=500_000)
+                        if texte.strip():
+                            res["resume"], _ = ia_manager.generate(
+                                "Résume cet article en 3 phrases en français :\n\n" + texte[:4000],
+                                temperature=0.2
+                            )
+                    except Exception as e:
+                        logger.info("Résumé indisponible (%s)", e)
+                s.setdefault("resultats", []).append(res)
+                nouveaux += 1
+            s["dernier_run"] = datetime.now().isoformat(timespec="seconds")
+            recaps.append({"id": s["id"], "nom": s["nom"], "url": s["url"],
+                           "nouveaux": nouveaux, "total": len(s.get("resultats", []))})
+        self._save_sources()
+        if kb_collection:
+            from knowledge_base import KnowledgeBase
+            kb = KnowledgeBase(collection=kb_collection)
+            for s in sources:
+                for res in s.get("resultats", []):
+                    texte = f"{res.get('titre', '')}\n{res.get('url', '')}\n{res.get('resume', '')}"
+                    if texte.strip():
+                        kb.add_text(texte, source=f"veille-source:{s['id']}",
+                                    metadata={"url": res.get("url", ""), "source": s["nom"]})
+        return recaps
+
     def executer_sujet(self, sujet_id: str, types: Optional[List[str]] = None,
                        max_par_type: int = DEFAULT_MAX_PAR_TYPE,
                        telecharger: bool = False, resumer: bool = False,
@@ -429,7 +605,7 @@ class Veille:
                 if type_veille == "litterature":
                     trouves = recherche_litterature(requete, max_par_type)
                 elif type_veille == "actus":
-                    trouves = recherche_actus(requete, max_par_type, flux=sujet.get("flux"))
+                    trouves = recherche_actus(requete, max_par_type, flux=self._flux_sujet(sujet))
                 else:
                     trouves = recherche_documents(requete, max_par_type)
                 for res in trouves:
@@ -529,4 +705,5 @@ class Veille:
 
     def stats(self) -> Dict[str, Any]:
         return {"total": len(self.signets), "db_path": str(self.db_path),
-                "sujets": len(self.sujets), "sujets_path": str(self.sujets_path)}
+                "sujets": len(self.sujets), "sujets_path": str(self.sujets_path),
+                "sources": len(self.sources), "sources_path": str(self.sources_path)}

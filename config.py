@@ -103,6 +103,7 @@ class Config:
     VEILLE_DIR = BASE_DIR / "espace_prive" / "veille"
     VEILLE_FILE = VEILLE_DIR / "signets.json"
     VEILLE_SUJJETS_FILE = VEILLE_DIR / "sujets.json"
+    VEILLE_SOURCES_FILE = VEILLE_DIR / "sources.json"
     VEILLE_DOWNLOADS_DIR = VEILLE_DIR / "telechargements"
 
     # Sauvegardes chiffrées
@@ -273,6 +274,7 @@ class Config:
         cls.VEILLE_DIR = cls.PRIVE_DIR / "veille"
         cls.VEILLE_FILE = cls.VEILLE_DIR / "signets.json"
         cls.VEILLE_SUJJETS_FILE = cls.VEILLE_DIR / "sujets.json"
+        cls.VEILLE_SOURCES_FILE = cls.VEILLE_DIR / "sources.json"
         cls.VEILLE_DOWNLOADS_DIR = cls.VEILLE_DIR / "telechargements"
     
     @classmethod

@@ -99,7 +99,8 @@ def _fake_requests(monkeypatch, get_routes=None, post_routes=None):
 
 @pytest.fixture
 def v(tmp_path):
-    return Veille(db_path=tmp_path / "signets.json", sujets_path=tmp_path / "sujets.json")
+    return Veille(db_path=tmp_path / "signets.json", sujets_path=tmp_path / "sujets.json",
+                  sources_path=tmp_path / "sources.json")
 
 
 def test_recherche_litterature_parse_arxiv_et_crossref(monkeypatch):
@@ -292,6 +293,90 @@ def test_chercher_sans_sujet(monkeypatch, v, tmp_path):
     assert v.list_sujets() == []  # rien de persisté
 
 
+def test_sources_crud_et_fichier_liste_brute(tmp_path):
+    """sources.json est un fichier de données éditable à la main : liste d'URLs
+    ou objets acceptée, sans passer par la CLI."""
+    src_file = tmp_path / "sources.json"
+    src_file.write_text(json.dumps([
+        "https://hand-edit.fr/rss.xml",
+        {"url": "https://obj.fr/atom", "nom": "Objet", "tags": ["tech"]},
+    ]), encoding="utf-8")
+    v = Veille(db_path=tmp_path / "s.json", sujets_path=tmp_path / "sujet.json",
+               sources_path=src_file)
+    assert len(v.list_sources()) == 2
+    assert v.list_sources(tag="tech")[0]["nom"] == "Objet"
+    assert v.get_source("tech")["url"] == "https://obj.fr/atom"  # par tag
+    s = v.ajouter_source("https://exemple.fr/feed.xml", nom="Exemple", tags=["ia"])
+    assert v.get_source(s["id"][:4])["url"] == "https://exemple.fr/feed.xml"  # par préfixe d'id
+    with pytest.raises(ValueError, match="invalide"):
+        v.ajouter_source("pas-une-url")
+    assert v.supprimer_source("ia") is True
+    assert v.supprimer_source("ia") is False
+    v2 = Veille(db_path=tmp_path / "s.json", sujets_path=tmp_path / "sujet.json",
+                sources_path=src_file)
+    assert len(v2.list_sources()) == 2  # rechargé depuis le fichier
+
+
+def test_executer_sources_dedoublonne(monkeypatch, v):
+    monkeypatch.setattr(veille, "fetch_flux", lambda url, max_items=10: [
+        {"titre": "News A", "lien": "https://x.fr/a", "date": "2025-02-01", "resume": "ra"},
+        {"titre": "News B", "lien": "https://x.fr/b", "date": "", "resume": "rb"},
+    ])
+    v.ajouter_source("https://x.fr/feed.xml", nom="X", tags=["ia"])
+    recaps = v.executer_sources(max_items=5)
+    assert recaps[0]["nouveaux"] == 2 and recaps[0]["total"] == 2
+    recaps2 = v.executer_sources(max_items=5)
+    assert recaps2[0]["nouveaux"] == 0 and recaps2[0]["total"] == 2  # dédoublonné par URL
+    src = v.get_source("ia")
+    assert src["dernier_run"] is not None
+    assert all(r["type"] == "actus" and r["source"] == "rss" for r in src["resultats"])
+
+
+def test_executer_sources_refuse_local_only(monkeypatch, v):
+    monkeypatch.setattr(Config, "LOCAL_ONLY", True)
+    v.ajouter_source("https://x.fr/feed.xml")
+    with pytest.raises(ValueError, match="local-only"):
+        v.executer_sources()
+
+
+def test_sujet_rattache_a_une_source_par_tag(v):
+    v.ajouter_source("https://x.fr/feed.xml", nom="X", tags=["ia"])
+    s = v.ajouter_sujet("RAG", ["rag local"], sources=["ia"], flux=["https://direct.fr/rss"])
+    assert v._flux_sujet(s) == ["https://direct.fr/rss", "https://x.fr/feed.xml"]
+
+
+def test_scheduler_action_veille_quotidien(monkeypatch, tmp_path):
+    from datetime import datetime
+    import scheduler as sched_mod
+    from scheduler import Scheduler
+    assert "veille" in sched_mod.ACTIONS_RECURRENTES
+    monkeypatch.setattr(veille, "fetch_flux", lambda url, max_items=10: [
+        {"titre": "News", "lien": "https://x.fr/n", "date": "", "resume": "r"}])
+    v = Veille()  # chemins par défaut (BASE_DIR de test via conftest)
+    v.ajouter_source("https://x.fr/feed.xml", nom="X")
+    sch = Scheduler(jobs_file=tmp_path / "jobs.json",
+                    notifications_file=tmp_path / "notifs.jsonl")
+    job = sch.add_recurrent("quotidien", "veille", {"cible": "sources"})
+    notifs = sch.run_due(now=datetime(2025, 2, 3, 8, 0))
+    assert any("Veille (sources)" in n["titre"] and "1 nouvel" in n["message"] for n in notifs)
+    notifs2 = sch.run_due(now=datetime(2025, 2, 3, 20, 0))  # même jour : pas de re-exécution
+    assert notifs2 == []
+    notifs3 = sch.run_due(now=datetime(2025, 2, 4, 8, 0))  # lendemain : re-exécute, 0 nouveau
+    assert any("0 nouvel" in n["message"] for n in notifs3)
+    assert sch.get(job["id"])["derniere_exec"] is not None
+
+
+def test_scheduler_veille_refuse_en_local_only(monkeypatch, tmp_path):
+    from datetime import datetime
+    from scheduler import Scheduler
+    monkeypatch.setattr(Config, "LOCAL_ONLY", True)
+    sch = Scheduler(jobs_file=tmp_path / "jobs.json",
+                    notifications_file=tmp_path / "notifs.jsonl")
+    sch.add_recurrent("quotidien", "veille", {"cible": "sources"})
+    notifs = sch.run_due(now=datetime(2025, 2, 3, 8, 0))
+    assert any("refusée" in n["titre"] and "local-only" in n["message"] for n in notifs)
+
+
 def _run_cli(*args, tmp_path, extra_env=None):
     env = dict(os.environ)
     env["CACHE_DIR"] = str(tmp_path / "cache")
@@ -339,3 +424,29 @@ def test_cli_veille_run_et_chercher_refusent_local_only(tmp_path):
     assert "local-only" in r.stderr
     r = _run_cli("veille", "run", "inconnu", "--sujets", str(sujets), tmp_path=tmp_path)
     assert r.returncode == 1 and "introuvable" in r.stderr
+
+
+def test_cli_veille_source_add_list_et_planifier(tmp_path):
+    jobs = tmp_path / "jobs.json"
+    r = _run_cli("veille", "source", "add", "https://exemple.fr/feed.xml", "--nom", "Exemple",
+                 "--tag", "ia", tmp_path=tmp_path)
+    assert r.returncode == 0, r.stderr
+    r = _run_cli("veille", "source", "list", tmp_path=tmp_path)
+    assert "Exemple" in r.stdout and "exemple.fr/feed.xml" in r.stdout
+    r = _run_cli("veille", "sujet", "add", "RAG", "--requete", "rag local", "--source", "ia",
+                 tmp_path=tmp_path)
+    assert r.returncode == 0, r.stderr
+    r = _run_cli("veille", "sujet", "list", "--json", tmp_path=tmp_path)
+    assert json.loads(r.stdout)[0]["sources"] == ["ia"]
+    r = _run_cli("veille", "planifier", "sources", "--frequence", "quotidien", "--db", str(jobs),
+                 tmp_path=tmp_path)
+    assert r.returncode == 0, r.stderr
+    r = _run_cli("scheduler", "list", "--db", str(jobs), tmp_path=tmp_path)
+    assert "veille" in r.stdout and "quotidien" in r.stdout
+    r = _run_cli("scheduler", "run", "--db", str(jobs), tmp_path=tmp_path,
+                 extra_env={"HERMES_LOCAL_ONLY": "1"})
+    assert r.returncode == 0
+    assert "local-only" in r.stdout  # job exécuté mais refusé par le garde-fou, notifié
+    r = _run_cli("veille", "source", "run", tmp_path=tmp_path,
+                 extra_env={"HERMES_LOCAL_ONLY": "1"})
+    assert r.returncode == 1 and "local-only" in r.stderr
