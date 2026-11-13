@@ -65,6 +65,10 @@ Le système utilise une **chaîne de fallback intelligente** :
 1. **Cache** → Vérifie si l'embedding existe
 2. **Ollama** → Génération via bge-m3 local
 
+## 📱 Version iPhone (iOS, TestFlight)
+
+Une app iOS **100 % locale** (SwiftUI, zéro dépendance tierce, zéro réseau) embarque le cœur de Hermes Local sur iPhone 14 : espaces pro/privé, tâches, notes, agenda, base de connaissances (recherche plein texte FTS5) et coffre chiffré AES-256-GCM (clé dans le Keychain). L'espace privé est chiffré au repos. Voir [`ios/README.md`](ios/README.md) pour l'architecture et la procédure TestFlight complète (compte Apple Developer, upload, testeurs).
+
 ## 🚀 Installation
 
 ### 1. Prérequis
