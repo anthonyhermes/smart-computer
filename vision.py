@@ -1,6 +1,6 @@
 """
 Vision locale (Hermes Local) via le modèle Ollama configuré
-(Config.DEFAULT_MODELS["vision"], ex: qwen2.5vl:3b).
+(Config.DEFAULT_MODELS["vision"], ex: glm-ocr).
 
 L'image est lue en local, encodée en base64 et envoyée à l'API Ollama
 locale : aucune image ne quitte la machine (sauf fallback API désactivé ici).
@@ -45,7 +45,7 @@ def describe_image(image_path, prompt: str = "Décris cette image en détail.",
         raise ValueError(f"Image trop volumineuse (> {MAX_IMAGE_BYTES // 1_000_000} Mo) : {path}")
     b64 = base64.b64encode(path.read_bytes()).decode("ascii")
     payload = {
-        "model": model or Config.DEFAULT_MODELS.get("vision", "qwen2.5vl:3b"),
+        "model": model or Config.DEFAULT_MODELS.get("vision", "glm-ocr"),
         "prompt": prompt,
         "images": [b64],
         "stream": False,

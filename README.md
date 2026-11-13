@@ -172,6 +172,7 @@ ollama serve
 # Télécharger les modèles nécessaires
 ollama pull qwen2.5:3b-instruct-q4_K_M  # Pour la génération
 ollama pull bge-m3                     # Pour les embeddings
+ollama pull glm-ocr                    # Pour la vision / OCR de documents (0,9B, spécialisé)
 ```
 
 #### Installer les dépendances Python :
@@ -279,7 +280,7 @@ smart-computer/
 ├── projets.py              # Projets pro : kanban, jalons, budget
 ├── contacts.py             # Contacts (CRM léger, espace pro)
 ├── ner.py                  # Extraction d'entités (dates, montants, emails, IA locale)
-├── vision.py               # Vision locale (qwen2.5vl via Ollama, images 100 % locales)
+├── vision.py               # Vision locale (glm-ocr via Ollama, images 100 % locales)
 ├── diff_docs.py            # Comparaison de deux documents (+ résumé IA des changements)
 ├── generation_docs.py      # Templates de documents + export PDF (reportlab)
 ├── mails.py                # Lecture/résumé de mails locaux (.eml, mbox)
@@ -474,7 +475,7 @@ python cli.py relecture --fichier brouillon.md --niveau style --sortie propre.md
 
 Un seul dossier d'entrée : `~/.hermes_local/inbox/`. Tout fichier déposé là
 (y compris un PDF scanné au nom opaque comme `3245824689.pdf`) est **ouvert et
-lu** (texte extrait, OCR tesseract si scanné), puis classé **par son contenu** :
+lu** (texte extrait, OCR RapidOCR pack latin — fallback Tesseract — si scanné), puis classé **par son contenu** :
 
 > Schéma Mermaid de toute l'arborescence de tri : [docs/tri_documents.md](docs/tri_documents.md)
 
@@ -946,7 +947,7 @@ document (`ingestion.py`) désactive temporairement toute clé API externe penda
 l'appel — le contenu d'un fichier ingéré ne peut donc jamais partir sur un service
 externe, même si `MISTRAL_API_KEY` est définie et Ollama est arrêté. Les embeddings
 (bge-m3) n'ont d'ailleurs aucun fallback externe (Ollama local uniquement), et
-l'OCR (tesseract) comme le chiffrement restent locaux.
+l'OCR (RapidOCR/Tesseract) comme le chiffrement restent locaux.
 
 Vérification : `python cli.py status` affiche `local_only: true` et `mistral.available: false`
 quand le garde-fou est actif. Les tests (`tests/test_local_only.py`) prouvent qu'avec

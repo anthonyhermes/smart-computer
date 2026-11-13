@@ -102,7 +102,7 @@ Options fréquentes de `bulk_translate.py` : `--config`, `--dry-run`, `--simulat
 
 ## Intégrations externes
 
-- **Ollama (local)** : `http://127.0.0.1:11434`, binaire `C:\Users\antho\AppData\Local\Programs\Ollama\ollama.exe` (v0.40.16, nov. 2026). Modèles : `qwen2.5:3b-instruct-q4_K_M` (génération), `qwen2.5vl:3b` (vision), `bge-m3` (embedding, appelé via API HTTP avec `requests`, **pas** de module Python `ollama`). Le service est souvent arrêté par l'updater : vérifier avec `curl http://127.0.0.1:11434/api/tags`, sinon relancer `ollama.exe serve` en arrière-plan.
+- **Ollama (local)** : `http://127.0.0.1:11434`, binaire `C:\Users\antho\AppData\Local\Programs\Ollama\ollama.exe` (v0.40.16, nov. 2026). Modèles : `qwen2.5:3b-instruct-q4_K_M` (génération), `glm-ocr` (vision/OCR documents, 0,9B), `bge-m3` (embedding, appelé via API HTTP avec `requests`, **pas** de module Python `ollama`). Le service est souvent arrêté par l'updater : vérifier avec `curl http://127.0.0.1:11434/api/tags`, sinon relancer `ollama.exe serve` en arrière-plan.
 - **API Mistral** : payante, dernier recours uniquement dans la chaîne de fallback. Ne jamais l'appeler en premier.
 - **OmegaT 6.1.1** : intégration prévue des services Mistral ; outil batch séparé : `bulk_translate.py`.
 
@@ -134,7 +134,7 @@ Texte source → Cache exact (SHA-256) → Cache fuzzy (par chunk, seuil 0.97, s
 
 - Code pipeline compatible **Python 3.12** (version du venv) ; pas de syntaxe postérieure.
 - **Nouveau code** : utiliser les modules `ia_local.py` et `hermes_integration.py`
-- Dépendances venv : `requests`, `python-docx`, `bs4`, `pypdf`, `python-pptx`, `reportlab`, `argostranslate`, `chromadb`, `pymupdf`, `pytesseract`, `cryptography` (chiffrement), `pytest` (tests).
+- Dépendances venv : `requests`, `python-docx`, `bs4`, `pypdf`, `python-pptx`, `reportlab`, `argostranslate`, `chromadb`, `pymupdf`, `rapidocr-onnxruntime` (OCR par défaut, pack latin ONNX), `pytesseract` (fallback OCR), `cryptography` (chiffrement), `pytest` (tests).
 - **Nouveaux paquets** : `uv add <pkg>` ou `uv pip install <pkg>`
 - Interdire toute dépendance à `pip` ou au module `ollama` dans le code.
 - Fichiers `.sh` en POSIX strict, sans extensions bashismes Windows.

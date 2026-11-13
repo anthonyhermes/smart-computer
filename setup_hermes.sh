@@ -46,7 +46,7 @@ VENV_DIR=${HERMES_VENV_DIR:-$REPO_DIR/.venv}
 OLLAMA_HOST=${OLLAMA_HOST:-http://127.0.0.1:11434}
 MODEL_GEN='qwen2.5:3b-instruct-q4_K_M'
 MODEL_EMB='bge-m3'
-MODEL_VISION='qwen2.5vl:3b'
+MODEL_VISION='glm-ocr'
 HERMES_INSTALL_SH='https://raw.githubusercontent.com/NousResearch/hermes-agent/main/scripts/install.sh'
 HERMES_INSTALL_PS1='https://raw.githubusercontent.com/NousResearch/hermes-agent/main/scripts/install.ps1'
 OLLAMA_INSTALL_SH='https://ollama.com/install.sh'
@@ -288,7 +288,7 @@ Options :
       --skip-models  ne pas télécharger les modèles Ollama
       --skip-venv    ne pas créer le venv projet
       --skip-keys    ne pas guider le renseignement des clés API
-      --with-vision  télécharger aussi le modèle vision qwen2.5vl:3b
+      --with-vision  télécharger aussi le modèle vision glm-ocr
   -h, --help         affiche cette aide
 
 Variables d'environnement :
