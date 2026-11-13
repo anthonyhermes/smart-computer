@@ -114,6 +114,12 @@ def _skill_relecture(text: str, niveau: str = "correct") -> Dict[str, Any]:
     return {"corrige": corrige, "source": source}
 
 
+def _skill_office_assist(consigne: str, selection: str = "") -> Dict[str, Any]:
+    from office_addin import assist
+    reponse, source = assist(consigne, selection=selection)
+    return {"reponse": reponse, "source": source}
+
+
 BUILTIN_SKILLS: Dict[str, Skill] = {
     s.nom: s for s in [
         Skill("kb_ask", "Pose une question à la base de connaissances (RAG local)",
@@ -139,6 +145,8 @@ BUILTIN_SKILLS: Dict[str, Skill] = {
         Skill("ner", "Extraction d'entités (dates, montants, emails...) d'un texte",
               {"text": "str"}, False, _skill_ner),
         Skill("relecture", "Corrige/relis un texte en local", {"text": "str", "niveau": "str"}, False, _skill_relecture),
+        Skill("office_assist", "Applique une consigne sur la sélection d'un document Office (complément task pane)",
+              {"consigne": "str", "selection": "str"}, False, _skill_office_assist),
     ]
 }
 

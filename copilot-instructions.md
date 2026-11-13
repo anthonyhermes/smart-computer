@@ -30,6 +30,7 @@ Pipelines IA personnels d'Anthony Palairet avec **fallback automatique** :
 - `recherche.py` : recherche globale unifiée (kb, mémoire, tâches, notes, agenda, contacts, projets)
 - `scheduler.py` : rappels/réccurences/échéances locaux (JSONL de notifications) ; action récurrente `veille` (params {cible: all|sources|sujet_id, ...}, exécutée in-process, aucun script)
 - `skills.py` : registre de skills appelables (écriture gérée par `write` + `allow_write`)
+- `office_addin.py` + `addins/` : complément Office.js (task pane Word/Excel/PowerPoint 2019, sideload via `cli.py addin manifest`) servi par `server.py` sur `/addin/*` (statique, loopback, sans token Bearer) ; consigne sur la sélection du document via `POST /api/office/assist` (token) + skill `office_assist` ; insertion dans le document côté client (`setSelectedDataAsync`) ; `cli.py addin office-js` télécharge office.js en local (volet hors-ligne) — voir `docs/07-addin-office.md`
 - `sandbox.py` : exécution de code Python en subprocess isolé (réseau bloqué, timeout, env sans secrets)
 - `web.py` : fetch/résumé de pages web — réseau UNIQUEMENT sur appel explicite (`--local-only` refuse tout réseau)
 - `agenda.py` : agenda JSON + export/import iCalendar ; `projets.py` : kanban/jalons/budget ; `contacts.py` : CRM léger

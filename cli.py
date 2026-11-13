@@ -10,6 +10,7 @@ Point d'entrée unique pour toutes les fonctionnalités :
     python cli.py scan                  # scanne le dossier utilisateur (lecture seule) : fichiers utiles KB + suivi perso
     python cli.py scan --dossier ~/Documents --usage kb --nouveaux --json
     python cli.py scan --copier-inbox   # COPIE (jamais de déplacement) les fichiers trouvés vers l'inbox
+    python cli.py addin manifest --app word --sortie hermes-word.xml   # complément Office (volet Word, loopback)
     python cli.py chat "Bonjour"
     python cli.py translate --text "Hello" --lang en-fr
     python cli.py analyse --fichier rapport.pdf --sortie analyse.md
@@ -578,6 +579,53 @@ def cmd_encrypt_dir(args) -> int:
 def cmd_serve(args) -> int:
     from server import run_server
     run_server(port=args.port)
+    return 0
+
+
+def cmd_addin_manifest(args) -> int:
+    from config import Config
+    from office_addin import HOSTS, build_manifest
+    port = args.port or Config.LOCAL_API_PORT
+    sortie = args.sortie or f"hermes-{args.app}.xml"
+    xml = build_manifest(app=args.app, port=port)
+    Path(sortie).write_text(xml, encoding="utf-8")
+    app_office = HOSTS[args.app][1]
+    print(f"Manifeste écrit : {sortie} (app={args.app}, volet servi sur http://127.0.0.1:{port}/addin/hermes.html)")
+    print(f"Sideload Office 2019 ({app_office}) : Fichier > Options > Centre de gestion de la confidentialité > "
+          f"Paramètres du Centre > Catalogues de compléments approuvés, ou registre "
+          f"HKCU\\Software\\Microsoft\\Office\\16.0\\{app_office}\\TrustedCatalogs — voir docs/07-addin-office.md")
+    return 0
+
+
+def cmd_addin_test(args) -> int:
+    from office_addin import assist
+    selection = args.selection
+    if args.fichier:
+        selection = Path(args.fichier).read_text(encoding="utf-8")
+    try:
+        reponse, source = assist(args.consigne, selection=selection)
+    except ValueError as e:
+        print(f"Erreur : {e}", file=sys.stderr)
+        return 1
+    if reponse is None:
+        print("Aucun service IA disponible (Ollama arrêté ? lancez `ollama serve`).", file=sys.stderr)
+        return 1
+    if args.json:
+        _print_json({"reponse": reponse, "source": source})
+    else:
+        print(reponse)
+        print(f"\n— source : {source}", file=sys.stderr)
+    return 0
+
+
+def cmd_addin_office_js(args) -> int:
+    from office_addin import fetch_office_js
+    try:
+        dest = fetch_office_js()
+    except Exception as e:
+        print(f"Échec du téléchargement (réseau requis, appel explicite) : {e}", file=sys.stderr)
+        return 1
+    print(f"office.js téléchargé : {dest} ({dest.stat().st_size} octets) — le volet chargera cette copie locale avant le CDN.")
     return 0
 
 
@@ -1812,6 +1860,22 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("serve", help="Serveur API local (loopback 127.0.0.1 + token, écriture désactivée par défaut)")
     p.add_argument("--port", type=int, default=None, help="Port (défaut: config, 11435)")
     p.set_defaults(func=cmd_serve)
+
+    p = sub.add_parser("addin", help="Complément Office (volet Word/Excel/PowerPoint 2019) servi en loopback par `serve`")
+    ad_sub = p.add_subparsers(dest="addin_cmd", required=True)
+    ad_man = ad_sub.add_parser("manifest", help="Générer le manifeste Office XML (sideload, Office 2019)")
+    ad_man.add_argument("--app", choices=["word", "excel", "powerpoint"], default="word")
+    ad_man.add_argument("--sortie", default=None, help="Fichier de sortie (défaut: hermes-<app>.xml)")
+    ad_man.add_argument("--port", type=int, default=None, help="Port du serveur local (défaut: config, 11435)")
+    ad_man.set_defaults(func=cmd_addin_manifest)
+    ad_test = ad_sub.add_parser("test", help="Tester l'assistance document sans Office (consigne + sélection)")
+    ad_test.add_argument("consigne")
+    ad_test.add_argument("--selection", default="", help="Texte sélectionné (ou --fichier)")
+    ad_test.add_argument("--fichier", default=None, help="Lire la sélection depuis un fichier texte")
+    ad_test.add_argument("--json", action="store_true")
+    ad_test.set_defaults(func=cmd_addin_test)
+    ad_js = ad_sub.add_parser("office-js", help="Télécharger office.js en local (addins/office.js, volet entièrement hors-ligne)")
+    ad_js.set_defaults(func=cmd_addin_office_js)
 
     p = sub.add_parser("search", help="Recherche globale unifiée (kb, mémoire, tâches, notes, agenda, contacts, projets)")
     p.add_argument("requete")
