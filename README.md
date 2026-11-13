@@ -95,6 +95,9 @@ chmod +x setup_hermes.sh
 # Voir exactement ce qui sera téléchargé/exécuté, sans rien faire :
 ./setup_hermes.sh --dry-run
 
+# Dernières versions de chaque logiciel + vérification de compatibilité avec le projet, sans rien installer :
+./setup_hermes.sh --check
+
 # Toutes les options (--skip-keys, --skip-models, --with-vision, -y, ...) :
 ./setup_hermes.sh --help
 ```

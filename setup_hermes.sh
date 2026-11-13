@@ -13,6 +13,7 @@ fi
 REPO_DIR=$(CDPATH= cd -P "$(dirname "$0")" && pwd)
 
 DRY_RUN=0
+CHECK_ONLY=0
 ASSUME_YES=0
 SKIP_AGENT=0
 SKIP_OLLAMA=0
@@ -43,6 +44,115 @@ OLLAMA_INSTALL_SH='https://ollama.com/install.sh'
 UV_INSTALL_SH='https://astral.sh/uv/install.sh'
 UV_INSTALL_PS1='https://astral.sh/uv/install.ps1'
 
+# --- Versions : dernière release de chaque logiciel + compatibilité avec le projet ---
+# Versions minimales requises par le projet (vérifiées par --check et après installation).
+PY_MIN='3.12'            # venv projet Python 3.12 (conventions du dépôt : pas de syntaxe postérieure)
+UV_MIN='0.4.0'           # uv venv --python 3.12 + uv pip install -r requirements.txt
+OLLAMA_MIN='0.5.0'       # API /api/generate, /api/embed, /api/tags + modèles qwen2.5 / bge-m3
+WINDOWS_MIN_BUILD=22000  # Windows 11 (build 22000+)
+
+UV_REPO='astral-sh/uv'
+OLLAMA_REPO='ollama/ollama'
+HERMES_REPO='NousResearch/hermes-agent'
+
+# Dernières releases résolues à l'exécution (vide = échec de résolution -> canal par défaut)
+UV_TAG=''
+OLLAMA_TAG=''
+HERMES_TAG=''
+
+http_get() {
+    # Point unique pour les appels HTTP (surchargeable dans les tests).
+    curl -fsSL --max-time 15 "$1"
+}
+
+latest_release_tag() {
+    # latest_release_tag <owner/repo> -> tag de la dernière release (ex. v0.9.9), vide si échec
+    _json=$(http_get "https://api.github.com/repos/$1/releases/latest" 2>/dev/null) || return 1
+    [ -n "$_json" ] || return 1
+    printf '%s' "$_json" | grep -o '"tag_name"[[:space:]]*:[[:space:]]*"[^"]*"' | head -n 1 | sed 's/.*"\([^"]*\)"$/\1/'
+}
+
+ver_ge() {
+    # ver_ge <version> <min> -> 0 si version >= min (comparaison sémver simplifiée, POSIX)
+    _va=$(printf '%s' "$1" | sed -e 's/^v//' -e 's/[^0-9.].*$//' -e 's/\.$//')
+    _vb=$(printf '%s' "$2" | sed -e 's/^v//' -e 's/[^0-9.].*$//' -e 's/\.$//')
+    _oa="$_va"; _ob="$_vb"
+    while [ -n "$_oa" ] || [ -n "$_ob" ]; do
+        _fa=${_oa%%.*}; if [ "$_oa" = "$_fa" ]; then _oa=''; else _oa=${_oa#*.}; fi
+        _fb=${_ob%%.*}; if [ "$_ob" = "$_fb" ]; then _ob=''; else _ob=${_ob#*.}; fi
+        _fa=$(printf '%s' "$_fa" | tr -cd '0-9'); _fb=$(printf '%s' "$_fb" | tr -cd '0-9')
+        [ -z "$_fa" ] && _fa=0
+        [ -z "$_fb" ] && _fb=0
+        [ "$_fa" -gt "$_fb" ] && return 0
+        [ "$_fa" -lt "$_fb" ] && return 1
+    done
+    return 0
+}
+
+tool_version() {
+    # tool_version <commande> -> première version trouvée dans "<commande> --version", vide sinon
+    "$1" --version 2>/dev/null | head -n 1 | grep -o '[0-9][0-9.]*' | head -n 1
+}
+
+resolve_latest_tags() {
+    UV_TAG=$(latest_release_tag "$UV_REPO" 2>/dev/null) || UV_TAG=''
+    OLLAMA_TAG=$(latest_release_tag "$OLLAMA_REPO" 2>/dev/null) || OLLAMA_TAG=''
+    HERMES_TAG=$(latest_release_tag "$HERMES_REPO" 2>/dev/null) || HERMES_TAG=''
+}
+
+check_tool_compat() {
+    # check_tool_compat <label> <commande> <version> <min> : OK/ERREUR + FAILED si sous le min
+    _label="$1"; _cmd="$2"; _ver="$3"; _min="$4"
+    if [ -z "$_ver" ]; then
+        warn "$_label : version inconnue (commande $_cmd absente ou muette) — non vérifié"
+        return 0
+    fi
+    if ver_ge "$_ver" "$_min"; then
+        ok "$_label $_ver >= $_min (compatible projet)"
+    else
+        err "$_label $_ver < $_min requis par le projet — mettez à jour $_cmd"
+        FAILED=1
+    fi
+}
+
+step_versions() {
+    step "Versions : dernières releases connues + compatibilité avec le projet"
+    if [ -n "$UV_TAG" ]; then
+        say "  uv       : dernière release $UV_TAG (min $UV_MIN)"
+        check_tool_compat uv uv "$UV_TAG" "$UV_MIN"
+    else
+        warn "  uv       : dernière release inconnue (API GitHub ?) — install.sh (canal latest) puis vérif post-install"
+    fi
+    if [ -n "$OLLAMA_TAG" ]; then
+        say "  ollama   : dernière release $OLLAMA_TAG (min $OLLAMA_MIN)"
+        check_tool_compat ollama ollama "$OLLAMA_TAG" "$OLLAMA_MIN"
+    else
+        warn "  ollama   : dernière release inconnue — installateur latest puis vérif post-install"
+    fi
+    if [ -n "$HERMES_TAG" ]; then
+        say "  hermes   : dernière release $HERMES_TAG (installateur épinglé sur ce tag)"
+    else
+        warn "  hermes   : dernière release inconnue — repli sur la branche main"
+    fi
+    if command -v python3 >/dev/null 2>&1; then
+        check_tool_compat python3 python3 "$(tool_version python3)" "$PY_MIN"
+    else
+        say "  python3  : absent — uv installera Python $PY_MIN dans le venv projet"
+    fi
+    if command -v uv >/dev/null 2>&1; then check_tool_compat uv uv "$(tool_version uv)" "$UV_MIN"; fi
+    if command -v ollama >/dev/null 2>&1; then check_tool_compat ollama ollama "$(tool_version ollama)" "$OLLAMA_MIN"; fi
+    if [ "$IS_WINDOWS" -eq 1 ]; then
+        _wv=$(cmd.exe //c ver 2>/dev/null | grep -o '[0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*' | head -n 1)
+        _wb=${_wv##*.}
+        if [ -n "$_wb" ] && [ "$_wb" -ge "$WINDOWS_MIN_BUILD" ]; then
+            ok "Windows build $_wb >= $WINDOWS_MIN_BUILD (Windows 11)"
+        else
+            err "Windows build '${_wb:-inconnu}' < $WINDOWS_MIN_BUILD : Windows 11 requis par le projet"
+            FAILED=1
+        fi
+    fi
+}
+
 say()  { printf '%s\n' "$*"; }
 ok()   { printf '%s[OK]%s %s\n' "$C_G" "$C_N" "$*"; }
 warn() { printf '%s[!!]%s %s\n' "$C_Y" "$C_N" "$*"; }
@@ -67,6 +177,8 @@ Usage :
 Options :
   -y, --yes          mode non interactif (conserve les clés existantes)
       --dry-run      affiche les actions sans rien exécuter
+      --check        résout les dernières releases de chaque logiciel et vérifie
+                     leur compatibilité avec le projet, sans rien installer
       --skip-agent   ne pas installer l'agent Hermes
       --skip-ollama  ne pas installer ni démarrer Ollama
       --skip-models  ne pas télécharger les modèles Ollama
@@ -168,8 +280,9 @@ step_prereqs() {
     if command -v curl >/dev/null 2>&1; then ok "curl : $(curl --version | head -n 1)"; else err "curl est requis"; FAILED=1; fi
     if command -v python3 >/dev/null 2>&1; then
         ok "python3 : $(python3 --version 2>&1)"
+        check_tool_compat python3 python3 "$(tool_version python3)" "$PY_MIN"
     else
-        warn "python3 introuvable — uv installera Python 3.12 dans le venv projet"
+        warn "python3 introuvable — uv installera Python $PY_MIN dans le venv projet"
     fi
 }
 
@@ -180,17 +293,30 @@ step_uv() {
         ok "uv déjà installé : $(uv --version 2>/dev/null)"
         return 0
     fi
-    say "Installation de uv..."
-    if [ "$IS_WINDOWS" -eq 1 ]; then
-        run powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "irm $UV_INSTALL_PS1 | iex"
+    if [ -n "$UV_TAG" ]; then
+        say "Installation de uv $UV_TAG (dernière release résolue)..."
     else
-        pipe "curl -LsSf --proto '=https' --tlsv1.2 $UV_INSTALL_SH | sh"
+        say "Installation de uv (canal latest)..."
+    fi
+    if [ "$IS_WINDOWS" -eq 1 ]; then
+        if [ -n "$UV_TAG" ]; then
+            run powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "irm $UV_INSTALL_PS1 | iex -Version $UV_TAG" || run powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "irm $UV_INSTALL_PS1 | iex"
+        else
+            run powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "irm $UV_INSTALL_PS1 | iex"
+        fi
+    else
+        if [ -n "$UV_TAG" ]; then
+            pipe "curl -LsSf --proto '=https' --tlsv1.2 $UV_INSTALL_SH | sh -s -- --version $UV_TAG" || pipe "curl -LsSf --proto '=https' --tlsv1.2 $UV_INSTALL_SH | sh"
+        else
+            pipe "curl -LsSf --proto '=https' --tlsv1.2 $UV_INSTALL_SH | sh"
+        fi
     fi
     export PATH="$HOME/.local/bin:$PATH"
     if [ "$DRY_RUN" -eq 1 ]; then
         ok "uv serait installé (dry-run)"
     elif command -v uv >/dev/null 2>&1; then
         ok "uv installé : $(uv --version 2>/dev/null)"
+        check_tool_compat uv uv "$(tool_version uv)" "$UV_MIN"
     else
         err "uv introuvable après installation — ajoutez $HOME/.local/bin au PATH"
         FAILED=1
@@ -205,6 +331,13 @@ step_agent() {
         ok "Hermes déjà installé : $(hermes --version 2>/dev/null | head -n 1)"
         AGENT_OK=1
         return 0
+    fi
+    if [ -n "$HERMES_TAG" ]; then
+        HERMES_INSTALL_SH="https://raw.githubusercontent.com/${HERMES_REPO}/${HERMES_TAG}/scripts/install.sh"
+        HERMES_INSTALL_PS1="https://raw.githubusercontent.com/${HERMES_REPO}/${HERMES_TAG}/scripts/install.ps1"
+        say "Agent Hermes : dernière release $HERMES_TAG — installateur épinglé sur ce tag (et non plus sur la branche main)."
+    else
+        warn "Dernière release Hermes non résolue — repli sur la branche main."
     fi
     say "Téléchargement et installation de l'agent Hermes (environnement isolé, séparé du venv projet)..."
     run mkdir -p "$HERMES_HOME"
@@ -223,6 +356,7 @@ step_agent() {
         AGENT_OK=1
     elif command -v hermes >/dev/null 2>&1; then
         ok "Hermes installé : $(hermes --version 2>/dev/null | head -n 1)"
+        say "  (release visée : ${HERMES_TAG:-main})"
         AGENT_OK=1
     else
         err "La commande 'hermes' est introuvable — relancez ce script dans un nouveau terminal (le PATH a changé)"
@@ -241,6 +375,7 @@ step_ollama() {
     fi
     if command -v ollama >/dev/null 2>&1; then
         ok "Ollama déjà installé : $(ollama --version 2>/dev/null)"
+        check_tool_compat ollama ollama "$(tool_version ollama)" "$OLLAMA_MIN"
     else
         say "Installation d'Ollama..."
         if [ "$IS_WINDOWS" -eq 1 ]; then
@@ -262,6 +397,8 @@ step_ollama() {
             ok "Ollama serait installé (dry-run)"
         elif command -v ollama >/dev/null 2>&1; then
             ok "Ollama installé : $(ollama --version 2>/dev/null)"
+            [ -n "$OLLAMA_TAG" ] && say "  (dernière release connue : $OLLAMA_TAG)"
+            check_tool_compat ollama ollama "$(tool_version ollama)" "$OLLAMA_MIN"
         else
             err "Ollama n'a pas pu être installé automatiquement"
             FAILED=1
@@ -326,6 +463,7 @@ step_venv() {
         REPO_FOR_PY="$REPO_DIR"
         if [ "$IS_WINDOWS" -eq 1 ] && command -v cygpath >/dev/null 2>&1; then REPO_FOR_PY=$(cygpath -w "$REPO_DIR"); fi
         if [ -x "$VENV_PY" ]; then
+            check_tool_compat "venv python" "$VENV_PY" "$(tool_version "$VENV_PY")" "$PY_MIN"
             if "$VENV_PY" -c "import sys; sys.path.insert(0, r'$REPO_FOR_PY'); import config" 2>/dev/null; then
                 ok "Module config importable avec le venv projet"
             else
@@ -529,6 +667,7 @@ main() {
         case "$1" in
             -y|--yes)       ASSUME_YES=1 ;;
             --dry-run)      DRY_RUN=1 ;;
+            --check)        CHECK_ONLY=1 ;;
             --skip-agent)   SKIP_AGENT=1 ;;
             --skip-ollama)  SKIP_OLLAMA=1 ;;
             --skip-models)  SKIP_MODELS=1 ;;
@@ -551,6 +690,17 @@ main() {
     if [ "$DRY_RUN" -eq 1 ]; then warn "MODE DRY-RUN : aucune action ne sera exécutée"; fi
 
     step_prereqs
+    resolve_latest_tags
+    step_versions
+    if [ "$CHECK_ONLY" -eq 1 ]; then
+        if [ "$FAILED" -eq 0 ]; then
+            ok "Compatibilité vérifiée — rien n'a été installé (--check)."
+            exit 0
+        else
+            err "Compatibilité NON vérifiée — corrigez les points ci-dessus."
+            exit 1
+        fi
+    fi
     step_uv
     step_agent
     step_ollama

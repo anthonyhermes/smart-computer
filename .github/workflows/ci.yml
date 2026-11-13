@@ -34,6 +34,7 @@ jobs:
         run: |
           bash -n install.sh
           bash -n verify.sh
+          bash -n setup_hermes.sh
       - name: Smoke tests (cache JSON, gate API opt-in, bridge, workflow)
         shell: bash
         run: python tests/smoke_test.py
