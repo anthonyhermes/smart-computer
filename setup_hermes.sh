@@ -15,6 +15,13 @@ REPO_DIR=$(CDPATH= cd -P "$(dirname "$0")" && pwd)
 DRY_RUN=0
 CHECK_ONLY=0
 ASSUME_YES=0
+UI=0            # 1 = fenêtre TUI avec barre de progression par tâche
+UI_FORCE=0
+UI_OFF=0
+UI_LINES=0
+UI_TASKS=""
+UI_LOG=""
+LOG_LAST=""
 SKIP_AGENT=0
 SKIP_OLLAMA=0
 SKIP_MODELS=0
@@ -116,6 +123,7 @@ check_tool_compat() {
 }
 
 step_versions() {
+    resolve_latest_tags
     step "Versions : dernières releases connues + compatibilité avec le projet"
     if [ -n "$UV_TAG" ]; then
         say "  uv       : dernière release $UV_TAG (min $UV_MIN)"
@@ -153,11 +161,101 @@ step_versions() {
     fi
 }
 
-say()  { printf '%s\n' "$*"; }
-ok()   { printf '%s[OK]%s %s\n' "$C_G" "$C_N" "$*"; }
-warn() { printf '%s[!!]%s %s\n' "$C_Y" "$C_N" "$*"; }
-err()  { printf '%s[ERREUR]%s %s\n' "$C_R" "$C_N" "$*" >&2; }
-step() { printf '\n%s== %s ==%s\n' "$C_B" "$*" "$C_N"; }
+say()  { if [ "$UI" -eq 1 ]; then printf '%s\n' "$*" >>"$UI_LOG"; LOG_LAST="$*"; else printf '%s\n' "$*"; fi; }
+ok()   { if [ "$UI" -eq 1 ]; then printf '[OK] %s\n' "$*" >>"$UI_LOG"; LOG_LAST="[OK] $*"; else printf '%s[OK]%s %s\n' "$C_G" "$C_N" "$*"; fi; }
+warn() { if [ "$UI" -eq 1 ]; then printf '[!!] %s\n' "$*" >>"$UI_LOG"; LOG_LAST="[!!] $*"; else printf '%s[!!]%s %s\n' "$C_Y" "$C_N" "$*"; fi; }
+err()  {
+    printf '%s[ERREUR]%s %s\n' "$C_R" "$C_N" "$*" >&2
+    if [ "$UI" -eq 1 ]; then printf '[ERREUR] %s\n' "$*" >>"$UI_LOG"; LOG_LAST="[ERREUR] $*"; fi
+}
+step() {
+    if [ "$UI" -eq 1 ]; then
+        printf '== %s ==\n' "$*" >>"$UI_LOG"; LOG_LAST="== $* =="; ui_render
+    else
+        printf '\n%s== %s ==%s\n' "$C_B" "$*" "$C_N"
+    fi
+}
+
+# --- Fenêtre TUI : barre de progression par tâche (ANSI, POSIX, sans dépendance) ---
+t_get() { eval "printf '%s' \"\${T_$1_$2:-}\""; }
+t_set() { eval "T_$1_$2=\"\$3\""; }
+
+bar_str() { # barre 20 cases : bar_str <pct>
+    _p=$1; [ "$_p" -gt 100 ] && _p=100; [ "$_p" -lt 0 ] && _p=0
+    _f=$(( _p * 20 / 100 )); _e=$(( 20 - _f ))
+    _s='['; _i=0
+    while [ "$_i" -lt "$_f" ]; do _s="${_s}#"; _i=$((_i+1)); done
+    _i=0
+    while [ "$_i" -lt "$_e" ]; do _s="${_s}-"; _i=$((_i+1)); done
+    printf '%s]' "$_s"
+}
+
+ui_register() { # ui_register <id> <nom>
+    UI_TASKS="$UI_TASKS $1"
+    t_set "$1" NAME "$2"; t_set "$1" PCT 0; t_set "$1" STATE pend
+}
+
+ui_init() {
+    [ "$UI" -eq 1 ] || return 0
+    UI_LOG=$(mktemp "${TMPDIR:-/tmp}/setup_hermes_ui.XXXXXX")
+    ui_register prereq   "Prerequis"
+    ui_register versions "Versions & compat"
+    ui_register uv       "uv"
+    ui_register agent    "Agent Hermes"
+    ui_register ollama   "Ollama"
+    ui_register models   "Modeles Ollama"
+    ui_register venv     "Venv Python 3.12"
+    ui_register dirs     "Dossiers pro/prive"
+    ui_register methodo  "Methodologie"
+    ui_register keys     "Cles API"
+    ui_register verify   "Verification"
+    UI_LINES=0
+    ui_render
+}
+
+ui_begin() { [ "$UI" -eq 1 ] || return 0; t_set "$1" STATE run; t_set "$1" PCT 1; ui_render; }
+ui_end()   { [ "$UI" -eq 1 ] || return 0; t_set "$1" STATE ok;  t_set "$1" PCT 100; ui_render; }
+ui_fail()  { [ "$UI" -eq 1 ] || return 0; t_set "$1" STATE fail; ui_render; }
+ui_sub()   { # ui_sub <tâche> <fait> <total> : progression intra-tâche
+    [ "$UI" -eq 1 ] || return 0
+    if [ "$3" -gt 0 ]; then t_set "$1" PCT $(( $2 * 100 / $3 )); fi
+    ui_render
+}
+
+ui_render() {
+    [ "$UI" -eq 1 ] || return 0
+    if [ "$UI_LINES" -gt 0 ]; then printf '\033[%dA' "$UI_LINES"; fi
+    _n=0; _sum=0
+    for _t in $UI_TASKS; do _n=$((_n+1)); _sum=$((_sum + $(t_get "$_t" PCT))); done
+    if [ "$_n" -gt 0 ]; then _all=$((_sum/_n)); else _all=0; fi
+    _W=60
+    _bd="+$(printf '%*s' $((_W-2)) '' | tr ' ' '-')+"
+    _line() {
+        _c="$1"; _pad=$(( _W - 2 - ${#_c} )); [ "$_pad" -lt 0 ] && _pad=0
+        printf '|%s%*s|\n' "$_c" "$_pad" ''
+    }
+    _act=$(tail -n 1 "$UI_LOG" 2>/dev/null)
+    printf '%s\n' "$_bd"
+    _line "  Hermes Local - installation"
+    _line "  Global  $(bar_str "$_all") ${_all}%"
+    _line "  $(printf '%*s' $((_W-6)) '' | tr ' ' '-')"
+    for _t in $UI_TASKS; do
+        _p=$(t_get "$_t" PCT); _st=$(t_get "$_t" STATE)
+        case "$_st" in ok) _m='OK';; run) _m='>>';; fail) _m='XX';; *) _m='--';; esac
+        _line "  ${_m} $(printf '%-20.20s' "$(t_get "$_t" NAME)") $(bar_str "$_p") ${_p}%"
+    done
+    _line "  $(printf '%*s' $((_W-6)) '' | tr ' ' '-')"
+    _line "  activite: $(printf '%-40.40s' "${_act:-...}")"
+    printf '%s\n' "$_bd"
+    UI_LINES=$(( _n + 7 ))
+}
+
+run_step() { # run_step <id-tâche> <fonction-étape>
+    _id="$1"; _fn="$2"; _before=$FAILED
+    ui_begin "$_id"
+    "$_fn"
+    if [ "$FAILED" -gt "$_before" ]; then ui_fail "$_id"; else ui_end "$_id"; fi
+}
 
 usage() {
     cat <<'USAGE'
@@ -179,6 +277,8 @@ Options :
       --dry-run      affiche les actions sans rien exécuter
       --check        résout les dernières releases de chaque logiciel et vérifie
                      leur compatibilité avec le projet, sans rien installer
+      --progress     force la fenêtre de progression (barre par tâche), même sans TTY
+      --no-progress  désactive la fenêtre de progression (logs texte seuls)
       --skip-agent   ne pas installer l'agent Hermes
       --skip-ollama  ne pas installer ni démarrer Ollama
       --skip-models  ne pas télécharger les modèles Ollama
@@ -199,7 +299,13 @@ USAGE
 
 run() {
     if [ "$DRY_RUN" -eq 1 ]; then
-        printf '%s[dry-run]%s %s\n' "$C_Y" "$C_N" "$*"
+        if [ "$UI" -eq 1 ]; then
+            printf '[dry-run] %s\n' "$*" >>"$UI_LOG"; LOG_LAST="[dry-run] $*"; ui_render
+        else
+            printf '%s[dry-run]%s %s\n' "$C_Y" "$C_N" "$*"
+        fi
+    elif [ "$UI" -eq 1 ]; then
+        "$@" >>"$UI_LOG" 2>&1
     else
         "$@"
     fi
@@ -207,7 +313,13 @@ run() {
 
 pipe() {
     if [ "$DRY_RUN" -eq 1 ]; then
-        printf '%s[dry-run]%s sh -c %s\n' "$C_Y" "$C_N" "'$1'"
+        if [ "$UI" -eq 1 ]; then
+            printf '[dry-run] sh -c %s\n' "'$1'" >>"$UI_LOG"; LOG_LAST="[dry-run] $1"; ui_render
+        else
+            printf '%s[dry-run]%s sh -c %s\n' "$C_Y" "$C_N" "'$1'"
+        fi
+    elif [ "$UI" -eq 1 ]; then
+        sh -c "$1" >>"$UI_LOG" 2>&1
     else
         sh -c "$1"
     fi
@@ -443,7 +555,11 @@ step_models() {
         for _m in $_models; do say "  ollama pull $_m"; done
         return 0
     fi
+    _total=0; for _x in $_models; do _total=$((_total+1)); done
+    _i=0
     for _m in $_models; do
+        _i=$((_i+1))
+        ui_sub models "$_i" "$_total"
         if model_present "$_m"; then
             ok "$_m déjà présent"
         else
@@ -457,7 +573,9 @@ step_venv() {
     step "6/8 Environnement virtuel projet (Python 3.12, isolé de l'interpréteur Hermes)"
     if [ "$SKIP_VENV" -eq 1 ]; then say "Création du venv ignorée (--skip-venv)."; return 0; fi
     run uv venv "$VENV_DIR" --python 3.12 || { err "Échec de la création du venv $VENV_DIR"; FAILED=1; return 1; }
+    ui_sub venv 1 2
     run env VIRTUAL_ENV="$VENV_DIR" uv pip install -r "$REPO_DIR/requirements.txt" || { err "Échec de l'installation des dépendances"; FAILED=1; }
+    ui_sub venv 2 2
     if [ "$DRY_RUN" -eq 0 ]; then
         if [ "$IS_WINDOWS" -eq 1 ]; then VENV_PY="$VENV_DIR/Scripts/python.exe"; else VENV_PY="$VENV_DIR/bin/python"; fi
         REPO_FOR_PY="$REPO_DIR"
@@ -561,7 +679,7 @@ step_verify() {
     if [ ! -f "$REPO_DIR/verify.sh" ]; then return 0; fi
     if ! command -v bash >/dev/null 2>&1; then warn "bash introuvable — verify.sh non exécuté"; return 0; fi
     if ask_yn "Exécuter ./verify.sh pour valider l'installation (modules, pipelines, Ollama) ?" o; then
-        bash "$REPO_DIR/verify.sh" || warn "verify.sh a signalé des points à corriger — voir le détail ci-dessus"
+        run bash "$REPO_DIR/verify.sh" || warn "verify.sh a signalé des points à corriger — voir le détail ci-dessus"
     fi
 }
 
@@ -630,7 +748,7 @@ step_keys() {
     say "Pour charger ces clés dans le shell courant :"
     say "  set -a; . $ENV_FILE; set +a"
     say ""
-    if [ "$AGENT_OK" -eq 1 ]; then
+    if [ "$AGENT_OK" -eq 1 ] && [ "$UI" -eq 0 ]; then
         if ask_yn "Lancer maintenant 'hermes setup' pour choisir le provider et le modèle par défaut ?" n; then
             if [ "$DRY_RUN" -eq 1 ]; then
                 printf '%s[dry-run]%s hermes setup\n' "$C_Y" "$C_N"
@@ -642,6 +760,14 @@ step_keys() {
 }
 
 step_summary() {
+    if [ "$UI" -eq 1 ]; then
+        ui_render
+        UI=0
+        printf '\n'
+        if [ "$FAILED" -ne 0 ] && [ -n "$UI_LOG" ] && [ -f "$UI_LOG" ]; then
+            say "Journal détaillé conservé : $UI_LOG"
+        fi
+    fi
     step "Récapitulatif"
     if [ "$AGENT_OK" -eq 1 ]; then say "Agent Hermes : installé"; else say "Agent Hermes : non installé"; fi
     if [ "$IS_WINDOWS" -eq 1 ]; then _act="$VENV_DIR/Scripts/activate"; else _act="$VENV_DIR/bin/activate"; fi
@@ -668,6 +794,8 @@ main() {
             -y|--yes)       ASSUME_YES=1 ;;
             --dry-run)      DRY_RUN=1 ;;
             --check)        CHECK_ONLY=1 ;;
+            --progress)     UI_FORCE=1 ;;
+            --no-progress)  UI_OFF=1 ;;
             --skip-agent)   SKIP_AGENT=1 ;;
             --skip-ollama)  SKIP_OLLAMA=1 ;;
             --skip-models)  SKIP_MODELS=1 ;;
@@ -682,16 +810,26 @@ main() {
 
     export PATH="$HOME/.local/bin:$PATH"
 
-    printf '\n%s==========================================%s\n' "$C_B" "$C_N"
-    printf '%s   Hermes Local — lanceur tout-en-un%s\n' "$C_B" "$C_N"
-    printf '%s==========================================%s\n\n' "$C_B" "$C_N"
+    if [ "${SETUP_HERMES_UI:-0}" = "1" ]; then
+        UI=1
+    elif [ "$UI_FORCE" -eq 1 ]; then
+        UI=1
+    elif [ "$UI_OFF" -eq 0 ] && [ -t 1 ] && [ "$DRY_RUN" -eq 0 ]; then
+        UI=1
+    fi
+    ui_init
+
+    if [ "$UI" -eq 0 ]; then
+        printf '\n%s==========================================%s\n' "$C_B" "$C_N"
+        printf '%s   Hermes Local — lanceur tout-en-un%s\n' "$C_B" "$C_N"
+        printf '%s==========================================%s\n\n' "$C_B" "$C_N"
+    fi
     say "Dépôt : $REPO_DIR"
     say "OS : $OS_KIND | config Hermes : $HERMES_HOME | données : $HERMES_BASE_DIR | venv : $VENV_DIR"
     if [ "$DRY_RUN" -eq 1 ]; then warn "MODE DRY-RUN : aucune action ne sera exécutée"; fi
 
-    step_prereqs
-    resolve_latest_tags
-    step_versions
+    run_step prereq step_prereqs
+    run_step versions step_versions
     if [ "$CHECK_ONLY" -eq 1 ]; then
         if [ "$FAILED" -eq 0 ]; then
             ok "Compatibilité vérifiée — rien n'a été installé (--check)."
@@ -701,18 +839,23 @@ main() {
             exit 1
         fi
     fi
-    step_uv
-    step_agent
-    step_ollama
-    step_models
-    step_venv
-    step_dirs
-    step_methodo
-    step_keys
-    step_verify
-    step_summary
+    run_step uv step_uv
+    run_step agent step_agent
+    run_step ollama step_ollama
+    run_step models step_models
+    run_step venv step_venv
+    run_step dirs step_dirs
+    run_step methodo step_methodo
+    run_step keys step_keys
+    run_step verify step_verify
+    run_step summary step_summary
 
-    if [ "$FAILED" -eq 0 ]; then exit 0; else exit 1; fi
+    if [ "$FAILED" -eq 0 ]; then
+        if [ -n "$UI_LOG" ] && [ -f "$UI_LOG" ]; then rm -f "$UI_LOG"; fi
+        exit 0
+    else
+        exit 1
+    fi
 }
 
 if [ "${0##*/}" = "setup_hermes.sh" ]; then

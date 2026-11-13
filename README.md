@@ -98,6 +98,11 @@ chmod +x setup_hermes.sh
 # Dernières versions de chaque logiciel + vérification de compatibilité avec le projet, sans rien installer :
 ./setup_hermes.sh --check
 
+# Sur un terminal, l'installation s'affiche dans une fenêtre avec une barre de
+# progression par tâche (+ barre globale) ; --no-progress revient aux logs texte :
+./setup_hermes.sh            # fenêtre TUI automatique si TTY
+./setup_hermes.sh --no-progress   # logs texte seuls
+
 # Toutes les options (--skip-keys, --skip-models, --with-vision, -y, ...) :
 ./setup_hermes.sh --help
 ```
