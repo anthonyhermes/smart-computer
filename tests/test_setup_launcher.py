@@ -35,7 +35,7 @@ exit 0
 """
 
 
-def _run_launcher(tmp_path, args, uv_tag="v0.9.9", ollama_tag="v0.99.0", hermes_tag="v0.51.0"):
+def _run_launcher(tmp_path, args, uv_tag="v0.9.9", ollama_tag="v0.99.0", hermes_tag="v0.51.0", ui=None):
     stub_bin = tmp_path / "bin"
     stub_bin.mkdir(exist_ok=True)
     curl = stub_bin / "curl"
@@ -48,6 +48,9 @@ def _run_launcher(tmp_path, args, uv_tag="v0.9.9", ollama_tag="v0.99.0", hermes_
     env["STUB_OLLAMA_TAG"] = ollama_tag
     env["STUB_HERMES_TAG"] = hermes_tag
     env.pop("MISTRAL_API_KEY", None)
+    env.pop("SETUP_HERMES_UI", None)
+    if ui is not None:
+        env["SETUP_HERMES_UI"] = ui
     return subprocess.run(
         ["sh", str(SCRIPT), *args],
         capture_output=True, text=True, cwd=ROOT, env=env, timeout=60,
@@ -94,6 +97,37 @@ def test_launcher_dry_run_installs_nothing(tmp_path):
     assert "[dry-run]" in out
     assert "MODE DRY-RUN" in out
     assert not (home / ".hermes_local").exists()
+
+
+def test_launcher_ui_window_progress(tmp_path):
+    r = _run_launcher(tmp_path, ["--dry-run", "-y", "--skip-keys"], ui="1")
+    out = r.stdout + r.stderr
+    assert r.returncode == 0, out
+    assert "+--" in out                      # bordure de la fenêtre
+    assert "Global" in out                   # barre globale
+    for name in ["Prerequis", "Versions", "uv", "Agent Hermes", "Ollama",
+                 "Modeles", "Venv", "Dossiers", "Methodologie", "Verification"]:
+        assert name in out, (name, out)      # une barre par tâche
+    assert "100%" in out                     # tâches terminées à 100%
+    assert "[####" in out                    # barres remplies
+    assert "activite:" in out                # ligne d'activité
+
+
+def test_launcher_no_window_when_not_tty(tmp_path):
+    r = _run_launcher(tmp_path, ["--dry-run", "-y", "--skip-keys"])
+    assert r.returncode == 0, r.stderr
+    assert "+--" not in r.stdout and "Global" not in r.stdout
+    assert "[dry-run]" in r.stdout           # mode texte classique
+
+
+def test_launcher_bar_str():
+    probe = f'. "{SCRIPT}"; bar_str 0; echo; bar_str 50; echo; bar_str 100; echo; bar_str 250; echo'
+    r = subprocess.run(["sh", "-c", probe], capture_output=True, text=True, timeout=30)
+    lines = r.stdout.splitlines()
+    assert lines[0] == "[--------------------]"
+    assert lines[1] == "[##########----------]"
+    assert lines[2] == "[####################]"
+    assert lines[3] == "[####################]"  # borné à 100%
 
 
 def test_launcher_ver_ge():
