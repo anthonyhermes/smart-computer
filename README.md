@@ -205,7 +205,7 @@ smart-computer/
 ├── backup.py               # Sauvegarde chiffrée de ~/.hermes_local + restauration
 ├── finances.py             # Finances personnelles (transactions, budget mensuel, CSV)
 ├── habitudes.py            # Habitudes (streaks) + journal chiffré .enc
-├── veille.py               # Veille : flux RSS + signets résumés, ingestion dans la KB
+├── veille.py               # Veille : sujets internet (littérature/actus/documents + téléchargement), flux RSS + signets, ingestion KB
 ├── voix.py                 # STT (whisper local) / TTS (espeak-ng, piper) si installés
 ├── imports.py              # Import local Obsidian/Notion (Markdown), Todoist (JSON), CSV
 ├── ingestion.py            # Inbox unique (~/.hermes_local/inbox) + tri par contenu (OCR) des documents
@@ -330,6 +330,14 @@ python cli.py finances budget 2026-03 800 && python cli.py finances stats
 python cli.py habitudes add "Lecture 20 min" && python cli.py habitudes check <id> && python cli.py habitudes stats
 python cli.py journal ecrire --texte "Ma journée" && python cli.py journal list
 python cli.py veille signet --url https://exemple.fr/article --tag rag && python cli.py veille kb
+
+# Veille internet par sujets (définis à l'utilisation ; réseau sur appel explicite uniquement)
+python cli.py veille sujet add "RAG local" --requete "rag local ollama" --type litterature --type actus --type documents --flux https://exemple.fr/feed.xml
+python cli.py veille sujet list
+python cli.py veille run <id_sujet> --telecharger --resumer --kb --espace pro   # ou: veille run all
+python cli.py veille chercher "vector store sqlite" --type documents --telecharger --json
+# Les documents téléchargés vont dans ~/.hermes_local/espace_prive/veille/telechargements/<sujet>/
+# et les résultats sont dédoublonnés par URL dans ~/.hermes_local/espace_prive/veille/sujets.json
 python cli.py voix transcrire --audio reunion.wav && python cli.py voix dire --texte "Bonjour"
 
 # Divers

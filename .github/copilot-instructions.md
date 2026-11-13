@@ -35,7 +35,7 @@ Pipelines IA personnels d'Anthony Palairet avec **fallback automatique** :
 - `agenda.py` : agenda JSON + export/import iCalendar ; `projets.py` : kanban/jalons/budget ; `contacts.py` : CRM léger
 - `ner.py` : entités (regex dates/montants/emails/téls/URLs + IA locale) ; `vision.py` : modèle vision Ollama local ; `diff_docs.py` : comparaison de documents ; `generation_docs.py` : templates + export PDF (reportlab) ; `mails.py` : lecture .eml/mbox locale
 - `vault.py` : mots de passe chiffrés au repos (LocalCrypto) ; `backup.py` : sauvegarde chiffrée octet par octet + manifest SHA-256 + restauration
-- `finances.py`, `habitudes.py` (+ journal chiffré `.enc`), `veille.py` (RSS + signets -> KB), `voix.py` (whisper/espeak-ng/piper si présents), `imports.py` (Obsidian/Todoist/CSV), `dashboard.py`, `relecture.py`
+- `finances.py`, `habitudes.py` (+ journal chiffré `.enc`), `veille.py` (sujets de veille internet : littérature arXiv/Crossref, actus web+RSS, documents filetype:pdf téléchargés en local, `cli.py veille sujet add|list|rm` + `veille run|chercher` -> KB ; + RSS + signets -> KB), `voix.py` (whisper/espeak-ng/piper si présents), `imports.py` (Obsidian/Todoist/CSV), `dashboard.py`, `relecture.py`
 - `config.py` : Configuration centralisée (inclut `MASTER_KEY_FILE`)
 - `tests/` : Tests unitaires pytest (tournent sans Ollama ni ChromaDB)
 - `examples/` : Exemples concrets pour espace pro et privé

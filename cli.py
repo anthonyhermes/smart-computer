@@ -1174,7 +1174,7 @@ def cmd_journal_list(args) -> int:
 
 def _get_veille(args):
     from veille import Veille
-    return Veille(db_path=getattr(args, "db", None))
+    return Veille(db_path=getattr(args, "db", None), sujets_path=getattr(args, "sujets", None))
 
 
 def cmd_veille_flux(args) -> int:
@@ -1208,6 +1208,104 @@ def cmd_veille_rm(args) -> int:
 def cmd_veille_kb(args) -> int:
     n = _get_veille(args).ingest_kb(collection=args.collection)
     print(f"{n} signet(s) ingéré(s) dans la base '{args.collection}'.")
+    return 0
+
+
+def cmd_veille_sujet_add(args) -> int:
+    try:
+        s = _get_veille(args).ajouter_sujet(args.nom, requetes=args.requete,
+                                            types=args.type, flux=args.flux, tags=args.tag)
+    except ValueError as e:
+        print(f"Erreur : {e}", file=sys.stderr)
+        return 1
+    print(f"✓ Sujet [{s['id']}] {s['nom']} — requêtes : {', '.join(s['requetes'])}"
+          f" — types : {', '.join(s['types'])}")
+    return 0
+
+
+def cmd_veille_sujet_list(args) -> int:
+    sujets = _get_veille(args).list_sujets()
+    if args.json:
+        _print_json(sujets)
+        return 0
+    if not sujets:
+        print("Aucun sujet de veille défini (voir `veille sujet add`).")
+        return 0
+    for s in sujets:
+        print(f"[{s['id']}] {s['nom']} — types : {', '.join(s['types'])} — "
+              f"{len(s.get('resultats', []))} résultat(s), dernier run : {s.get('dernier_run') or 'jamais'}")
+        for r in s["requetes"]:
+            print(f"    requête : {r}")
+        for f in s.get("flux", []):
+            print(f"    flux : {f}")
+    return 0
+
+
+def cmd_veille_sujet_rm(args) -> int:
+    ok = _get_veille(args).supprimer_sujet(args.id)
+    print("Sujet supprimé." if ok else f"Sujet {args.id} introuvable.")
+    return 0 if ok else 1
+
+
+def _veille_collection(args) -> str:
+    espace = getattr(args, "espace", None)
+    if espace:
+        from espaces import collection_pour_espace
+        return collection_pour_espace(espace)
+    return args.collection
+
+
+def cmd_veille_run(args) -> int:
+    v = _get_veille(args)
+    ids = [s["id"] for s in v.list_sujets()] if args.sujet == "all" else [args.sujet]
+    if not ids:
+        print("Aucun sujet de veille défini (voir `veille sujet add`).", file=sys.stderr)
+        return 1
+    collection = _veille_collection(args) if args.kb else None
+    code = 0
+    for sid in ids:
+        try:
+            recap = v.executer_sujet(sid, types=args.type, max_par_type=args.max,
+                                     telecharger=args.telecharger, resumer=args.resumer,
+                                     kb_collection=collection)
+        except ValueError as e:
+            print(f"Erreur : {e}", file=sys.stderr)
+            code = 1
+            continue
+        if args.json:
+            _print_json(recap)
+        else:
+            print(f"[{recap['id']}] {recap['sujet']} : {recap['nouveaux']} nouveau(x) / "
+                  f"{recap['total']} résultat(s), {len(recap['telecharges'])} téléchargement(s), "
+                  f"{recap['kb_ingeres']} ingéré(s) KB")
+            for r in recap["resultats"]:
+                print(f"  - [{r['type']}/{r['source']}] {r['titre'][:90]} — {r['url']}")
+                if r.get("fichier"):
+                    print(f"    fichier : {r['fichier']}")
+    return code
+
+
+def cmd_veille_chercher(args) -> int:
+    try:
+        resultats = _get_veille(args).chercher(args.requete, types=args.type,
+                                              max_par_type=args.max,
+                                              telecharger=args.telecharger, resumer=args.resumer,
+                                              dossier=args.dossier)
+    except ValueError as e:
+        print(f"Erreur : {e}", file=sys.stderr)
+        return 1
+    if args.json:
+        _print_json(resultats)
+        return 0
+    if not resultats:
+        print("Aucun résultat.")
+        return 0
+    for r in resultats:
+        print(f"- [{r['type']}/{r['source']}] {r['titre'][:90]}\n  {r['url']}")
+        if r.get("fichier"):
+            print(f"  fichier : {r['fichier']}")
+        if r.get("resume"):
+            print(f"  résumé : {r['resume'][:200]}")
     return 0
 
 
@@ -1896,7 +1994,7 @@ def build_parser() -> argparse.ArgumentParser:
     j_list.add_argument("--dir")
     j_list.set_defaults(func=cmd_journal_list)
 
-    p = sub.add_parser("veille", help="Veille : flux RSS + signets résumés (réseau sur appel explicite)")
+    p = sub.add_parser("veille", help="Veille internet par sujets + flux RSS + signets (réseau sur appel explicite)")
     ve_sub = p.add_subparsers(dest="veille_cmd", required=True)
     ve_flux = ve_sub.add_parser("flux", help="Lire un flux RSS/Atom")
     ve_flux.add_argument("--url", required=True)
@@ -1922,6 +2020,62 @@ def build_parser() -> argparse.ArgumentParser:
     ve_kb.add_argument("--collection", default="hermes_veille")
     ve_kb.add_argument("--db")
     ve_kb.set_defaults(func=cmd_veille_kb)
+    ve_sujet = ve_sub.add_parser("sujet", help="Sujets de veille internet (définis à l'utilisation)")
+    ve_sujet_sub = ve_sujet.add_subparsers(dest="sujet_cmd", required=True)
+    ve_s_add = ve_sujet_sub.add_parser("add", help="Définir un sujet de veille")
+    ve_s_add.add_argument("nom")
+    ve_s_add.add_argument("--requete", action="append", required=True,
+                          help="Requête de recherche (répétable)")
+    ve_s_add.add_argument("--type", dest="type", action="append",
+                          choices=["litterature", "actus", "documents"],
+                          help="Type de veille (répétable ; défaut : les trois)")
+    ve_s_add.add_argument("--flux", action="append",
+                          help="Flux RSS/Atom pour les actualités (répétable)")
+    ve_s_add.add_argument("--tag", action="append")
+    ve_s_add.add_argument("--db")
+    ve_s_add.add_argument("--sujets", help="Chemin du fichier des sujets (défaut: config)")
+    ve_s_add.set_defaults(func=cmd_veille_sujet_add)
+    ve_s_list = ve_sujet_sub.add_parser("list", help="Lister les sujets de veille")
+    ve_s_list.add_argument("--json", action="store_true")
+    ve_s_list.add_argument("--db")
+    ve_s_list.add_argument("--sujets")
+    ve_s_list.set_defaults(func=cmd_veille_sujet_list)
+    ve_s_rm = ve_sujet_sub.add_parser("rm", help="Supprimer un sujet de veille")
+    ve_s_rm.add_argument("id")
+    ve_s_rm.add_argument("--db")
+    ve_s_rm.add_argument("--sujets")
+    ve_s_rm.set_defaults(func=cmd_veille_sujet_rm)
+    ve_run = ve_sub.add_parser("run", help="Exécuter la veille d'un sujet (réseau sur appel explicite)")
+    ve_run.add_argument("sujet", help="ID du sujet ou 'all'")
+    ve_run.add_argument("--type", action="append", choices=["litterature", "actus", "documents"],
+                        help="Limiter à certains types (répétable)")
+    ve_run.add_argument("--max", type=int, default=5,
+                        help="Résultats max par requête et par type (défaut: 5)")
+    ve_run.add_argument("--telecharger", action="store_true",
+                        help="Télécharger les documents trouvés en local")
+    ve_run.add_argument("--resumer", action="store_true",
+                        help="Résumer les pages avec l'IA locale")
+    ve_run.add_argument("--kb", action="store_true",
+                        help="Ingérer les résultats dans la base de connaissances")
+    ve_run.add_argument("--collection", default="hermes_veille")
+    ve_run.add_argument("--espace", choices=["pro", "prive"],
+                        help="Raccourci collection KB : pro=hermes_kb_pro, prive=hermes_kb_prive")
+    ve_run.add_argument("--json", action="store_true")
+    ve_run.add_argument("--db")
+    ve_run.add_argument("--sujets")
+    ve_run.set_defaults(func=cmd_veille_run)
+    ve_ch = ve_sub.add_parser("chercher", help="Recherche ponctuelle littérature/actus/documents")
+    ve_ch.add_argument("requete")
+    ve_ch.add_argument("--type", action="append", choices=["litterature", "actus", "documents"],
+                       help="Limiter à certains types (répétable ; défaut : les trois)")
+    ve_ch.add_argument("--max", type=int, default=5)
+    ve_ch.add_argument("--telecharger", action="store_true")
+    ve_ch.add_argument("--resumer", action="store_true")
+    ve_ch.add_argument("--dossier", help="Dossier de téléchargement (défaut: veille/telechargements/<requête>)")
+    ve_ch.add_argument("--json", action="store_true")
+    ve_ch.add_argument("--db")
+    ve_ch.add_argument("--sujets")
+    ve_ch.set_defaults(func=cmd_veille_chercher)
 
     p = sub.add_parser("voix", help="Dictée (STT) et synthèse vocale (TTS) locales")
     vo_sub = p.add_subparsers(dest="voix_cmd", required=True)
