@@ -107,7 +107,7 @@ Prompt utilisateur → Cache SQLite → Ollama local → API Mistral (secours) �
 ### Traduction (Nouveau)
 
 ```
-Texte source → Cache exact (SHA-256) → Cache fuzzy → Ollama local → Argos Translate → API Mistral (secours) → Mise à jour cache
+Texte source → Cache exact (SHA-256) → Cache fuzzy (par chunk, seuil 0.97, scan borné FUZZY_SCAN_LIMIT + éviction LRU FUZZY_MAX_ENTRIES) → Ollama local → Argos Translate → API Mistral (secours, opt-in) → Mise à jour cache ; documents longs découpés en chunks (~2000 car., IAManager.translate_document) ; `cli.py translate --sensible` = local-only sans cache
 ```
 
 ### Knowledge Base (RAG)

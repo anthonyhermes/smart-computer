@@ -84,8 +84,8 @@ def _skill_contacts_search(query: str) -> List[Dict[str, Any]]:
 def _skill_translate(text: str, lang: str = "en-fr") -> Dict[str, Any]:
     from ia_local import ia_manager
     from_lang, to_lang = lang.split("-")
-    traduction, source = ia_manager.translate(text, from_lang, to_lang)
-    return {"traduction": traduction, "source": source}
+    traduction, sources = ia_manager.translate_document(text, from_lang, to_lang)
+    return {"traduction": traduction, "source": ",".join(sources) if sources else "unavailable"}
 
 
 def _skill_memoire_recall(query: str, top_k: int = 5) -> List[Dict[str, Any]]:

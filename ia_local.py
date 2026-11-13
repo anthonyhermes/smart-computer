@@ -67,6 +67,11 @@ class IAConfig:
     
     # Cache flou (traduction) : réutilise une traduction si similarité >= seuil
     FUZZY_THRESHOLD = 0.97
+    # Bornes du cache flou : scan limité (entrées récentes d'abord) + éviction LRU par paire de langues
+    FUZZY_SCAN_LIMIT = 500      # nb max de lignes scannées par recherche floue
+    FUZZY_MAX_ENTRIES = 10000   # nb max d'entrées conservées par paire de langues
+    # Taille des chunks pour la traduction de documents longs
+    TRANSLATION_CHUNK_SIZE = 2000
     
     @classmethod
     def load_from_env(cls):
@@ -82,6 +87,12 @@ class IAConfig:
             cls.LOCAL_ONLY = True
         if os.environ.get("HERMES_ALLOW_API_FALLBACK"):
             cls.ALLOW_API_FALLBACK = os.environ["HERMES_ALLOW_API_FALLBACK"].lower() in ("1", "true", "yes", "on")
+        for _name in ("FUZZY_SCAN_LIMIT", "FUZZY_MAX_ENTRIES", "TRANSLATION_CHUNK_SIZE"):
+            if os.environ.get(_name):
+                try:
+                    setattr(cls, _name, int(os.environ[_name]))
+                except ValueError:
+                    logger.warning(f"{_name}={os.environ[_name]!r} invalide : valeur par défaut conservée")
         cls._warn_if_remote_ollama()
     
     @classmethod
@@ -138,7 +149,7 @@ class IACache:
                 )
             """)
             
-            # Table pour le cache fuzzy (traduction)
+            # Table pour le cache flou (traduction)
             cursor.execute("""
                 CREATE TABLE IF NOT EXISTS fuzzy_cache (
                     lang_pair TEXT,
@@ -146,9 +157,15 @@ class IACache:
                     source_text TEXT,
                     target_text TEXT,
                     similarity REAL,
+                    timestamp REAL,
                     PRIMARY KEY (lang_pair, source_hash)
                 )
             """)
+            cursor.execute("CREATE INDEX IF NOT EXISTS idx_fuzzy_lang ON fuzzy_cache(lang_pair)")
+            # Migration : anciennes bases sans colonne timestamp
+            cols = {row[1] for row in cursor.execute("PRAGMA table_info(fuzzy_cache)").fetchall()}
+            if "timestamp" not in cols:
+                cursor.execute("ALTER TABLE fuzzy_cache ADD COLUMN timestamp REAL")
         
         # Restreindre les permissions (POSIX) : le cache contient des prompts potentiellement sensibles
         if os.name == "posix":
@@ -239,17 +256,26 @@ class IACache:
         """Recherche floue dans le cache de traduction.
 
         Retourne (target_text, similarité) du meilleur candidat si >= threshold,
-        sinon None.
+        sinon None. Scan borné (entrées les plus récentes d'abord, LIMIT
+        FUZZY_SCAN_LIMIT) avec pré-filtre sur la longueur : on a toujours
+        ratio <= 2*min(n,m)/(n+m), donc les entrées dont la longueur rend le
+        seuil inatteignable sont sautées sans appel à SequenceMatcher.
         """
         threshold = IAConfig.FUZZY_THRESHOLD if threshold is None else threshold
+        limit = max(1, IAConfig.FUZZY_SCAN_LIMIT)
+        n = len(source_text)
         with sqlite3.connect(self.db_path) as conn:
             cursor = conn.cursor()
             cursor.execute(
-                "SELECT source_text, target_text FROM fuzzy_cache WHERE lang_pair = ?",
-                (lang_pair,)
+                "SELECT source_text, target_text FROM fuzzy_cache "
+                "WHERE lang_pair = ? ORDER BY rowid DESC LIMIT ?",
+                (lang_pair, limit)
             )
             best = None
             for src, tgt in cursor.fetchall():
+                m = len(src)
+                if n + m == 0 or 2.0 * min(n, m) / (n + m) < threshold:
+                    continue
                 ratio = difflib.SequenceMatcher(None, source_text, src).ratio()
                 if ratio >= threshold and (best is None or ratio > best[1]):
                     best = (tgt, ratio)
@@ -257,20 +283,35 @@ class IACache:
 
     def set_fuzzy(self, lang_pair: str, source_text: str, target_text: str,
                   similarity: float = 1.0):
-        """Stocke une paire source -> traduction dans le cache flou."""
+        """Stocke une paire source -> traduction dans le cache flou.
+
+        Écrit un timestamp et évince les entrées les plus anciennes
+        au-delà de FUZZY_MAX_ENTRIES par paire de langues (LRU).
+        """
         with sqlite3.connect(self.db_path) as conn:
             cursor = conn.cursor()
             cursor.execute("""
                 INSERT OR REPLACE INTO fuzzy_cache
-                (lang_pair, source_hash, source_text, target_text, similarity)
-                VALUES (?, ?, ?, ?, ?)
+                (lang_pair, source_hash, source_text, target_text, similarity, timestamp)
+                VALUES (?, ?, ?, ?, ?, ?)
             """, (
                 lang_pair,
                 self._hash_text(source_text),
                 source_text,
                 target_text,
-                similarity
+                similarity,
+                time.time()
             ))
+            max_entries = max(1, IAConfig.FUZZY_MAX_ENTRIES)
+            cursor.execute("SELECT COUNT(*) FROM fuzzy_cache WHERE lang_pair = ?", (lang_pair,))
+            excess = cursor.fetchone()[0] - max_entries
+            if excess > 0:
+                cursor.execute("""
+                    DELETE FROM fuzzy_cache WHERE lang_pair = ? AND source_hash IN (
+                        SELECT source_hash FROM fuzzy_cache WHERE lang_pair = ?
+                        ORDER BY timestamp ASC, rowid ASC LIMIT ?
+                    )
+                """, (lang_pair, lang_pair, excess))
             conn.commit()
 
     @staticmethod
@@ -789,7 +830,72 @@ class IAManager:
                 return result, "mistral"
         
         return None, "unavailable"
-    
+
+    @staticmethod
+    def chunk_text(text: str, chunk_size: int = None) -> List[str]:
+        """Découpe un texte en chunks d'environ chunk_size caractères.
+
+        Par paragraphes ('\\n\\n') d'abord, puis par lignes, puis coupure dure
+        pour une ligne plus longue que chunk_size.
+        """
+        chunk_size = max(1, chunk_size or IAConfig.TRANSLATION_CHUNK_SIZE)
+        chunks = []
+        current = ""
+
+        def flush():
+            nonlocal current
+            if current.strip():
+                chunks.append(current.strip())
+            current = ""
+
+        for paragraph in text.split("\n\n"):
+            if not paragraph.strip():
+                continue
+            if len(current) + len(paragraph) + 2 <= chunk_size:
+                current = f"{current}\n\n{paragraph}" if current else paragraph
+                continue
+            flush()
+            if len(paragraph) <= chunk_size:
+                current = paragraph
+                continue
+            for line in paragraph.split("\n"):
+                if len(current) + len(line) + 1 <= chunk_size:
+                    current = f"{current}\n{line}" if current else line
+                else:
+                    flush()
+                    current = line
+                while len(current) > chunk_size:
+                    chunks.append(current[:chunk_size])
+                    current = current[chunk_size:]
+        flush()
+        return chunks
+
+    def translate_document(self, text: str, from_lang: str, to_lang: str,
+                           chunk_size: int = None, use_cache: bool = True,
+                           progress=None) -> Tuple[str, List[str]]:
+        """Traduit un texte (long ou non) chunk par chunk.
+
+        Le cache flou s'applique alors par chunk et non par document entier.
+        Args:
+            progress: callback optionnel progress(i, total, chunk)
+        Returns:
+            Tuple (texte traduit, liste des sources par chunk)
+        """
+        chunks = self.chunk_text(text, chunk_size)
+        if not chunks:
+            return text, []
+        traductions = []
+        sources = []
+        for i, chunk in enumerate(chunks):
+            if progress:
+                progress(i + 1, len(chunks), chunk)
+            traduction, source = self.translate(chunk, from_lang, to_lang, use_cache=use_cache)
+            if traduction is None:
+                traduction = f"[TRADUCTION ÉCHOUÉE : {chunk[:100]}...]"
+            traductions.append(traduction)
+            sources.append(source)
+        return "\n\n".join(traductions), sources
+
     def embeddings(self, text: str, model: str = None,
                    use_cache: bool = True) -> Tuple[Optional[List[float]], str]:
         """
