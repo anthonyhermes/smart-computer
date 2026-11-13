@@ -16,6 +16,10 @@ Garde-fous de sécurité (obligatoires) :
     5. endpoints d'écriture (taches done, skills write) désactivés tant que
        Config.LOCAL_API_ALLOW_WRITE est False
     6. limite de taille de body, rate limiting, logs sans contenu des prompts
+    7. fichiers statiques du complément Office sur GET /addin/<nom> : aucun secret,
+       servis SANS token Bearer (le volet Office charge l'URL du manifeste sans header)
+       mais avec le même contrôle Host/Origin loopback ; toute donnée passe par
+       /api/* qui exige le token
 
 Lancement : python cli.py serve [--port 11435]
 
@@ -51,6 +55,7 @@ button{background:#3b82f6;color:#fff;border:0;border-radius:6px;padding:.5rem 1r
 label{font-size:.85rem;color:#aaa}
 </style></head><body>
 <h1>Hermes Local — UI loopback</h1>
+<p><a style="color:#7ab3ff" href="/addin/hermes.html">Volet complément Office (Word/Excel/PowerPoint)</a></p>
 <label>Token local (lu dans ~/.hermes_local/.api_token, jamais transmis ailleurs)</label>
 <input id="token" type="password" placeholder="token">
 <label>Message</label>
@@ -180,10 +185,36 @@ class HermesRequestHandler(BaseHTTPRequestHandler):
             return False
         return True
 
+    def _serve_addin(self, name: str) -> None:
+        """Sert un fichier statique du complément Office (liste blanche, loopback)."""
+        from office_addin import ADDIN_FILES, safe_addin_path
+        p = safe_addin_path(name)
+        if p is None:
+            self._send_json(404, {"error": "fichier addin inconnu"})
+            return
+        body = p.read_bytes()
+        self.send_response(200)
+        self.send_header("Content-Type", ADDIN_FILES[p.name])
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(body)
+
     def _dispatch(self, method: str) -> None:
-        if not self._auth_ok() or not self._check_host():
+        if not self._check_host():
             return
         path = urlparse(self.path).path.rstrip("/") or "/"
+
+        # Complément Office : fichiers statiques sans secret, sans token Bearer
+        # (le volet charge l'URL du manifeste sans header Authorization).
+        if method == "GET" and path.startswith("/addin/"):
+            if self.rate_limiter is not None and not self.rate_limiter.allow():
+                self._send_json(429, {"error": "rate limit dépassé"})
+                return
+            self._serve_addin(path[len("/addin/"):])
+            return
+        if not self._auth_ok():
+            return
 
         if method == "GET" and path == "/":
             self._send_html(200, UI_HTML)
@@ -247,6 +278,22 @@ class HermesRequestHandler(BaseHTTPRequestHandler):
                 from relecture import relire
                 corrige, source = relire(body.get("text", ""), niveau=body.get("niveau", "correct"))
                 self._send_json(200, {"corrige": corrige, "source": source})
+                return
+            if path == "/api/office/assist":
+                from office_addin import assist
+                try:
+                    reponse, source = assist(
+                        body.get("consigne", ""), selection=body.get("selection", ""),
+                        historique=body.get("historique") or None,
+                        model=body.get("model"),
+                        temperature=float(body.get("temperature", 0.4)))
+                except ValueError as e:
+                    self._send_json(400, {"error": str(e)})
+                    return
+                if reponse is None:
+                    self._send_json(503, {"error": "aucun service disponible"})
+                    return
+                self._send_json(200, {"reponse": reponse, "source": source})
                 return
             if path == "/api/taches/done":
                 if not self._require_write():

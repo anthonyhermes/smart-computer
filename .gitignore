@@ -67,3 +67,6 @@ config_local.py
 tmp/
 temp/
 *.tmp
+
+# office.js téléchargé en local pour le complément Office (artefact, `cli.py addin office-js`)
+addins/office.js
