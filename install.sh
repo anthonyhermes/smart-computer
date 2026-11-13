@@ -20,23 +20,43 @@ PYTHON_VERSION=$($PYTHON --version 2>&1 | cut -d' ' -f2 | cut -d'.' -f1-2)
 
 echo "Python détecté : $PYTHON ($PYTHON_VERSION)"
 
+# Détection de l'OS (Git Bash / MSYS2 sur Windows 11 rapporte MINGW*/MSYS*)
+OS_NAME="$(uname -s)"
+IS_WINDOWS=0
+case "$OS_NAME" in
+    MINGW*|MSYS*|CYGWIN*) IS_WINDOWS=1 ;;
+esac
+if [ "$IS_WINDOWS" -eq 1 ]; then
+    echo "Environnement Windows détecté (Git Bash/MSYS2)"
+fi
+
 # Vérifier uv
 if ! command -v uv &> /dev/null; then
     echo "Installation de uv..."
-    curl -LsSf https://astral.sh/uv/install.sh | sh
+    if [ "$IS_WINDOWS" -eq 1 ]; then
+        # Installeur Windows officiel (PowerShell) : le script Linux ne convient pas sous Git Bash
+        powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "irm https://astral.sh/uv/install.ps1 | iex"
+    else
+        curl -LsSf --proto '=https' --tlsv1.2 https://astral.sh/uv/install.sh | sh
+    fi
     export PATH="$HOME/.local/bin:$PATH"
 fi
 
 echo "uv détecté : $(uv --version)"
 echo ""
 
-# Créer l'environnement virtuel
+# Créer l'environnement virtuel (Python 3.12, isolé de l'interpréteur système)
 VENV_DIR="${HOME}/.hermes_local/.venv"
 echo "Création de l'environnement virtuel dans $VENV_DIR..."
-uv venv $VENV_DIR
+uv venv "$VENV_DIR" --python 3.12
 
-# Activer l'environnement
-source $VENV_DIR/bin/activate
+# Activer l'environnement (Scripts/ sous Windows, bin/ sous POSIX)
+if [ "$IS_WINDOWS" -eq 1 ]; then
+    ACTIVATE_SCRIPT="$VENV_DIR/Scripts/activate"
+else
+    ACTIVATE_SCRIPT="$VENV_DIR/bin/activate"
+fi
+source "$ACTIVATE_SCRIPT"
 
 # Installer les dépendances
 echo "Installation des dépendances..."
@@ -65,11 +85,13 @@ fi
 
 echo ""
 
-# Vérifier les modèles
+# Vérifier les modèles requis (liste centralisée dans config.py)
 echo "Vérification des modèles Ollama..."
+REQUIRED_MODELS=$($PYTHON -c "from config import Config; print(' '.join(Config.OLLAMA_MODELS_REQUIRED))" 2>/dev/null || echo "qwen2.5:3b-instruct-q4_K_M bge-m3 qwen2.5vl:3b")
 MISSING_MODELS=0
-for model in "qwen2.5:3b-instruct-q4_K_M" "bge-m3"; do
-    if curl -s http://127.0.0.1:11434/api/tags | grep -q "\"name\": \"$model\""; then
+for model in $REQUIRED_MODELS; do
+    # L'API Ollama renvoie du JSON compact ("name":"...") : autoriser l'espace éventuel
+    if curl -s http://127.0.0.1:11434/api/tags | grep -q "\"name\": *\"$model\""; then
         echo "  ✓ $model est disponible"
     else
         echo "  ✗ $model n'est pas disponible"
@@ -80,8 +102,9 @@ done
 if [ $MISSING_MODELS -eq 1 ]; then
     echo ""
     echo "Pour installer les modèles manquants :"
-    echo "  ollama pull qwen2.5:3b-instruct-q4_K_M"
-    echo "  ollama pull bge-m3"
+    for model in $REQUIRED_MODELS; do
+        echo "  ollama pull $model"
+    done
 fi
 
 echo ""
@@ -123,8 +146,14 @@ echo ""
 echo "Création des dossiers..."
 mkdir -p "${HOME}/.hermes_local/cache"
 mkdir -p "${HOME}/.hermes_local/logs"
+mkdir -p "${HOME}/.hermes_local/kb/vector_db"
 mkdir -p "${HOME}/.hermes_local/espace_pro/documents"
+mkdir -p "${HOME}/.hermes_local/espace_pro/notes"
+mkdir -p "${HOME}/.hermes_local/espace_pro/projets"
 mkdir -p "${HOME}/.hermes_local/espace_prive/notes"
+mkdir -p "${HOME}/.hermes_local/espace_prive/taches"
+mkdir -p "${HOME}/.hermes_local/espace_prive/idees"
+chmod 700 "${HOME}/.hermes_local"
 
 echo ""
 echo "=========================================="
@@ -133,6 +162,8 @@ echo "=========================================="
 echo ""
 echo "Pour commencer :"
 echo "  1. Démarrez Ollama : ollama serve"
-echo "  2. Activez l'environnement : source ${VENV_DIR}/bin/activate"
+echo "  2. Activez l'environnement : source $ACTIVATE_SCRIPT"
 echo "  3. Testez l'installation : python3 -c \"from ia_local import ia_manager; print(ia_manager.get_status())\""
+echo ""
+echo "Sous Windows 11 natif (PowerShell) : powershell -ExecutionPolicy Bypass -File install.ps1"
 echo ""

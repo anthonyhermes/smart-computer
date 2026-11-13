@@ -19,14 +19,21 @@ import argparse
 import sys
 import json
 from pathlib import Path
-from typing import Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 from datetime import datetime
 
 # Ajouter le parent au path pour les imports
 sys.path.insert(0, str(Path(__file__).parent.parent.parent))
 
+# Console Windows (cp1252) : forcer UTF-8 pour éviter les UnicodeEncodeError
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+
 from ia_local import ia_manager
 from hermes_integration import HermesWorkflow, TaskConfig, TaskType, bridge
+
+# Taille maximale de téléchargement pour --url (évite le remplissage disque)
+MAX_DOWNLOAD_SIZE = 50 * 1024 * 1024  # 50 Mo
 
 
 class DocumentAnalyzer:
@@ -52,13 +59,19 @@ class DocumentAnalyzer:
         return self._extraire_texte_fichier(fichier)
     
     def _extraire_texte_url(self, url: str) -> str:
-        """Extrait le texte d'une URL"""
+        """Extrait le texte d'une URL (téléchargement plafonné à MAX_DOWNLOAD_SIZE)"""
         try:
             import requests
             from bs4 import BeautifulSoup
             
-            response = requests.get(url, timeout=30)
+            response = requests.get(url, timeout=30, stream=True)
             response.raise_for_status()
+            
+            content = b""
+            for chunk in response.iter_content(chunk_size=8192):
+                content += chunk
+                if len(content) > MAX_DOWNLOAD_SIZE:
+                    raise ValueError(f"Document trop volumineux (> {MAX_DOWNLOAD_SIZE // (1024*1024)} Mo)")
             
             # Si c'est un PDF
             if url.lower().endswith('.pdf'):
@@ -67,7 +80,7 @@ class DocumentAnalyzer:
                 import pymupdf
                 
                 with tempfile.NamedTemporaryFile(suffix='.pdf', delete=False) as tmp:
-                    tmp.write(response.content)
+                    tmp.write(content)
                     tmp_path = tmp.name
                 
                 try:
@@ -77,7 +90,8 @@ class DocumentAnalyzer:
                     Path(tmp_path).unlink(missing_ok=True)
             else:
                 # HTML
-                soup = BeautifulSoup(response.text, 'html.parser')
+                text = content.decode(response.encoding or 'utf-8', errors='replace')
+                soup = BeautifulSoup(text, 'html.parser')
                 # Retirer les scripts, styles, etc.
                 for element in soup(['script', 'style', 'nav', 'footer']):
                     element.decompose()
@@ -98,8 +112,8 @@ class DocumentAnalyzer:
                 doc = pymupdf.open(fichier)
                 return "\n".join([page.get_text() for page in doc.pages])
             elif fichier.suffix.lower() == '.docx':
-                import python_docx
-                doc = python_docx.open(fichier)
+                import docx
+                doc = docx.Document(fichier)
                 return "\n".join([p.text for p in doc.paragraphs])
             elif fichier.suffix.lower() == '.pptx':
                 import python_pptx

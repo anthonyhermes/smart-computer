@@ -3,10 +3,11 @@
 Exemple professionnel : Traduction de documents avec fallback
 
 Ce script montre comment traduire un document en utilisant :
-1. Le cache local (si déjà traduit)
-2. Argos Translate (local)
-3. Ollama (local)
-4. API Mistral (dernier recours)
+1. Le cache local exact puis flou, par chunk (si déjà traduit)
+2. Ollama (local)
+3. Argos Translate (local, hors ligne)
+4. API Mistral (dernier recours, opt-in)
+Les documents longs sont découpés en chunks (ia_manager.translate_document).
 
 Utilisation :
     python traduction_document.py --fichier document.txt --lang fr-en
@@ -20,6 +21,10 @@ from typing import Optional
 
 # Ajouter le parent au path pour les imports
 sys.path.insert(0, str(Path(__file__).parent.parent.parent))
+
+# Console Windows (cp1252) : forcer UTF-8 pour éviter les UnicodeEncodeError
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
 from ia_local import ia_manager, IACache
 from hermes_integration import bridge, TaskConfig, TaskType
@@ -39,8 +44,8 @@ def lire_fichier(fichier: Path) -> str:
                 return ""
         elif fichier.suffix.lower() in ['.docx', '.doc']:
             try:
-                import python_docx
-                doc = python_docx.open(fichier)
+                import docx
+                doc = docx.Document(fichier)
                 return "\n".join([p.text for p in doc.paragraphs])
             except ImportError:
                 print("Erreur : python-docx non installé. Installation : uv pip install python-docx")
@@ -53,55 +58,19 @@ def lire_fichier(fichier: Path) -> str:
         return ""
 
 
-def traduire_par_chunks(texte: str, from_lang: str, to_lang: str, 
-                       taille_chunk: int = 2000) -> str:
+def traduire_par_chunks(texte: str, from_lang: str, to_lang: str,
+                       taille_chunk: int = None) -> str:
     """
-    Traduit un long texte par chunks pour éviter les limites de tokens
-    
-    Args:
-        texte: Texte à traduire
-        from_lang: Langue source
-        to_lang: Langue cible
-        taille_chunk: Taille maximale d'un chunk (en caractères)
-        
-    Returns:
-        Texte traduit complet
+    Traduit un long texte par chunks (délègue à ia_manager.translate_document :
+    découpage + traduction chunk par chunk, cache exact/flou par chunk).
     """
-    chunks = []
-    current_chunk = ""
-    
-    # Découper le texte en chunks
-    for paragraph in texte.split('\n\n'):
-        if len(current_chunk) + len(paragraph) + 2 < taille_chunk:
-            current_chunk += paragraph + '\n\n'
-        else:
-            if current_chunk.strip():
-                chunks.append(current_chunk.strip())
-            current_chunk = paragraph + '\n\n'
-    
-    if current_chunk.strip():
-        chunks.append(current_chunk.strip())
-    
-    # Traduire chaque chunk
-    traductions = []
-    for i, chunk in enumerate(chunks):
-        print(f"Traduction du chunk {i+1}/{len(chunks)}...")
-        
-        traduction, source = ia_manager.translate(
-            chunk, 
-            from_lang=from_lang, 
-            to_lang=to_lang,
-            use_cache=True
-        )
-        
-        if traduction:
-            traductions.append(traduction)
-            print(f"  → Source : {source}")
-        else:
-            print(f"  → ÉCHEC : impossible de traduire ce chunk")
-            traductions.append(f"[TRADUCTION ÉCHOUÉE : {chunk[:100]}...]")
-    
-    return '\n\n'.join(traductions)
+    traduction, sources = ia_manager.translate_document(
+        texte, from_lang, to_lang, chunk_size=taille_chunk,
+        progress=lambda i, n, _c: print(f"Traduction du chunk {i}/{n}..."),
+    )
+    for source in sources:
+        print(f"  → Source : {source}")
+    return traduction
 
 
 def main():

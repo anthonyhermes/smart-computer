@@ -77,7 +77,7 @@ class TaskConfig:
     max_retries: int = 3
     timeout: float = 300.0  # 5 minutes par défaut
     use_cache: bool = True
-    fallback_to_api: bool = True
+    fallback_to_api: bool = False  # OPT-IN : jamais d'envoi API externe par défaut
     model: Optional[str] = None
     temperature: float = 0.7
     max_tokens: int = 2048
@@ -189,7 +189,8 @@ class HermesLocalBridge:
                 # Exécuter une fonction custom
                 func = kwargs.get('func')
                 if func and callable(func):
-                    result.result = func(**kwargs.get('args', {}))
+                    call_args = kwargs.get('args', {}) or {}
+                    result.result = func(*call_args.get('args', ()), **call_args.get('kwargs', {}))
                     result.source = "custom"
                     result.success = True
                 else:
@@ -234,9 +235,9 @@ class HermesLocalBridge:
         # Cette méthode peut être étendue pour des stratégies de fallback plus complexes
         
         if config.task_type == TaskType.TRADUCTION:
-            # Réessayer avec l'API explicitement
+            # Réessayer avec l'API explicitement (opt-in requis des deux côtés)
             text = kwargs.get('text', '')
-            if IAConfig.API_MISTRAL_KEY:
+            if IAConfig.ALLOW_API_FALLBACK and IAConfig.API_MISTRAL_KEY:
                 response, source = self.ia_manager.translate(
                     text,
                     config.from_lang or 'auto',
@@ -329,7 +330,7 @@ def hermes_chat(messages: List[Dict[str, str]], **kwargs) -> Dict[str, Any]:
         temperature=kwargs.get('temperature', 0.7),
         max_tokens=kwargs.get('max_tokens', 2048),
         use_cache=kwargs.get('use_cache', True),
-        fallback_to_api=kwargs.get('fallback_to_api', True)
+        fallback_to_api=kwargs.get('fallback_to_api', False)
     )
     
     result = bridge.execute_task(config, messages=messages)
@@ -355,7 +356,7 @@ def hermes_generate(prompt: str, **kwargs) -> Dict[str, Any]:
         temperature=kwargs.get('temperature', 0.7),
         max_tokens=kwargs.get('max_tokens', 2048),
         use_cache=kwargs.get('use_cache', True),
-        fallback_to_api=kwargs.get('fallback_to_api', True)
+        fallback_to_api=kwargs.get('fallback_to_api', False)
     )
     
     result = bridge.execute_task(config, prompt=prompt, system=kwargs.get('system'))
@@ -382,7 +383,7 @@ def hermes_translate(text: str, from_lang: str = 'auto', to_lang: str = 'fr', **
         from_lang=from_lang,
         to_lang=to_lang,
         use_cache=kwargs.get('use_cache', True),
-        fallback_to_api=kwargs.get('fallback_to_api', True)
+        fallback_to_api=kwargs.get('fallback_to_api', False)
     )
     
     result = bridge.execute_task(config, text=text)
@@ -406,7 +407,7 @@ def hermes_embeddings(text: str, **kwargs) -> Dict[str, Any]:
         priority=TaskPriority.NORMAL,
         model=kwargs.get('model', 'bge-m3'),
         use_cache=kwargs.get('use_cache', True),
-        fallback_to_api=kwargs.get('fallback_to_api', True)
+        fallback_to_api=kwargs.get('fallback_to_api', False)
     )
     
     result = bridge.execute_task(config, text=text)
@@ -482,6 +483,20 @@ class HermesWorkflow:
         self.steps: List[Dict[str, Any]] = []
         self.bridge = bridge
     
+    @staticmethod
+    def _substitute(value, mapping: Dict[str, Any]):
+        """Remplace les placeholders {cle} dans les chaînes (récursif, sûr)"""
+        if isinstance(value, str):
+            for key, val in mapping.items():
+                if val is not None:
+                    value = value.replace("{" + str(key) + "}", str(val))
+            return value
+        if isinstance(value, dict):
+            return {k: HermesWorkflow._substitute(v, mapping) for k, v in value.items()}
+        if isinstance(value, (list, tuple)):
+            return [HermesWorkflow._substitute(v, mapping) for v in value]
+        return value
+    
     def add_step(self, task_config: TaskConfig, **kwargs):
         """Ajoute une étape au workflow"""
         self.steps.append({
@@ -496,7 +511,13 @@ class HermesWorkflow:
         
         for i, step in enumerate(self.steps):
             config = step['config']
+            fmt = dict(global_kwargs)
+            for j, r in enumerate(results):
+                fmt[f'step_{j}_result'] = r.result
+            if results:
+                fmt['last_result'] = results[-1].result
             step_kwargs = {**global_kwargs, **step['kwargs']}
+            step_kwargs = {k: self._substitute(v, fmt) for k, v in step_kwargs.items()}
             
             logger.info(f"Étape {i+1}/{len(self.steps)} : {config.name}")
             
@@ -521,7 +542,11 @@ class HermesWorkflow:
         
         for i, step in enumerate(self.steps):
             config = step['config']
+            fmt = {**global_kwargs, **context}
+            if results:
+                fmt['last_result'] = results[-1].result
             step_kwargs = {**global_kwargs, **step['kwargs'], **context}
+            step_kwargs = {k: self._substitute(v, fmt) for k, v in step_kwargs.items()}
             
             logger.info(f"Étape {i+1}/{len(self.steps)} : {config.name}")
             

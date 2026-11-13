@@ -11,12 +11,16 @@ Compatibilité : Python 3.12+
 Dépendances : requests
 """
 
+import difflib
 import json
 import hashlib
+import os
 import sqlite3
 import time
+from contextlib import closing
 from pathlib import Path
 from typing import Optional, Dict, Any, List, Tuple
+from urllib.parse import urlparse
 import requests
 import logging
 
@@ -49,14 +53,29 @@ class IAConfig:
     # API externe (Mistral)
     API_MISTRAL_URL = "https://api.mistral.ai/v1/chat/completions"
     API_MISTRAL_KEY = None  # À configurer via environnement
+
+    # Garde-fou global local-only (HERMES_LOCAL_ONLY=1) : l'API externe est
+    # considérée comme INDISPONIBLE, même si une clé est définie.
+    LOCAL_ONLY = False
+    
+    # Fallback vers l'API externe : OPT-IN uniquement (jamais par défaut),
+    # pour éviter tout envoi silencieux de données vers l'extérieur.
+    ALLOW_API_FALLBACK = False
     
     # Argos Translate
     ARGOS_AVAILABLE = True  # Désactiver si argostranslate non installé
     
+    # Cache flou (traduction) : réutilise une traduction si similarité >= seuil
+    FUZZY_THRESHOLD = 0.97
+    # Bornes du cache flou : scan limité (entrées récentes d'abord) + éviction LRU par paire de langues
+    FUZZY_SCAN_LIMIT = 500      # nb max de lignes scannées par recherche floue
+    FUZZY_MAX_ENTRIES = 10000   # nb max d'entrées conservées par paire de langues
+    # Taille des chunks pour la traduction de documents longs
+    TRANSLATION_CHUNK_SIZE = 2000
+    
     @classmethod
     def load_from_env(cls):
         """Charge la configuration depuis les variables d'environnement"""
-        import os
         if os.environ.get("MISTRAL_API_KEY"):
             cls.API_MISTRAL_KEY = os.environ["MISTRAL_API_KEY"]
         if os.environ.get("OLLAMA_HOST"):
@@ -64,21 +83,47 @@ class IAConfig:
         if os.environ.get("CACHE_DIR"):
             cls.CACHE_DIR = Path(os.environ["CACHE_DIR"])
             cls.CACHE_DB = cls.CACHE_DIR / "ia_cache.db"
+        if os.environ.get("HERMES_LOCAL_ONLY", "").lower() in ("1", "true", "yes", "oui"):
+            cls.LOCAL_ONLY = True
+        if os.environ.get("HERMES_ALLOW_API_FALLBACK"):
+            cls.ALLOW_API_FALLBACK = os.environ["HERMES_ALLOW_API_FALLBACK"].lower() in ("1", "true", "yes", "on")
+        for _name in ("FUZZY_SCAN_LIMIT", "FUZZY_MAX_ENTRIES", "TRANSLATION_CHUNK_SIZE"):
+            if os.environ.get(_name):
+                try:
+                    setattr(cls, _name, int(os.environ[_name]))
+                except ValueError:
+                    logger.warning(f"{_name}={os.environ[_name]!r} invalide : valeur par défaut conservée")
+        cls._warn_if_remote_ollama()
+    
+    @classmethod
+    def _warn_if_remote_ollama(cls):
+        """Avertit si OLLAMA_HOST pointe ailleurs que la boucle locale"""
+        try:
+            host = urlparse(cls.OLLAMA_HOST).hostname or ""
+        except Exception:
+            host = ""
+        if host not in ("127.0.0.1", "localhost", "::1"):
+            logger.warning(
+                f"OLLAMA_HOST={cls.OLLAMA_HOST} ne pointe pas vers la boucle locale : "
+                "les prompts seront envoyes vers cet hote. Verifiez qu'il est fiable."
+            )
 
 
 class IACache:
     """Gestion du cache SQLite pour éviter les appels répétitifs"""
     
-    def __init__(self, db_path: Path = IAConfig.CACHE_DB):
-        self.db_path = db_path
+    def __init__(self, db_path: Optional[Path] = None):
+        self.db_path = Path(db_path or IAConfig.CACHE_DB)
+        self.db_path.parent.mkdir(parents=True, exist_ok=True)
         self._init_db()
     
     def _init_db(self):
         """Initialise la base de données SQLite"""
-        IAConfig.CACHE_DIR.mkdir(parents=True, exist_ok=True)
+        self.db_path.parent.mkdir(parents=True, exist_ok=True)
         
-        with sqlite3.connect(self.db_path) as conn:
-            cursor = conn.cursor()
+        with closing(sqlite3.connect(self.db_path)) as conn:
+            with conn:
+                cursor = conn.cursor()
             
             # Table pour les réponses textuelles (génération, traduction)
             cursor.execute("""
@@ -104,7 +149,7 @@ class IACache:
                 )
             """)
             
-            # Table pour le cache fuzzy (traduction)
+            # Table pour le cache flou (traduction)
             cursor.execute("""
                 CREATE TABLE IF NOT EXISTS fuzzy_cache (
                     lang_pair TEXT,
@@ -112,17 +157,29 @@ class IACache:
                     source_text TEXT,
                     target_text TEXT,
                     similarity REAL,
+                    timestamp REAL,
                     PRIMARY KEY (lang_pair, source_hash)
                 )
             """)
-            
-            conn.commit()
+            cursor.execute("CREATE INDEX IF NOT EXISTS idx_fuzzy_lang ON fuzzy_cache(lang_pair)")
+            # Migration : anciennes bases sans colonne timestamp
+            cols = {row[1] for row in cursor.execute("PRAGMA table_info(fuzzy_cache)").fetchall()}
+            if "timestamp" not in cols:
+                cursor.execute("ALTER TABLE fuzzy_cache ADD COLUMN timestamp REAL")
+        
+        # Restreindre les permissions (POSIX) : le cache contient des prompts potentiellement sensibles
+        if os.name == "posix":
+            try:
+                os.chmod(self.db_path.parent, 0o700)
+                os.chmod(self.db_path, 0o600)
+            except OSError:
+                pass
     
     def get_text(self, prompt: str, model: str = "default") -> Optional[str]:
         """Récupère une réponse textuelle depuis le cache"""
         prompt_hash = self._hash_text(prompt + model)
         
-        with sqlite3.connect(self.db_path) as conn:
+        with closing(sqlite3.connect(self.db_path)) as conn:
             cursor = conn.cursor()
             cursor.execute(
                 "SELECT response FROM text_responses WHERE hash = ?",
@@ -136,28 +193,28 @@ class IACache:
         """Stocke une réponse textuelle dans le cache"""
         prompt_hash = self._hash_text(prompt + model)
         
-        with sqlite3.connect(self.db_path) as conn:
-            cursor = conn.cursor()
-            cursor.execute("""
-                INSERT OR REPLACE INTO text_responses 
-                (hash, prompt, response, model, source, timestamp, metadata)
-                VALUES (?, ?, ?, ?, ?, ?, ?)
-            """, (
-                prompt_hash,
-                prompt,
-                response,
-                model,
-                source,
-                time.time(),
-                json.dumps(metadata) if metadata else None
-            ))
-            conn.commit()
+        with closing(sqlite3.connect(self.db_path)) as conn:
+            with conn:
+                cursor = conn.cursor()
+                cursor.execute("""
+                    INSERT OR REPLACE INTO text_responses 
+                    (hash, prompt, response, model, source, timestamp, metadata)
+                    VALUES (?, ?, ?, ?, ?, ?, ?)
+                """, (
+                    prompt_hash,
+                    prompt,
+                    response,
+                    model,
+                    source,
+                    time.time(),
+                    json.dumps(metadata) if metadata else None
+                ))
     
     def get_embedding(self, text: str, model: str = "bge-m3") -> Optional[List[float]]:
-        """Récupère un embedding depuis le cache"""
+        """Récupère un embedding depuis le cache (stocké en JSON, jamais en pickle)"""
         text_hash = self._hash_text(text + model)
         
-        with sqlite3.connect(self.db_path) as conn:
+        with closing(sqlite3.connect(self.db_path)) as conn:
             cursor = conn.cursor()
             cursor.execute(
                 "SELECT embedding FROM embeddings WHERE hash = ?",
@@ -165,30 +222,98 @@ class IACache:
             )
             result = cursor.fetchone()
             if result:
-                import pickle
-                return pickle.loads(result[0])
+                try:
+                    raw = result[0]
+                    if isinstance(raw, bytes):
+                        raw = raw.decode("utf-8")
+                    return json.loads(raw)
+                except (ValueError, TypeError, UnicodeDecodeError):
+                    # Ancienne entrée pickle ou format inconnu : on ignore (cache miss)
+                    return None
             return None
     
     def set_embedding(self, text: str, embedding: List[float], model: str = "bge-m3"):
-        """Stocke un embedding dans le cache"""
+        """Stocke un embedding dans le cache (JSON, pas de pickle)"""
         text_hash = self._hash_text(text + model)
         
-        import pickle
+        with closing(sqlite3.connect(self.db_path)) as conn:
+            with conn:
+                cursor = conn.cursor()
+                cursor.execute("""
+                    INSERT OR REPLACE INTO embeddings 
+                    (hash, text, embedding, model, timestamp)
+                    VALUES (?, ?, ?, ?, ?)
+                """, (
+                    text_hash,
+                    text,
+                    json.dumps(embedding).encode("utf-8"),
+                    model,
+                    time.time()
+                ))
+    
+    def get_fuzzy(self, lang_pair: str, source_text: str,
+                  threshold: float = None) -> Optional[Tuple[str, float]]:
+        """Recherche floue dans le cache de traduction.
+
+        Retourne (target_text, similarité) du meilleur candidat si >= threshold,
+        sinon None. Scan borné (entrées les plus récentes d'abord, LIMIT
+        FUZZY_SCAN_LIMIT) avec pré-filtre sur la longueur : on a toujours
+        ratio <= 2*min(n,m)/(n+m), donc les entrées dont la longueur rend le
+        seuil inatteignable sont sautées sans appel à SequenceMatcher.
+        """
+        threshold = IAConfig.FUZZY_THRESHOLD if threshold is None else threshold
+        limit = max(1, IAConfig.FUZZY_SCAN_LIMIT)
+        n = len(source_text)
+        with sqlite3.connect(self.db_path) as conn:
+            cursor = conn.cursor()
+            cursor.execute(
+                "SELECT source_text, target_text FROM fuzzy_cache "
+                "WHERE lang_pair = ? ORDER BY rowid DESC LIMIT ?",
+                (lang_pair, limit)
+            )
+            best = None
+            for src, tgt in cursor.fetchall():
+                m = len(src)
+                if n + m == 0 or 2.0 * min(n, m) / (n + m) < threshold:
+                    continue
+                ratio = difflib.SequenceMatcher(None, source_text, src).ratio()
+                if ratio >= threshold and (best is None or ratio > best[1]):
+                    best = (tgt, ratio)
+            return best
+
+    def set_fuzzy(self, lang_pair: str, source_text: str, target_text: str,
+                  similarity: float = 1.0):
+        """Stocke une paire source -> traduction dans le cache flou.
+
+        Écrit un timestamp et évince les entrées les plus anciennes
+        au-delà de FUZZY_MAX_ENTRIES par paire de langues (LRU).
+        """
         with sqlite3.connect(self.db_path) as conn:
             cursor = conn.cursor()
             cursor.execute("""
-                INSERT OR REPLACE INTO embeddings 
-                (hash, text, embedding, model, timestamp)
-                VALUES (?, ?, ?, ?, ?)
+                INSERT OR REPLACE INTO fuzzy_cache
+                (lang_pair, source_hash, source_text, target_text, similarity, timestamp)
+                VALUES (?, ?, ?, ?, ?, ?)
             """, (
-                text_hash,
-                text,
-                pickle.dumps(embedding),
-                model,
+                lang_pair,
+                self._hash_text(source_text),
+                source_text,
+                target_text,
+                similarity,
                 time.time()
             ))
+            max_entries = max(1, IAConfig.FUZZY_MAX_ENTRIES)
+            cursor.execute("SELECT COUNT(*) FROM fuzzy_cache WHERE lang_pair = ?", (lang_pair,))
+            excess = cursor.fetchone()[0] - max_entries
+            if excess > 0:
+                cursor.execute("""
+                    DELETE FROM fuzzy_cache WHERE lang_pair = ? AND source_hash IN (
+                        SELECT source_hash FROM fuzzy_cache WHERE lang_pair = ?
+                        ORDER BY timestamp ASC, rowid ASC LIMIT ?
+                    )
+                """, (lang_pair, lang_pair, excess))
             conn.commit()
-    
+
     @staticmethod
     def _hash_text(text: str) -> str:
         """Génère un hash SHA-256 pour du texte"""
@@ -481,8 +606,12 @@ class MistralAPIClient:
         self.url = IAConfig.API_MISTRAL_URL
     
     def is_available(self) -> bool:
-        """Vérifie si l'API est configurable (ne teste pas la connexion)"""
-        return self.api_key is not None
+        """Vérifie si l'API est configurable (ne teste pas la connexion).
+
+        Garde-fou : en mode local-only (HERMES_LOCAL_ONLY=1), l'API externe
+        est toujours considérée comme indisponible, même avec une clé valide.
+        """
+        return self.api_key is not None and not IAConfig.LOCAL_ONLY
     
     def chat(self, messages: List[Dict[str, Any]], model: str = "mistral-tiny",
              temperature: float = 0.7, max_tokens: int = 2048) -> Optional[str]:
@@ -501,6 +630,11 @@ class MistralAPIClient:
         if not self.api_key:
             logger.error("Clé API Mistral non configurée")
             return None
+        
+        logger.warning(
+            "ENVOI DE DONNEES VERS L'API EXTERNE (api.mistral.ai). "
+            "Desactivez le fallback avec HERMES_ALLOW_API_FALLBACK=0 (valeur par defaut : desactive)."
+        )
         
         headers = {
             "Authorization": f"Bearer {self.api_key}",
@@ -547,7 +681,7 @@ class IAManager:
     
     def __init__(self):
         IAConfig.load_from_env()
-        self.cache = IACache()
+        self.cache = IACache(db_path=IAConfig.CACHE_DB)
         self.ollama = OllamaClient()
         self.argos = ArgosTranslateClient()
         self.mistral = MistralAPIClient()
@@ -586,8 +720,8 @@ class IAManager:
                     self.cache.set_text(cache_key, result, model_key, "ollama")
                 return result, "ollama"
         
-        # 3. Essayer Mistral API
-        if self.mistral.is_available():
+        # 3. Essayer Mistral API (uniquement si opt-in explicite)
+        if IAConfig.ALLOW_API_FALLBACK and self.mistral.is_available():
             result = self.mistral.chat(messages, model, temperature, max_tokens)
             if result:
                 if use_cache:
@@ -627,9 +761,10 @@ class IAManager:
         
         Stratégie :
         1. Cache exact (SHA-256 du texte)
-        2. Ollama local
-        3. Argos Translate
-        4. API Mistral
+        2. Cache flou (similarité >= FUZZY_THRESHOLD)
+        3. Ollama local
+        4. Argos Translate
+        5. API Mistral
         
         Args:
             text: Texte à traduire
@@ -642,13 +777,23 @@ class IAManager:
         """
         cache_key = f"translate:{from_lang}:{to_lang}:{text}"
         
-        # 1. Vérifier le cache
+        # 1. Vérifier le cache exact
         if use_cache:
             cached = self.cache.get_text(cache_key, "translation")
             if cached:
                 return cached, "cache"
         
-        # 2. Essayer Ollama
+        # 2. Cache flou : variante proche d'un segment déjà traduit
+        if use_cache:
+            lang_pair = f"{from_lang}-{to_lang}"
+            fuzzy = self.cache.get_fuzzy(lang_pair, text)
+            if fuzzy:
+                result, sim = fuzzy
+                self.cache.set_text(cache_key, result, "translation", "cache_fuzzy")
+                self.cache.set_fuzzy(lang_pair, text, result, sim)
+                return result, "cache_fuzzy"
+        
+        # 3. Essayer Ollama
         if self.ollama.is_available():
             prompt = f"Traduis ce texte du {from_lang} vers le {to_lang}. " \
                      f"Ne retourne que la traduction, sans explication.\n\n{text}"
@@ -656,18 +801,20 @@ class IAManager:
             if result:
                 if use_cache:
                     self.cache.set_text(cache_key, result, "translation", "ollama")
+                    self.cache.set_fuzzy(f"{from_lang}-{to_lang}", text, result)
                 return result, "ollama"
         
-        # 3. Essayer Argos Translate
+        # 4. Essayer Argos Translate
         if self.argos.is_available():
             result = self.argos.translate(text, from_lang, to_lang)
             if result:
                 if use_cache:
                     self.cache.set_text(cache_key, result, "translation", "argos")
+                    self.cache.set_fuzzy(f"{from_lang}-{to_lang}", text, result)
                 return result, "argos"
         
-        # 4. Essayer API Mistral
-        if self.mistral.is_available():
+        # 4. Essayer API Mistral (uniquement si opt-in explicite)
+        if IAConfig.ALLOW_API_FALLBACK and self.mistral.is_available():
             messages = [
                 {
                     "role": "system",
@@ -679,10 +826,76 @@ class IAManager:
             if result:
                 if use_cache:
                     self.cache.set_text(cache_key, result, "translation", "mistral")
+                    self.cache.set_fuzzy(f"{from_lang}-{to_lang}", text, result)
                 return result, "mistral"
         
         return None, "unavailable"
-    
+
+    @staticmethod
+    def chunk_text(text: str, chunk_size: int = None) -> List[str]:
+        """Découpe un texte en chunks d'environ chunk_size caractères.
+
+        Par paragraphes ('\\n\\n') d'abord, puis par lignes, puis coupure dure
+        pour une ligne plus longue que chunk_size.
+        """
+        chunk_size = max(1, chunk_size or IAConfig.TRANSLATION_CHUNK_SIZE)
+        chunks = []
+        current = ""
+
+        def flush():
+            nonlocal current
+            if current.strip():
+                chunks.append(current.strip())
+            current = ""
+
+        for paragraph in text.split("\n\n"):
+            if not paragraph.strip():
+                continue
+            if len(current) + len(paragraph) + 2 <= chunk_size:
+                current = f"{current}\n\n{paragraph}" if current else paragraph
+                continue
+            flush()
+            if len(paragraph) <= chunk_size:
+                current = paragraph
+                continue
+            for line in paragraph.split("\n"):
+                if len(current) + len(line) + 1 <= chunk_size:
+                    current = f"{current}\n{line}" if current else line
+                else:
+                    flush()
+                    current = line
+                while len(current) > chunk_size:
+                    chunks.append(current[:chunk_size])
+                    current = current[chunk_size:]
+        flush()
+        return chunks
+
+    def translate_document(self, text: str, from_lang: str, to_lang: str,
+                           chunk_size: int = None, use_cache: bool = True,
+                           progress=None) -> Tuple[str, List[str]]:
+        """Traduit un texte (long ou non) chunk par chunk.
+
+        Le cache flou s'applique alors par chunk et non par document entier.
+        Args:
+            progress: callback optionnel progress(i, total, chunk)
+        Returns:
+            Tuple (texte traduit, liste des sources par chunk)
+        """
+        chunks = self.chunk_text(text, chunk_size)
+        if not chunks:
+            return text, []
+        traductions = []
+        sources = []
+        for i, chunk in enumerate(chunks):
+            if progress:
+                progress(i + 1, len(chunks), chunk)
+            traduction, source = self.translate(chunk, from_lang, to_lang, use_cache=use_cache)
+            if traduction is None:
+                traduction = f"[TRADUCTION ÉCHOUÉE : {chunk[:100]}...]"
+            traductions.append(traduction)
+            sources.append(source)
+        return "\n\n".join(traductions), sources
+
     def embeddings(self, text: str, model: str = None,
                    use_cache: bool = True) -> Tuple[Optional[List[float]], str]:
         """
@@ -728,6 +941,7 @@ class IAManager:
             "mistral": {
                 "available": self.mistral.is_available()
             },
+            "local_only": IAConfig.LOCAL_ONLY,
             "cache": {
                 "path": str(self.cache.db_path),
                 "exists": self.cache.db_path.exists()

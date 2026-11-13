@@ -17,10 +17,28 @@ Pipelines IA personnels d'Anthony Palairet avec **fallback automatique** :
 - **Knowledge Base (RAG)** : ingestion PDF → extraction PyMuPDF → chunks → embedding `bge-m3` → ChromaDB local.
 - **Lanceur unifié** : `ia/07_tools/ia.sh <script.py>` (compatible avec le système existant)
 
-**Nouvelle architecture** (2024) :
+**Architecture Hermes Local** :
 - `ia_local.py` : Module principal de gestion IA avec fallback intelligent
 - `hermes_integration.py` : Pont entre Hermes et l'exécution locale
-- `config.py` : Configuration centralisée
+- `knowledge_base.py` : Base de connaissances RAG locale (ChromaDB si dispo, sinon vector store SQLite maison, embeddings bge-m3 via Ollama)
+- `taches.py` : Gestionnaire de tâches de l'espace privé (JSON local dans `~/.hermes_local/espace_prive/taches/`)
+- `crypto.py` : Chiffrement local Fernet/AES (`cryptography`), clé maître `~/.hermes_local/.master_key` (chmod 600, jamais commitée) ou mot de passe PBKDF2 ; binaires (PDF/images) chiffrés avec préfixe HBIN (rétrocompatible texte), clair recréé en 600 ; accès à la demande : `cli.py decrypt --fichier x.enc --stdout` (aucun fichier créé) et `cli.py grep-enc "terme" [--dossier ...]` (recherche dans les .enc, déchiffrement en mémoire, aucun clair écrit) ; pour travailler sur un ensemble : `cli.py decrypt-dir --dossier X [--sortie DIR]` (dossier de travail temporaire 0700, fichiers 0600) puis `cli.py encrypt-dir --dossier DIR [--supprimer-clair]` pour rechiffrer — formats ouverts (JSON/CSV/texte + Fernet, clé locale) : aucun enfermement propriétaire
+- `cli.py` : CLI unifiée (`python cli.py status|init|espaces|classer|scan|chat|translate|analyse|kb|taches|notes|encrypt|decrypt`)
+- `server.py` : API HTTP **loopback uniquement** (127.0.0.1, refus de 0.0.0.0) avec token (`~/.hermes_local/.api_token`, chmod 600), contrôle Host/Origin, pas de CORS, écriture désactivée par défaut (`Config.LOCAL_API_ALLOW_WRITE=False`) + mini UI web sur `GET /`
+- `memoire.py` : mémoire long terme (JSON + collection KB `hermes_memoire`), injectée via `chat --memoire`
+- `sessions.py` : sessions de chat persistantes (`chat --session <id>`)
+- `recherche.py` : recherche globale unifiée (kb, mémoire, tâches, notes, agenda, contacts, projets)
+- `scheduler.py` : rappels/réccurences/échéances locaux (JSONL de notifications) ; action récurrente `veille` (params {cible: all|sources|sujet_id, ...}, exécutée in-process, aucun script)
+- `skills.py` : registre de skills appelables (écriture gérée par `write` + `allow_write`)
+- `office_addin.py` + `addins/` : complément Office.js (task pane Word/Excel/PowerPoint 2019, sideload via `cli.py addin manifest`) servi par `server.py` sur `/addin/*` (statique, loopback, sans token Bearer) ; consigne sur la sélection du document via `POST /api/office/assist` (token) + skill `office_assist` ; insertion dans le document côté client (`setSelectedDataAsync`) ; `cli.py addin office-js` télécharge office.js en local (volet hors-ligne) — voir `docs/07-addin-office.md`
+- `sandbox.py` : exécution de code Python en subprocess isolé (réseau bloqué, timeout, env sans secrets)
+- `web.py` : fetch/résumé de pages web — réseau UNIQUEMENT sur appel explicite (`--local-only` refuse tout réseau)
+- `agenda.py` : agenda JSON + export/import iCalendar ; `projets.py` : kanban/jalons/budget ; `contacts.py` : CRM léger
+- `ner.py` : entités (regex dates/montants/emails/téls/URLs + IA locale) ; `vision.py` : modèle vision Ollama local ; `diff_docs.py` : comparaison de documents ; `generation_docs.py` : templates + export PDF (reportlab) ; `mails.py` : lecture .eml/mbox locale
+- `vault.py` : mots de passe chiffrés au repos (LocalCrypto) ; `backup.py` : sauvegarde chiffrée octet par octet + manifest SHA-256 + restauration
+- `finances.py`, `habitudes.py` (+ journal chiffré `.enc`), `veille.py` (sources de veille dans un fichier JSON de données éditable à la main `sources.json`, indépendantes des sujets : `cli.py veille source add|list|rm|run` ; sujets de veille internet : littérature arXiv/Crossref, actus web+RSS, documents filetype:pdf téléchargés en local, `cli.py veille sujet add|list|rm` + `veille run|chercher` + `veille planifier <all|sources|id> --frequence quotidien` -> job scheduler action "veille" exécuté in-process, aucun script ; résultats -> KB ; + RSS + signets -> KB), `voix.py` (whisper/espeak-ng/piper si présents), `imports.py` (Obsidian/Todoist/CSV), `dashboard.py`, `relecture.py`
+- `config.py` : Configuration centralisée (inclut `MASTER_KEY_FILE`)
+- `tests/` : Tests unitaires pytest (tournent sans Ollama ni ChromaDB)
 - `examples/` : Exemples concrets pour espace pro et privé
 
 ## Environnement (règles strictes)
@@ -29,7 +47,7 @@ Pipelines IA personnels d'Anthony Palairet avec **fallback automatique** :
 - **Deux environnements Python strictement isolés** :
   - Interpréteur système « Hermes » : Python 3.14, **sans** dépendances pipeline. Ne jamais l'utiliser pour exécuter les scripts du projet.
   - **Venv projet** : `C:/Users/antho/iCloudDrive/ia/.venv` (Python 3.12, toutes les dépendances pipeline). Tout script passe par `ia.sh`.
-- **Gestionnaire de paquets** : `uv 0.6.14`. **`pip` est absent** : utiliser `uv pip install <pkg>` ou `uv add <pkg>`.
+- **Gestionnaire de paquets** : `uv` récent (>= 0.9 ; dernière connue 0.13.7, nov. 2026 — mise à jour via `uv self update`). **`pip` est absent** du venv pipeline : utiliser `uv pip install <pkg>` ou `uv add <pkg>`.
 - **Chemins** : les outils Python natifs exigent des chemins Windows (`C:/...`). **Jamais** de chemin MSYS (`/c/...`) dans un appel Python natif. `ia.sh` convertit automatiquement `/c/...` en `C:/...`.
 
 ## Exécution des scripts
@@ -41,6 +59,13 @@ Pipelines IA personnels d'Anthony Palairet avec **fallback automatique** :
 python3 ia_local.py  # Tester le module
 python3 examples/professionnel/traduction_document.py --fichier document.txt --lang fr-en
 python3 examples/prive/organisateur_notes.py --dossier ~/Notes --tout
+```
+
+### Mises à jour
+
+```bash
+./update.sh           # check : versions actuelles + mises à jour disponibles, sans rien modifier
+./update.sh --apply   # applique uv, deps Python, modèles Ollama (Config.OLLAMA_MODELS_REQUIRED), puis verify.sh
 ```
 
 ### Système existant (compatible)
@@ -59,11 +84,15 @@ Options fréquentes de `bulk_translate.py` : `--config`, `--dry-run`, `--simulat
 2. **Paralléliser** les opérations indépendantes ; sérialiser uniquement quand un appel dépend du résultat du précédent.
 3. **iCloud** : `shutil.move` échoue silencieusement sur `C:\Users\antho\iCloudDrive\...` (iCloud restaure le fichier). Pour tout déplacement : copier → vérifier SHA-256 fichier par fichier → supprimer la source.
 4. **Isolation** : ne jamais installer de dépendances pipeline dans l'environnement Hermes, ni l'inverse.
-5. **Nouveau code** : tout nouveau code doit suivre l'architecture Hermes Local (ia_local.py + hermes_integration.py)
+5. **Nouveau code** : tout nouveau code doit suivre l'architecture Hermes Local (`ia_local.py` + `hermes_integration.py`, et les modules dédiés `knowledge_base.py`, `taches.py`, `crypto.py`, `cli.py`)
+6. **Chiffrement** : les données sensibles de l'espace privé passent par `crypto.py` ; jamais de clé maître, mot de passe ou `.env` commité (`.gitignore` couvre `.hermes_local/`, `*.key`, `config_local.py`, `.env`)
+7. **Tests** : toute évolution de pipeline est accompagnée de tests dans `tests/` (`python -m pytest tests/ -q`) ; les tests ne doivent pas dépendre d'Ollama/ChromaDB (utiliser des embeddings simulés et le backend SQLite)
+8. **CLI** : les nouvelles fonctionnalités doivent être exposées dans `cli.py` (sous-commandes) en plus de leur module
+9. **Mises à jour non bloquantes** : lancer `./update.sh` (mode check par défaut, `--apply` pour appliquer) en début de session ; **jamais de pin `==` dans `requirements.txt`** (planchers `>=` uniquement, test `tests/test_requirements.py`) ; la CI vérifie la résolution des dépendances à chaque PR ; uv/git/Ollama se mettent à jour via leurs canaux officiels
 
 ## Intégrations externes
 
-- **Ollama (local)** : `http://127.0.0.1:11434`, binaire `C:\Users\antho\AppData\Local\Programs\Ollama\ollama.exe` (v0.40.14). Modèles : `qwen2.5:3b-instruct-q4_K_M` (génération), `qwen2.5vl:3b` (vision), `bge-m3` (embedding, appelé via API HTTP avec `requests`, **pas** de module Python `ollama`). Le service est souvent arrêté par l'updater : vérifier avec `curl http://127.0.0.1:11434/api/tags`, sinon relancer `ollama.exe serve` en arrière-plan.
+- **Ollama (local)** : `http://127.0.0.1:11434`, binaire `C:\Users\antho\AppData\Local\Programs\Ollama\ollama.exe` (v0.40.16, nov. 2026). Modèles : `qwen2.5:3b-instruct-q4_K_M` (génération), `qwen2.5vl:3b` (vision), `bge-m3` (embedding, appelé via API HTTP avec `requests`, **pas** de module Python `ollama`). Le service est souvent arrêté par l'updater : vérifier avec `curl http://127.0.0.1:11434/api/tags`, sinon relancer `ollama.exe serve` en arrière-plan.
 - **API Mistral** : payante, dernier recours uniquement dans la chaîne de fallback. Ne jamais l'appeler en premier.
 - **OmegaT 6.1.1** : intégration prévue des services Mistral ; outil batch séparé : `bulk_translate.py`.
 
@@ -78,13 +107,13 @@ Prompt utilisateur → Cache SQLite → Ollama local → API Mistral (secours) �
 ### Traduction (Nouveau)
 
 ```
-Texte source → Cache exact (SHA-256) → Cache fuzzy → Ollama local → Argos Translate → API Mistral (secours) → Mise à jour cache
+Texte source → Cache exact (SHA-256) → Cache fuzzy (par chunk, seuil 0.97, scan borné FUZZY_SCAN_LIMIT + éviction LRU FUZZY_MAX_ENTRIES) → Ollama local → Argos Translate → API Mistral (secours, opt-in) → Mise à jour cache ; documents longs découpés en chunks (~2000 car., IAManager.translate_document) ; `cli.py translate --sensible` = local-only sans cache
 ```
 
-### Knowledge Base (RAG) - inchangé
+### Knowledge Base (RAG)
 
-- **Ingestion** : PDF → PyMuPDF → chunks → embedding `bge-m3` (Ollama, API HTTP).
-- **Vector store** : ChromaDB local :
+- **Nouveau module** : `knowledge_base.py` dans ce dépôt (ingestion → `chunk_text` → embeddings `bge-m3` via `ia_local` → ChromaDB local, fallback `SQLiteVectorStore`). La CLI expose `python cli.py kb add|search|ask|stats|dedup`.
+- **Ancien pipeline** (hors dépôt) : ChromaDB local :
   - `C:/ia_runtime/00_lourd/kb/vector_db/kb_public` — 124 836 chunks (docs publics)
   - `kb_prive` — vide (docs internes)
   - `kb_technique` — base de repli
@@ -95,7 +124,7 @@ Texte source → Cache exact (SHA-256) → Cache fuzzy → Ollama local → Argo
 
 - Code pipeline compatible **Python 3.12** (version du venv) ; pas de syntaxe postérieure.
 - **Nouveau code** : utiliser les modules `ia_local.py` et `hermes_integration.py`
-- Dépendances venv : `requests`, `python-docx`, `bs4`, `pypdf`, `python-pptx`, `reportlab`, `argostranslate`, `chromadb`, `pymupdf`, `pytesseract`.
+- Dépendances venv : `requests`, `python-docx`, `bs4`, `pypdf`, `python-pptx`, `reportlab`, `argostranslate`, `chromadb`, `pymupdf`, `pytesseract`, `cryptography` (chiffrement), `pytest` (tests).
 - **Nouveaux paquets** : `uv add <pkg>` ou `uv pip install <pkg>`
 - Interdire toute dépendance à `pip` ou au module `ollama` dans le code.
 - Fichiers `.sh` en POSIX strict, sans extensions bashismes Windows.
@@ -108,6 +137,8 @@ Texte source → Cache exact (SHA-256) → Cache fuzzy → Ollama local → Argo
 - Jamais de déplacement iCloud sans SHA-256 vérifié.
 - Isolation stricte Hermes (3.14) ↔ venv pipeline (3.12).
 - **Nouveau** : Toujours utiliser le pattern de fallback (local → API) dans les nouveaux développements.
+- **RAG** : l'ingestion de documents passe par `knowledge_base.py` (`kb.add_file` → chunks 800 car. + overlap → embeddings bge-m3 → ChromaDB/SQLite) ; ne jamais réimplémenter un vector store ailleurs.
+- **Chiffrement** : pour tout fichier sensible de l'espace privé, chiffrer avec `crypto.LocalCrypto` (clé maître locale par défaut).
 
 ## Architecture Hermes Local
 
@@ -129,16 +160,37 @@ Texte source → Cache exact (SHA-256) → Cache fuzzy → Ollama local → Argo
    - `HermesLocalBridge` : Pont entre Hermes et l'exécution locale
    - `HermesWorkflow` : Gestion de workflows multi-étapes
 
-3. **`config.py`** :
+3. **`knowledge_base.py`** (RAG local) :
+   - `KnowledgeBase` : `add_file`/`add_text`/`search`/`ask`/`deduplicate`/`stats`/`list_documents`/`delete_document`/`clear`
+   - `SQLiteVectorStore` : fallback si ChromaDB absent (cosinus en pur Python, signatures par buckets pour la dédup)
+   - `chunk_text`, `extract_text_from_file`, `cosine_similarity`, `text_signature`
+   - Backend ChromaDB si installé, sinon SQLite dans `Config.VECTOR_DB_DIR`
+
+4. **`taches.py`** (espace privé) :
+   - `TaskManager` : `add`/`list`/`get`/`update`/`set_statut`/`complete`/`delete`/`extract_from_text`/`export_markdown`/`stats`
+   - `Tache`, `Statut` (a_faire/en_cours/faite/annulee), `Priorite` (haute/moyenne/basse)
+   - Stockage JSON : `Config.PRIVE_TACHES_DIR/taches.json`
+
+5. **`crypto.py`** (chiffrement local) :
+   - `LocalCrypto` : `encrypt_text`/`decrypt_text`, `encrypt_file`/`decrypt_file` (`.enc`, chmod 600), `is_encrypted_file`, `generate_key`
+   - Clé maître : argument > `HERMES_MASTER_KEY` > `Config.MASTER_KEY_FILE` ; alternative mot de passe PBKDF2 (sel dans l'en-tête `HPWD`)
+   - Dépendance : `cryptography` (Fernet)
+
+6. **`cli.py`** (point d'entrée unifié) :
+   - Sous-commandes : `status`, `chat`, `translate`, `analyse`, `kb add|search|ask|stats|list|rm|dedup|clear`, `taches add|list|done|rm|extract|export|stats`, `notes`, `encrypt`, `decrypt`
+   - `python cli.py <commande> --help` pour le détail
+
+7. **`config.py`** :
    - Configuration centralisée avec valeurs par défaut
-   - Support des variables d'environnement
-   - Chemins pour espace pro et privé
+   - Support des variables d'environnement (`BASE_DIR`, `OLLAMA_HOST`, `MISTRAL_API_KEY`, `HERMES_MASTER_KEY`, `LOG_LEVEL`)
+   - Chemins pour espace pro et privé, `VECTOR_DB_DIR`, `MASTER_KEY_FILE`
 
 ### Exemples
 
 - `examples/professionnel/traduction_document.py` : Traduction avec fallback
 - `examples/professionnel/analyser_document.py` : Analyse complète de documents
 - `examples/prive/organisateur_notes.py` : Organisation de notes personnelles
+- `examples/prive/gestionnaire_taches.py` : Gestion de tâches personnelles (ajout, extraction IA, export Markdown)
 
 ### Intégration avec Hermes
 
@@ -157,3 +209,7 @@ result = hermes_translate(text, from_lang="fr", to_lang="en")
 # Génération
 result = hermes_generate(prompt, temperature=0.7)
 ```
+- Garde-fou anti-fuite : `HERMES_LOCAL_ONLY=1` (Config.LOCAL_ONLY / IAConfig.LOCAL_ONLY) désactive l'API Mistral partout et refuse tout réseau (web/veille) ; `--local-only` par commande, `--sensible` sur `chat`/`kb ask` (no-cache + session non persistée)
+- `ingestion.py` : inbox unique `~/.hermes_local/inbox` (Config.INGEST_DIR), `cli.py ingest` scanne le CONTENU (OCR si PDF scanné) pour classer pro/privé, déplacer, indexer (KB) et chiffrer les sensibles (fiscal/banque/paie/médical -> .enc, non indexés) ; règles de classement = REGLES par défaut + règles perso prioritaires dans `<BASE_DIR>/regles_classement.json` (jamais committé), `cli.py classer <fichiers>` prévisualise sans déplacer, `cli.py classer --regles` liste les règles actives, `espaces.py` crée aussi les dossiers des catégories perso
+- `scan.py` : scan LECTURE SEULE du disque (racine par défaut = dossier utilisateur ; exclusions : dossiers/fichiers cachés, .git, node_modules, venvs, AppData, `~/.hermes_local` lui-même) pour trouver les fichiers utiles : usage "kb" (documents indexables, avec indicateur "déjà indexé KB"), "suivi" (todo/notes/journal/budget... repérés par le nom), "chiffre" (.enc listés sans être lus) ; classement espace/catégorie par les mêmes règles que l'ingestion (par le nom, ou par le contenu avec `--contenu`) ; catalogue persisté dans `Config.SCAN_FILE` (`~/.hermes_local/scan/scan.json`) pour rendre `--nouveaux` incrémental ; exposé via `cli.py scan [--dossier ...] [--usage tous|kb|suivi|chiffre] [--ext pdf,md] [--profondeur N] [--taille-max Mo] [--contenu] [--nouveaux] [--no-kb] [--no-sauvegarde] [--copier-inbox] [--json] [--rapport F]` ; le scan ne déplace/supprime JAMAIS rien, et `--copier-inbox` ne fait que COPIER (shutil.copy2) les fichiers trouvés vers Config.INGEST_DIR (originaux conservés, même sur clé USB/disque externe)
+- `espaces.py` : arborescence des espaces pro/privé (`cli.py init` la crée sous `~/.hermes_local`, `cli.py espaces` l'affiche) + collections KB séparées par espace (`hermes_kb_pro` / `hermes_kb_prive`, `kb ... --espace pro|prive` ; `ingest` y route par défaut, `--collection` force une collection unique)

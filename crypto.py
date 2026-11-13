@@ -1,0 +1,233 @@
+"""
+Chiffrement local des fichiers sensibles (espace privé, base de connaissances).
+
+Schéma : Fernet (AES-128-CBC + HMAC-SHA256) via le package `cryptography`.
+
+Résolution de la clé maître (dans l'ordre) :
+    1. argument `key` passé au constructeur
+    2. variable d'environnement HERMES_MASTER_KEY
+    3. fichier `key_file` (défaut : Config.BASE_DIR/.master_key, créé avec chmod 600)
+
+Alternative par mot de passe : `LocalCrypto(password="...")` dérive la clé
+par PBKDF2-HMAC-SHA256 ; le sel aléatoire est stocké dans l'en-tête du fichier
+chiffré (préfixe b"HPWD" + 16 octets de sel).
+
+Jamais de clé écrite en clair dans le dépôt : le fichier .master_key doit
+rester dans .gitignore (dossier ~/.hermes_local hors dépôt).
+
+Compatibilité : Python 3.12+
+"""
+
+import base64
+import logging
+import os
+import stat
+from pathlib import Path
+from typing import Optional, Union
+
+from config import Config
+
+logger = logging.getLogger(__name__)
+
+ENC_SUFFIX = ".enc"
+PASSWORD_MAGIC = b"HPWD"
+BINARY_MAGIC = b"HBIN"  # préfixe des fichiers binaires chiffrés (base64 du token Fernet)
+SALT_SIZE = 16
+DEFAULT_KEY_FILE = Config.BASE_DIR / ".master_key"
+
+
+class CryptoError(Exception):
+    """Erreur de chiffrement/déchiffrement."""
+
+
+def _require_cryptography():
+    try:
+        from cryptography.fernet import Fernet, InvalidToken
+        from cryptography.hazmat.primitives import hashes
+        from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
+        return Fernet, InvalidToken, hashes, PBKDF2HMAC
+    except ImportError as e:
+        raise CryptoError(
+            "Le package 'cryptography' est requis : uv pip install cryptography"
+        ) from e
+
+
+class LocalCrypto:
+    """Chiffrement/déchiffrement local de textes et de fichiers."""
+
+    def __init__(self, key: Optional[str] = None,
+                 key_file: Optional[Union[str, Path]] = None,
+                 password: Optional[str] = None):
+        Fernet, self._InvalidToken, hashes, PBKDF2HMAC = _require_cryptography()
+        self._Fernet = Fernet
+        self._hashes = hashes
+        self._PBKDF2HMAC = PBKDF2HMAC
+        self._password = password
+        self._key_file = Path(key_file) if key_file else DEFAULT_KEY_FILE
+        self._fernet = self._resolve_fernet(key)
+
+    @staticmethod
+    def generate_key() -> str:
+        """Génère une nouvelle clé maître Fernet (base64 urlsafe)."""
+        Fernet, _, _, _ = _require_cryptography()
+        return Fernet.generate_key().decode("ascii")
+
+    def _resolve_fernet(self, key: Optional[str]):
+        raw = key or os.environ.get("HERMES_MASTER_KEY")
+        if not raw and self._key_file.exists():
+            raw = self._key_file.read_text(encoding="ascii").strip()
+        if not raw:
+            raw = self.generate_key()
+            self._key_file.parent.mkdir(parents=True, exist_ok=True)
+            self._key_file.write_text(raw + "\n", encoding="ascii")
+            self._key_file.chmod(stat.S_IRUSR | stat.S_IWUSR)
+            logger.info("Nouvelle clé maître créée : %s", self._key_file)
+        try:
+            return self._Fernet(raw.encode("ascii") if isinstance(raw, str) else raw)
+        except (ValueError, TypeError) as e:
+            raise CryptoError(f"Clé maître invalide ({self._key_file}) : {e}") from e
+
+    def _fernet_for_password(self, password: str, salt: bytes):
+        kdf = self._PBKDF2HMAC(
+            algorithm=self._hashes.SHA256(),
+            length=32,
+            salt=salt,
+            iterations=480_000
+        )
+        key = base64.urlsafe_b64encode(kdf.derive(password.encode("utf-8")))
+        return self._Fernet(key)
+
+    def encrypt_text(self, text: str, password: Optional[str] = None) -> str:
+        """Chiffre un texte. Retourne le token Fernet (base64)."""
+        data = text.encode("utf-8")
+        if password:
+            salt = os.urandom(SALT_SIZE)
+            token = self._fernet_for_password(password, salt).encrypt(data)
+            return (PASSWORD_MAGIC + salt + token).hex()
+        return self._fernet.encrypt(data).decode("ascii")
+
+    def decrypt_text(self, token: str, password: Optional[str] = None) -> str:
+        """Déchiffre un token produit par encrypt_text (clé maître ou mot de passe)."""
+        token = token.strip()
+        try:
+            if self._looks_hex_password(token):
+                raw = bytes.fromhex(token)
+                if not raw.startswith(PASSWORD_MAGIC):
+                    raise CryptoError("Format chiffré inconnu")
+                salt = raw[len(PASSWORD_MAGIC):len(PASSWORD_MAGIC) + SALT_SIZE]
+                body = raw[len(PASSWORD_MAGIC) + SALT_SIZE:]
+                pwd = password or self._password
+                if not pwd:
+                    raise CryptoError("Mot de passe requis pour déchiffrer")
+                return self._fernet_for_password(pwd, salt).decrypt(body).decode("utf-8")
+            return self._fernet.decrypt(token.encode("ascii")).decode("utf-8")
+        except self._InvalidToken as e:
+            raise CryptoError("Déchiffrement impossible (mauvaise clé ou données altérées)") from e
+        except (ValueError, TypeError) as e:
+            raise CryptoError(f"Token invalide : {e}") from e
+
+    @staticmethod
+    def _looks_hex_password(token: str) -> bool:
+        return len(token) > 64 and all(c in "0123456789abcdefABCDEF" for c in token)
+
+    def encrypt_bytes(self, data: bytes, password: Optional[str] = None) -> bytes:
+        """Chiffre des octets (binaire sûr). Retourne le token Fernet (bytes)."""
+        if password:
+            salt = os.urandom(SALT_SIZE)
+            token = self._fernet_for_password(password, salt).encrypt(data)
+            return PASSWORD_MAGIC + salt + token
+        return self._fernet.encrypt(data)
+
+    def decrypt_bytes(self, token: bytes, password: Optional[str] = None) -> bytes:
+        """Déchiffre des octets produits par encrypt_bytes (clé maître ou mot de passe)."""
+        try:
+            if token.startswith(PASSWORD_MAGIC):
+                salt = token[len(PASSWORD_MAGIC):len(PASSWORD_MAGIC) + SALT_SIZE]
+                body = token[len(PASSWORD_MAGIC) + SALT_SIZE:]
+                pwd = password or self._password
+                if not pwd:
+                    raise CryptoError("Mot de passe requis pour déchiffrer")
+                return self._fernet_for_password(pwd, salt).decrypt(body)
+            return self._fernet.decrypt(token)
+        except self._InvalidToken as e:
+            raise CryptoError("Déchiffrement impossible (mauvaise clé ou données altérées)") from e
+        except (ValueError, TypeError) as e:
+            raise CryptoError(f"Token invalide : {e}") from e
+
+    def encrypt_file(self, src, dst=None, password: Optional[str] = None) -> Path:
+        """
+        Chiffre un fichier (texte UTF-8 ou binaire : PDF, image...). dst défaut : src + '.enc'.
+
+        Texte : token Fernet en clair (format historique, rétrocompatible).
+        Binaire : préfixe HBIN + token Fernet (encrypt_bytes) en base64.
+        Le fichier chiffré est créé avec les permissions 600.
+        """
+        src = Path(src)
+        if not src.exists():
+            raise FileNotFoundError(f"Fichier introuvable : {src}")
+        dst = Path(dst) if dst else src.with_name(src.name + ENC_SUFFIX)
+        data = src.read_bytes()
+        try:
+            texte = data.decode("utf-8")
+        except UnicodeDecodeError:
+            token = base64.urlsafe_b64encode(self.encrypt_bytes(data, password=password))
+            dst.write_text(BINARY_MAGIC.decode("ascii") + token.decode("ascii") + "\n", encoding="ascii")
+        else:
+            dst.write_text(self.encrypt_text(texte, password=password) + "\n", encoding="ascii")
+        dst.chmod(stat.S_IRUSR | stat.S_IWUSR)
+        return dst
+
+    def decrypt_file(self, src, dst=None, password: Optional[str] = None) -> Path:
+        """
+        Déchiffre un fichier .enc (texte ou binaire). dst défaut : src sans le suffixe .enc.
+        Le fichier déchiffré est créé avec les permissions 600.
+        """
+        src = Path(src)
+        if not src.exists():
+            raise FileNotFoundError(f"Fichier introuvable : {src}")
+        dst = Path(dst) if dst else src.with_name(src.name[:-len(ENC_SUFFIX)] if src.name.endswith(ENC_SUFFIX) else src.name + ".dec")
+        token = src.read_text(encoding="ascii").strip()
+        if token.startswith(BINARY_MAGIC.decode("ascii")):
+            data = self.decrypt_bytes(base64.urlsafe_b64decode(token[len(BINARY_MAGIC):]), password=password)
+            dst.write_bytes(data)
+        else:
+            dst.write_text(self.decrypt_text(token, password=password), encoding="utf-8")
+        dst.chmod(stat.S_IRUSR | stat.S_IWUSR)
+        return dst
+
+    @staticmethod
+    def is_encrypted_file(path) -> bool:
+        """Détecte si un fichier est chiffré (token Fernet ou en-tête HPWD)."""
+        path = Path(path)
+        try:
+            head = path.read_bytes()[:200]
+        except OSError:
+            return False
+        text = head.decode("ascii", errors="ignore").strip()
+        if text.startswith("gAAAAA") or text.startswith(BINARY_MAGIC.decode("ascii")):
+            return True
+        if LocalCrypto._looks_hex_password(text):
+            try:
+                return bytes.fromhex(text).startswith(PASSWORD_MAGIC)
+            except ValueError:
+                return False
+        return False
+
+
+crypto = LocalCrypto()
+
+
+def encrypt_file(src, dst=None, password: Optional[str] = None) -> Path:
+    return crypto.encrypt_file(src, dst=dst, password=password)
+
+
+def decrypt_file(src, dst=None, password: Optional[str] = None) -> Path:
+    return crypto.decrypt_file(src, dst=dst, password=password)
+
+
+def encrypt_text(text: str, password: Optional[str] = None) -> str:
+    return crypto.encrypt_text(text, password=password)
+
+
+def decrypt_text(token: str, password: Optional[str] = None) -> str:
+    return crypto.decrypt_text(token, password=password)

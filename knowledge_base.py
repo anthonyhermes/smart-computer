@@ -1,0 +1,477 @@
+"""
+Base de connaissances locale (RAG) pour Hermes Local.
+
+Pipeline :
+    Document (PDF, DOCX, PPTX, HTML, TXT, MD) -> extraction texte -> chunks
+    -> embeddings (bge-m3 via Ollama, cache SQLite) -> stockage vectoriel
+    -> recherche sémantique -> génération de réponse avec contexte (ask)
+
+Stockage :
+    - ChromaDB local (persisté sur disque) si le package est installé
+    - Sinon, vector store SQLite maison (fallback, similarité cosinus en Python)
+
+Déduplication : détection des chunks quasi identiques (signature par buckets
+de hachage pour le backend SQLite, requête par chunk pour ChromaDB).
+
+Compatibilité : Python 3.12+
+"""
+
+import json
+import logging
+import math
+import pickle
+import re
+import sqlite3
+import time
+import uuid
+from pathlib import Path
+from typing import Any, Callable, Dict, List, Optional, Tuple
+
+from config import Config
+from ia_local import ia_manager
+
+logger = logging.getLogger(__name__)
+
+DEFAULT_COLLECTION = "hermes_kb"
+CHUNK_SIZE = 800
+CHUNK_OVERLAP = 100
+SIGNATURE_BUCKETS = 64
+
+
+def chunk_text(text: str, chunk_size: int = CHUNK_SIZE,
+               overlap: int = CHUNK_OVERLAP) -> List[str]:
+    """Découpe un texte en chunks en respectant les paragraphes."""
+    text = (text or "").strip()
+    if not text:
+        return []
+    if len(text) <= chunk_size:
+        return [text]
+
+    chunks: List[str] = []
+    paragraphs = [p.strip() for p in re.split(r"\n\s*\n", text) if p.strip()]
+    current = ""
+
+    for para in paragraphs:
+        if len(current) + len(para) + 2 <= chunk_size:
+            current = f"{current}\n\n{para}" if current else para
+            continue
+        if current:
+            chunks.append(current)
+            current = ""
+        if len(para) <= chunk_size:
+            current = para
+        else:
+            step = max(1, chunk_size - overlap)
+            for i in range(0, len(para), step):
+                chunks.append(para[i:i + chunk_size])
+
+    if current:
+        chunks.append(current)
+
+    return chunks
+
+
+IMAGE_SUFFIXES = (".png", ".jpg", ".jpeg", ".tiff", ".bmp", ".webp")
+
+
+def _ocr_image_bytes(image_bytes: bytes, lang: str = "fra+eng") -> str:
+    """OCR d'une image (octets) via pytesseract, import lazy."""
+    try:
+        import pytesseract
+        from PIL import Image
+        import io
+    except ImportError as e:
+        raise RuntimeError(
+            "OCR indisponible : uv pip install pytesseract Pillow (+ binaire tesseract)"
+        ) from e
+    image = Image.open(io.BytesIO(image_bytes))
+    return pytesseract.image_to_string(image, lang=lang)
+
+
+def _ocr_pdf(path: Path, lang: str = "fra+eng") -> str:
+    """OCR d'un PDF scanné : rendu des pages en image puis tesseract (lazy)."""
+    import pymupdf
+    doc = pymupdf.open(str(path))
+    textes = []
+    for page in doc.pages:
+        pix = page.get_pixmap(dpi=200)
+        textes.append(_ocr_image_bytes(pix.tobytes("png"), lang=lang))
+    return "\n".join(textes)
+
+
+def extract_text_from_file(path: Path) -> str:
+    """Extrait le texte d'un fichier selon son extension (imports lazy).
+
+    PDF : couche texte d'abord, OCR (tesseract) si le PDF est scanné.
+    Images (png/jpg/...) : OCR direct.
+    """
+    path = Path(path)
+    suffix = path.suffix.lower()
+
+    if suffix == ".pdf":
+        import pymupdf
+        doc = pymupdf.open(str(path))
+        texte = "\n".join(page.get_text() for page in doc.pages)
+        if texte.strip():
+            return texte
+        return _ocr_pdf(path)
+    if suffix in IMAGE_SUFFIXES:
+        return _ocr_image_bytes(path.read_bytes())
+    if suffix == ".docx":
+        import docx
+        doc = docx.Document(str(path))
+        return "\n".join(p.text for p in doc.paragraphs)
+    if suffix == ".pptx":
+        from pptx import Presentation
+        prs = Presentation(str(path))
+        textes = []
+        for slide in prs.slides:
+            for shape in slide.shapes:
+                if hasattr(shape, "text"):
+                    textes.append(shape.text)
+        return "\n".join(textes)
+    if suffix in (".html", ".htm"):
+        from bs4 import BeautifulSoup
+        soup = BeautifulSoup(path.read_text(encoding="utf-8"), "html.parser")
+        for element in soup(["script", "style", "nav", "footer"]):
+            element.decompose()
+        return soup.get_text(separator="\n")
+
+    return path.read_text(encoding="utf-8")
+
+
+def cosine_similarity(a: List[float], b: List[float]) -> float:
+    """Similarité cosinus entre deux vecteurs."""
+    dot = sum(x * y for x, y in zip(a, b))
+    norm_a = math.sqrt(sum(x * x for x in a))
+    norm_b = math.sqrt(sum(x * x for x in b))
+    if norm_a == 0 or norm_b == 0:
+        return 0.0
+    return dot / (norm_a * norm_b)
+
+
+def text_signature(text: str, buckets: int = SIGNATURE_BUCKETS) -> List[float]:
+    """Signature compacte d'un texte (buckets de hachage des mots)."""
+    import hashlib
+    sig = [0.0] * buckets
+    for word in re.findall(r"\w+", text.lower()):
+        h = int(hashlib.sha256(word.encode("utf-8")).hexdigest(), 16)
+        sig[h % buckets] += 1.0
+    return sig
+
+
+class SQLiteVectorStore:
+    """Vector store maison en SQLite (fallback si ChromaDB absent)."""
+
+    def __init__(self, db_path: Path):
+        self.db_path = Path(db_path)
+        self.db_path.parent.mkdir(parents=True, exist_ok=True)
+        with sqlite3.connect(self.db_path) as conn:
+            conn.execute("""
+                CREATE TABLE IF NOT EXISTS documents (
+                    doc_id TEXT PRIMARY KEY,
+                    source TEXT,
+                    metadata TEXT,
+                    added_at REAL
+                )
+            """)
+            conn.execute("""
+                CREATE TABLE IF NOT EXISTS chunks (
+                    chunk_id TEXT PRIMARY KEY,
+                    doc_id TEXT,
+                    chunk_index INTEGER,
+                    text TEXT,
+                    embedding BLOB,
+                    signature BLOB
+                )
+            """)
+            conn.commit()
+
+    def add_document(self, doc_id: str, source: str, chunks: List[str],
+                     embeddings: List[List[float]], metadata: Dict[str, Any]) -> None:
+        with sqlite3.connect(self.db_path) as conn:
+            conn.execute(
+                "INSERT OR REPLACE INTO documents (doc_id, source, metadata, added_at) VALUES (?, ?, ?, ?)",
+                (doc_id, source, json.dumps(metadata, ensure_ascii=False), time.time())
+            )
+            conn.execute("DELETE FROM chunks WHERE doc_id = ?", (doc_id,))
+            for i, (chunk, emb) in enumerate(zip(chunks, embeddings)):
+                conn.execute(
+                    "INSERT INTO chunks (chunk_id, doc_id, chunk_index, text, embedding, signature) VALUES (?, ?, ?, ?, ?, ?)",
+                    (f"{doc_id}:{i}", doc_id, i, chunk,
+                     pickle.dumps(emb), pickle.dumps(text_signature(chunk)))
+                )
+            conn.commit()
+
+    def search(self, query_embedding: List[float], top_k: int) -> List[Dict[str, Any]]:
+        with sqlite3.connect(self.db_path) as conn:
+            rows = conn.execute(
+                "SELECT c.chunk_id, c.text, c.embedding, c.chunk_index, d.source, d.metadata "
+                "FROM chunks c JOIN documents d ON c.doc_id = d.doc_id"
+            ).fetchall()
+        results = []
+        for chunk_id, text, emb_blob, idx, source, metadata in rows:
+            emb = pickle.loads(emb_blob)
+            results.append({
+                "chunk_id": chunk_id,
+                "text": text,
+                "score": cosine_similarity(query_embedding, emb),
+                "chunk_index": idx,
+                "source": source,
+                "metadata": json.loads(metadata) if metadata else {}
+            })
+        results.sort(key=lambda r: r["score"], reverse=True)
+        return results[:top_k]
+
+    def list_documents(self) -> List[Dict[str, Any]]:
+        with sqlite3.connect(self.db_path) as conn:
+            rows = conn.execute(
+                "SELECT d.doc_id, d.source, d.metadata, d.added_at, COUNT(c.chunk_id) "
+                "FROM documents d LEFT JOIN chunks c ON c.doc_id = d.doc_id "
+                "GROUP BY d.doc_id ORDER BY d.added_at DESC"
+            ).fetchall()
+        return [{
+            "doc_id": r[0], "source": r[1],
+            "metadata": json.loads(r[2]) if r[2] else {},
+            "added_at": r[3], "chunks": r[4]
+        } for r in rows]
+
+    def count_chunks(self) -> int:
+        with sqlite3.connect(self.db_path) as conn:
+            return conn.execute("SELECT COUNT(*) FROM chunks").fetchone()[0]
+
+    def delete_document(self, doc_id: str) -> bool:
+        with sqlite3.connect(self.db_path) as conn:
+            cur = conn.execute("DELETE FROM documents WHERE doc_id = ?", (doc_id,))
+            conn.execute("DELETE FROM chunks WHERE doc_id = ?", (doc_id,))
+            conn.commit()
+            return cur.rowcount > 0
+
+    def clear(self) -> None:
+        with sqlite3.connect(self.db_path) as conn:
+            conn.execute("DELETE FROM chunks")
+            conn.execute("DELETE FROM documents")
+            conn.commit()
+
+    def find_duplicate_chunk_ids(self, threshold: float = 0.95) -> List[str]:
+        """Retourne les chunk_id en double (signature similaire), premier conservé."""
+        with sqlite3.connect(self.db_path) as conn:
+            rows = conn.execute("SELECT chunk_id, signature FROM chunks").fetchall()
+        sigs = [(cid, pickle.loads(sig)) for cid, sig in rows]
+        duplicates = []
+        for i in range(len(sigs)):
+            cid_i, sig_i = sigs[i]
+            for j in range(i + 1, len(sigs)):
+                cid_j, sig_j = sigs[j]
+                if not any(a and b for a, b in zip(sig_i, sig_j)):
+                    continue
+                if cosine_similarity(sig_i, sig_j) >= threshold:
+                    duplicates.append(cid_j)
+                    break
+        return duplicates
+
+    def delete_chunks(self, chunk_ids: List[str]) -> int:
+        if not chunk_ids:
+            return 0
+        with sqlite3.connect(self.db_path) as conn:
+            placeholders = ",".join("?" for _ in chunk_ids)
+            cur = conn.execute(f"DELETE FROM chunks WHERE chunk_id IN ({placeholders})", chunk_ids)
+            conn.commit()
+            return cur.rowcount
+
+
+class KnowledgeBase:
+    """Base de connaissances vectorielle locale avec fallback ChromaDB -> SQLite."""
+
+    def __init__(self, collection: str = DEFAULT_COLLECTION,
+                 persist_dir: Optional[Path] = None,
+                 embedding_fn: Optional[Callable[[str], Optional[List[float]]]] = None,
+                 backend: str = "auto"):
+        self.collection = collection
+        self.persist_dir = Path(persist_dir or Config.VECTOR_DB_DIR)
+        self.persist_dir.mkdir(parents=True, exist_ok=True)
+        self.embedding_fn = embedding_fn or (lambda t: ia_manager.embeddings(t)[0])
+        self.backend = "sqlite"
+        self._chroma_collection = None
+        self._store: Optional[SQLiteVectorStore] = None
+
+        if backend in ("auto", "chromadb"):
+            try:
+                import chromadb
+                client = chromadb.PersistentClient(path=str(self.persist_dir))
+                self._chroma_collection = client.get_or_create_collection(
+                    name=collection, metadata={"hnsw:space": "cosine"}
+                )
+                self.backend = "chromadb"
+                logger.info("KnowledgeBase : backend ChromaDB (%s)", self.persist_dir)
+            except ImportError:
+                if backend == "chromadb":
+                    raise RuntimeError("ChromaDB demandé mais non installé")
+                logger.info("KnowledgeBase : ChromaDB absent, fallback SQLite")
+
+        if self.backend == "sqlite":
+            self._store = SQLiteVectorStore(self.persist_dir / f"{collection}.db")
+
+    def _embed(self, text: str) -> List[float]:
+        embedding = self.embedding_fn(text)
+        if not embedding:
+            raise RuntimeError("Embedding indisponible (Ollama arrêté ?)")
+        return embedding
+
+    def add_text(self, text: str, source: str = "inline",
+                 metadata: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+        """Ajoute un texte brut à la base."""
+        doc_id = uuid.uuid4().hex[:12]
+        chunks = chunk_text(text)
+        if not chunks:
+            return {"doc_id": doc_id, "chunks": 0, "source": source}
+        embeddings = [self._embed(c) for c in chunks]
+        meta = dict(metadata or {})
+        meta["source"] = source
+        self._store_document(doc_id, source, chunks, embeddings, meta)
+        return {"doc_id": doc_id, "chunks": len(chunks), "source": source, "backend": self.backend}
+
+    def add_file(self, path, metadata: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+        """Ingère un fichier (PDF, DOCX, PPTX, HTML, TXT, MD)."""
+        path = Path(path)
+        if not path.exists():
+            raise FileNotFoundError(f"Fichier introuvable : {path}")
+        texte = extract_text_from_file(path)
+        if not texte.strip():
+            raise ValueError(f"Aucun texte extrait de {path}")
+        meta = dict(metadata or {})
+        meta.update({"file_name": path.name, "file_size": path.stat().st_size})
+        return self.add_text(texte, source=str(path), metadata=meta)
+
+    def _store_document(self, doc_id: str, source: str, chunks: List[str],
+                        embeddings: List[List[float]], metadata: Dict[str, Any]) -> None:
+        if self.backend == "chromadb":
+            self._chroma_collection.add(
+                ids=[f"{doc_id}:{i}" for i in range(len(chunks))],
+                documents=chunks,
+                embeddings=embeddings,
+                metadatas=[{**metadata, "doc_id": doc_id, "chunk_index": i} for i in range(len(chunks))]
+            )
+        else:
+            self._store.add_document(doc_id, source, chunks, embeddings, metadata)
+
+    def search(self, query: str, top_k: int = 5) -> List[Dict[str, Any]]:
+        """Recherche sémantique. Retourne les chunks les plus pertinents."""
+        query_embedding = self._embed(query)
+        if self.backend == "chromadb":
+            res = self._chroma_collection.query(
+                query_embeddings=[query_embedding],
+                n_results=top_k,
+                include=["documents", "metadatas", "distances"]
+            )
+            results = []
+            for i in range(len(res["ids"][0])):
+                results.append({
+                    "chunk_id": res["ids"][0][i],
+                    "text": res["documents"][0][i],
+                    "score": 1.0 - res["distances"][0][i],
+                    "chunk_index": res["metadatas"][0][i].get("chunk_index", 0),
+                    "source": res["metadatas"][0][i].get("source", ""),
+                    "metadata": res["metadatas"][0][i]
+                })
+            return results
+        return self._store.search(query_embedding, top_k)
+
+    def ask(self, query: str, top_k: int = 3,
+            temperature: float = 0.3) -> Tuple[Optional[str], str]:
+        """Répond à une question en s'appuyant sur la base (RAG)."""
+        results = self.search(query, top_k=top_k)
+        if not results:
+            return None, "no_context"
+        context = "\n\n".join(
+            f"[{r['source']} - chunk {r['chunk_index']}]\n{r['text']}" for r in results
+        )
+        system = (
+            "Tu es un assistant qui répond UNIQUEMENT à partir du contexte fourni. "
+            "Cite la source entre crochets quand c'est pertinent. "
+            "Si le contexte ne permet pas de répondre, dis-le clairement."
+        )
+        prompt = f"Contexte :\n{context}\n\nQuestion : {query}"
+        return ia_manager.generate(prompt, system=system, temperature=temperature)
+
+    def stats(self) -> Dict[str, Any]:
+        docs = self.list_documents()
+        return {
+            "backend": self.backend,
+            "collection": self.collection,
+            "persist_dir": str(self.persist_dir),
+            "documents": len(docs),
+            "chunks": sum(d["chunks"] for d in docs)
+        }
+
+    def list_documents(self) -> List[Dict[str, Any]]:
+        if self.backend == "chromadb":
+            res = self._chroma_collection.get(include=["metadatas"])
+            docs: Dict[str, Dict[str, Any]] = {}
+            for meta in res["metadatas"]:
+                doc_id = meta.get("doc_id", "?")
+                if doc_id not in docs:
+                    docs[doc_id] = {"doc_id": doc_id, "source": meta.get("source", ""),
+                                    "metadata": meta, "chunks": 0}
+                docs[doc_id]["chunks"] += 1
+            return sorted(docs.values(), key=lambda d: d["source"])
+        return self._store.list_documents()
+
+    def delete_document(self, doc_id: str) -> bool:
+        if self.backend == "chromadb":
+            res = self._chroma_collection.get(where={"doc_id": doc_id}, include=[])
+            if not res["ids"]:
+                return False
+            self._chroma_collection.delete(ids=res["ids"])
+            return True
+        return self._store.delete_document(doc_id)
+
+    def deduplicate(self, threshold: float = 0.95) -> int:
+        """Supprime les chunks quasi identiques. Retourne le nombre supprimé."""
+        if self.backend == "chromadb":
+            res = self._chroma_collection.get(include=["embeddings"])
+            ids = res["ids"]
+            embeddings = res["embeddings"]
+            to_delete = []
+            for i, cid in enumerate(ids):
+                q = self._chroma_collection.query(
+                    query_embeddings=[embeddings[i]], n_results=2, include=["distances"]
+                )
+                distances = q["distances"][0]
+                other_ids = q["ids"][0]
+                if len(distances) > 1 and other_ids[1] != cid and (1.0 - distances[1]) >= threshold:
+                    to_delete.append(cid)
+            if to_delete:
+                self._chroma_collection.delete(ids=to_delete)
+            return len(to_delete)
+        duplicates = self._store.find_duplicate_chunk_ids(threshold)
+        return self._store.delete_chunks(duplicates)
+
+    def clear(self) -> None:
+        if self.backend == "chromadb":
+            self._chroma_collection.delete(ids=self._chroma_collection.get(include=[])["ids"])
+        else:
+            self._store.clear()
+
+
+kb = KnowledgeBase()
+
+
+def search(query: str, top_k: int = 5) -> List[Dict[str, Any]]:
+    return kb.search(query, top_k=top_k)
+
+
+def ask(query: str, top_k: int = 3):
+    return kb.ask(query, top_k=top_k)
+
+
+def add_file(path, metadata: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    return kb.add_file(path, metadata=metadata)
+
+
+def add_text(text: str, source: str = "inline", metadata: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    return kb.add_text(text, source=source, metadata=metadata)
+
+
+def get_stats() -> Dict[str, Any]:
+    return kb.stats()

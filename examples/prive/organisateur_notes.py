@@ -25,6 +25,10 @@ from collections import defaultdict
 # Ajouter le parent au path pour les imports
 sys.path.insert(0, str(Path(__file__).parent.parent.parent))
 
+# Console Windows (cp1252) : forcer UTF-8 pour éviter les UnicodeEncodeError
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+
 from ia_local import ia_manager
 from hermes_integration import bridge, TaskConfig, TaskType, HermesWorkflow
 

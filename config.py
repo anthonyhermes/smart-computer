@@ -37,10 +37,87 @@ class Config:
     KB_DIR = BASE_DIR / "kb"
     VECTOR_DB_DIR = KB_DIR / "vector_db"
     
+    # Chiffrement local (clé maître Fernet, jamais commitée)
+    MASTER_KEY_FILE = BASE_DIR / ".master_key"
+    
     # Logs
     LOGS_DIR = BASE_DIR / "logs"
     LOG_FILE = LOGS_DIR / "hermes_local.log"
-    
+
+    # ========================================================================
+    # API LOCALE (serveur loopback, ex: pour Hermes/NOUS)
+    # SÉCURITÉ : bind 127.0.0.1 UNIQUEMENT (jamais 0.0.0.0), token obligatoire
+    # sur CHAQUE requête, contrôle du header Host, pas de CORS.
+    # ========================================================================
+
+    LOCAL_API_ENABLED = True
+    LOCAL_API_HOST = "127.0.0.1"   # ne jamais changer pour 0.0.0.0
+    LOCAL_API_PORT = 11435
+    LOCAL_API_TOKEN_FILE = BASE_DIR / ".api_token"  # chmod 600, jamais commitée
+    LOCAL_API_ALLOW_WRITE = False  # endpoints d'écriture désactivés par défaut
+    LOCAL_API_MAX_BODY = 1_048_576  # 1 Mo
+    LOCAL_API_RATE_LIMIT = 120     # requêtes par minute
+    LOCAL_API_TIMEOUT = 30
+
+    # ========================================================================
+    # SANDBOX D'EXÉCUTION DE CODE LOCAL
+    # ========================================================================
+
+    SANDBOX_ENABLED = True
+    SANDBOX_TIMEOUT = 10  # secondes
+    SANDBOX_ALLOW_NETWORK = False
+
+    # ========================================================================
+    # NOUVEAUX STOCKAGES LOCAUX
+    # ========================================================================
+
+    # Mémoire long terme + sessions de conversation
+    MEMOIRE_DIR = BASE_DIR / "memoire"
+    MEMOIRE_FILE = MEMOIRE_DIR / "memoire.json"
+    SESSIONS_DIR = BASE_DIR / "sessions"
+
+    # Planificateur local (rappels, tâches récurrentes)
+    SCHEDULER_DIR = BASE_DIR / "scheduler"
+    SCHEDULER_FILE = SCHEDULER_DIR / "jobs.json"
+    NOTIFICATIONS_FILE = SCHEDULER_DIR / "notifications.jsonl"
+
+    # Registre de skills
+    SKILLS_DIR = BASE_DIR / "skills"
+
+    # Agenda, projets, contacts (pro) — chemins exprimés via BASE_DIR car
+    # PRO_DIR / PRIVE_DIR sont définis plus bas dans cette classe
+    AGENDA_DIR = BASE_DIR / "agenda"
+    AGENDA_FILE = AGENDA_DIR / "agenda.json"
+    PROJETS_FILE = BASE_DIR / "espace_pro" / "projets" / "projets.json"
+    CONTACTS_DIR = BASE_DIR / "espace_pro" / "contacts"
+    CONTACTS_FILE = CONTACTS_DIR / "contacts.json"
+
+    # Espace privé : vault, finances, habitudes, journal, veille
+    VAULT_DIR = BASE_DIR / "espace_prive" / "vault"
+    VAULT_FILE = VAULT_DIR / "vault.json"
+    FINANCES_DIR = BASE_DIR / "espace_prive" / "finances"
+    FINANCES_FILE = FINANCES_DIR / "transactions.json"
+    HABITUDES_DIR = BASE_DIR / "espace_prive" / "habitudes"
+    HABITUDES_FILE = HABITUDES_DIR / "habitudes.json"
+    JOURNAL_DIR = BASE_DIR / "espace_prive" / "journal"
+    VEILLE_DIR = BASE_DIR / "espace_prive" / "veille"
+    VEILLE_FILE = VEILLE_DIR / "signets.json"
+    VEILLE_SUJJETS_FILE = VEILLE_DIR / "sujets.json"
+    VEILLE_SOURCES_FILE = VEILLE_DIR / "sources.json"
+    VEILLE_DOWNLOADS_DIR = VEILLE_DIR / "telechargements"
+
+    # Sauvegardes chiffrées
+    BACKUP_DIR = BASE_DIR / "backups"
+
+    # Dossier d'ingestion unique ("inbox") : tout document déposé ici est
+    # scanné puis trié automatiquement par `cli.py ingest` (voir ingestion.py)
+    INGEST_DIR = BASE_DIR / "inbox"
+
+    # Catalogue du scan disque (découverte des fichiers utiles, lecture seule) :
+    # `cli.py scan` y persiste le dernier résultat (voir scan.py)
+    SCAN_DIR = BASE_DIR / "scan"
+    SCAN_FILE = SCAN_DIR / "scan.json"
+
     # ========================================================================
     # OLLAMA
     # ========================================================================
@@ -54,6 +131,13 @@ class Config:
         "embedding": "bge-m3",
         "vision": "qwen2.5vl:3b"
     }
+    
+    # Modèles Ollama requis (install.sh / update.sh / verify.sh s'appuient dessus)
+    OLLAMA_MODELS_REQUIRED = [
+        "qwen2.5:3b-instruct-q4_K_M",
+        "bge-m3",
+        "qwen2.5vl:3b"
+    ]
     
     # ========================================================================
     # API EXTERNES
@@ -76,9 +160,15 @@ class Config:
     
     # Utiliser le cache par défaut
     USE_CACHE = True
-    
-    # Escalade automatique vers l'API
-    FALLBACK_TO_API = True
+
+    # Escalade automatique vers l'API : OPT-IN uniquement (désactivé par défaut
+    # pour éviter tout envoi silencieux de données vers l'extérieur)
+    FALLBACK_TO_API = False
+
+    # GARDE-FOU GLOBAL local-only : HERMES_LOCAL_ONLY=1 désactive TOUT appel
+    # externe (API Mistral) et refuse tout appel réseau (web, veille).
+    # Recommandé pour les données sensibles (fiscal, bancaire, médical...).
+    LOCAL_ONLY = os.environ.get("HERMES_LOCAL_ONLY", "").lower() in ("1", "true", "yes", "oui")
     
     # Taille maximale des chunks pour la traduction
     TRANSLATION_CHUNK_SIZE = 2000
@@ -143,6 +233,10 @@ class Config:
             cls._update_paths()
         if os.environ.get("LOG_LEVEL"):
             cls.LOG_LEVEL = os.environ["LOG_LEVEL"]
+        if os.environ.get("HERMES_LOCAL_ONLY", "").lower() in ("1", "true", "yes", "oui"):
+            cls.LOCAL_ONLY = True
+        if os.environ.get("HERMES_FALLBACK_TO_API"):
+            cls.FALLBACK_TO_API = os.environ["HERMES_FALLBACK_TO_API"].lower() in ("1", "true", "yes", "on")
     
     @classmethod
     def _update_paths(cls):
@@ -152,16 +246,46 @@ class Config:
         cls.MODELS_DIR = cls.BASE_DIR / "models"
         cls.KB_DIR = cls.BASE_DIR / "kb"
         cls.VECTOR_DB_DIR = cls.KB_DIR / "vector_db"
+        cls.MASTER_KEY_FILE = cls.BASE_DIR / ".master_key"
         cls.LOGS_DIR = cls.BASE_DIR / "logs"
         cls.LOG_FILE = cls.LOGS_DIR / "hermes_local.log"
+        cls.LOCAL_API_TOKEN_FILE = cls.BASE_DIR / ".api_token"
+        cls.MEMOIRE_DIR = cls.BASE_DIR / "memoire"
+        cls.MEMOIRE_FILE = cls.MEMOIRE_DIR / "memoire.json"
+        cls.SESSIONS_DIR = cls.BASE_DIR / "sessions"
+        cls.SCHEDULER_DIR = cls.BASE_DIR / "scheduler"
+        cls.SCHEDULER_FILE = cls.SCHEDULER_DIR / "jobs.json"
+        cls.NOTIFICATIONS_FILE = cls.SCHEDULER_DIR / "notifications.jsonl"
+        cls.SKILLS_DIR = cls.BASE_DIR / "skills"
+        cls.AGENDA_DIR = cls.BASE_DIR / "agenda"
+        cls.AGENDA_FILE = cls.AGENDA_DIR / "agenda.json"
+        cls.BACKUP_DIR = cls.BASE_DIR / "backups"
+        cls.INGEST_DIR = cls.BASE_DIR / "inbox"
+        cls.SCAN_DIR = cls.BASE_DIR / "scan"
+        cls.SCAN_FILE = cls.SCAN_DIR / "scan.json"
         cls.PRO_DIR = cls.BASE_DIR / "espace_pro"
         cls.PRO_DOCS_DIR = cls.PRO_DIR / "documents"
         cls.PRO_NOTES_DIR = cls.PRO_DIR / "notes"
         cls.PRO_PROJECTS_DIR = cls.PRO_DIR / "projets"
+        cls.PROJETS_FILE = cls.PRO_PROJECTS_DIR / "projets.json"
+        cls.CONTACTS_DIR = cls.PRO_DIR / "contacts"
+        cls.CONTACTS_FILE = cls.CONTACTS_DIR / "contacts.json"
         cls.PRIVE_DIR = cls.BASE_DIR / "espace_prive"
         cls.PRIVE_NOTES_DIR = cls.PRIVE_DIR / "notes"
         cls.PRIVE_TACHES_DIR = cls.PRIVE_DIR / "taches"
         cls.PRIVE_IDEES_DIR = cls.PRIVE_DIR / "idees"
+        cls.VAULT_DIR = cls.PRIVE_DIR / "vault"
+        cls.VAULT_FILE = cls.VAULT_DIR / "vault.json"
+        cls.FINANCES_DIR = cls.PRIVE_DIR / "finances"
+        cls.FINANCES_FILE = cls.FINANCES_DIR / "transactions.json"
+        cls.HABITUDES_DIR = cls.PRIVE_DIR / "habitudes"
+        cls.HABITUDES_FILE = cls.HABITUDES_DIR / "habitudes.json"
+        cls.JOURNAL_DIR = cls.PRIVE_DIR / "journal"
+        cls.VEILLE_DIR = cls.PRIVE_DIR / "veille"
+        cls.VEILLE_FILE = cls.VEILLE_DIR / "signets.json"
+        cls.VEILLE_SUJJETS_FILE = cls.VEILLE_DIR / "sujets.json"
+        cls.VEILLE_SOURCES_FILE = cls.VEILLE_DIR / "sources.json"
+        cls.VEILLE_DOWNLOADS_DIR = cls.VEILLE_DIR / "telechargements"
     
     @classmethod
     def to_dict(cls) -> Dict[str, Any]:
@@ -177,7 +301,14 @@ class Config:
             "argos_enabled": cls.ARGOS_ENABLED,
             "use_cache": cls.USE_CACHE,
             "fallback_to_api": cls.FALLBACK_TO_API,
-            "log_level": cls.LOG_LEVEL
+            "local_only": cls.LOCAL_ONLY,
+            "log_level": cls.LOG_LEVEL,
+            "local_api": {
+                "enabled": cls.LOCAL_API_ENABLED,
+                "host": cls.LOCAL_API_HOST,
+                "port": cls.LOCAL_API_PORT,
+                "allow_write": cls.LOCAL_API_ALLOW_WRITE
+            }
         }
 
 

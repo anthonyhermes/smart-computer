@@ -1,0 +1,14 @@
+# Données d'exécution du prototype (jamais versionnées)
+/ia_runtime/
+/parsed_json/
+*.jsonl
+*_state.json
+*.db
+*.sqlite
+__pycache__/
+*.pyc
+logs/
+*.log
+.env
+config_local.py
+*.key
