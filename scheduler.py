@@ -4,7 +4,10 @@ Planificateur local (Hermes Local).
 Jobs stockés en JSON local (Config.SCHEDULER_FILE) :
     - "rappel"    : notification à une date/heure donnée
     - "recurrent" : action répétée (quotidien / hebdomadaire)
-                    actions : "rapport_journalier", "ingest_dossier", "backup"
+                    actions : "rapport_journalier", "ingest_dossier", "backup", "veille"
+                    (veille : params {"cible": "all"|"sources"|<sujet_id>, "types"?,
+                     "max"?, "telecharger"?, "resumer"?, "kb_collection"?} — exécutée
+                     in-process via le module veille, aucun script écrit)
     - "echeances" : vérifie les échéances des tâches à venir
 
 `run_due()` exécute les jobs arrivés à échéance et écrit les notifications
@@ -28,7 +31,7 @@ logger = logging.getLogger(__name__)
 DEFAULT_FILE = Config.SCHEDULER_FILE
 DEFAULT_NOTIFICATIONS = Config.NOTIFICATIONS_FILE
 
-ACTIONS_RECURRENTES = {"rapport_journalier", "ingest_dossier", "backup"}
+ACTIONS_RECURRENTES = {"rapport_journalier", "ingest_dossier", "backup", "veille"}
 TYPES_JOB = {"rappel", "recurrent", "echeances"}
 
 
@@ -56,6 +59,7 @@ class Scheduler:
         self.jobs_file = Path(jobs_file or DEFAULT_FILE)
         self.jobs_file.parent.mkdir(parents=True, exist_ok=True)
         self.notifications_file = Path(notifications_file or DEFAULT_NOTIFICATIONS)
+        self.notifications_file.parent.mkdir(parents=True, exist_ok=True)
         self.taches_db = Path(taches_db) if taches_db else None
         self.jobs: List[Dict[str, Any]] = []
         self._load()
@@ -200,7 +204,49 @@ class Scheduler:
             from backup import backup as faire_backup
             res = faire_backup(dest=params.get("dest"))
             return self._notifier("Sauvegarde", f"{res['fichiers']} fichier(s) sauvegardé(s) dans {res['dossier']}")
+        if action == "veille":
+            return self._exec_veille(params)
         return None
+
+    def _exec_veille(self, params: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+        """Action récurrente 'veille' : exécute la veille in-process (module veille).
+
+        params : {"cible": "all" | "sources" | <sujet_id>, "types"?, "max"?,
+                  "telecharger"?, "resumer"?, "kb_collection"?}
+        Le garde-fou local-only s'applique : aucun appel réseau si HERMES_LOCAL_ONLY=1.
+        """
+        from veille import Veille
+        v = Veille()
+        cible = params.get("cible", "all")
+        types = params.get("types") or None
+        max_par_type = int(params.get("max", 5))
+        telecharger = bool(params.get("telecharger", False))
+        resumer = bool(params.get("resumer", False))
+        kb_collection = params.get("kb_collection") or None
+        try:
+            if cible == "sources":
+                recaps = v.executer_sources(max_items=max_par_type, resumer=resumer,
+                                            kb_collection=kb_collection)
+                n_nouv = sum(r["nouveaux"] for r in recaps)
+                return self._notifier(
+                    "Veille (sources)",
+                    f"{len(recaps)} source(s) lue(s), {n_nouv} nouvel(s) item(s)")
+            ids = [s["id"] for s in v.list_sujets()] if cible == "all" else [cible]
+            total, erreurs = 0, []
+            for sid in ids:
+                try:
+                    recap = v.executer_sujet(sid, types=types, max_par_type=max_par_type,
+                                             telecharger=telecharger, resumer=resumer,
+                                             kb_collection=kb_collection)
+                    total += recap["nouveaux"]
+                except ValueError as e:
+                    erreurs.append(str(e))
+            msg = f"{len(ids)} sujet(s), {total} nouveau(x) résultat(s)"
+            if erreurs:
+                msg += " — " + "; ".join(erreurs)
+            return self._notifier("Veille (sujets)", msg)
+        except ValueError as e:
+            return self._notifier("Veille refusée", str(e))
 
     def _exec_echeances(self, job: Dict[str, Any], now: datetime) -> List[Dict[str, Any]]:
         from taches import TaskManager
