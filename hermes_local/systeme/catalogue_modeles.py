@@ -338,9 +338,12 @@ def meilleur_modele(snap: Optional[Dict[str, Any]] = None,
 
     Budget RAM : par défaut min(75 % de la RAM libre, 40 % de la RAM totale)
     (marge pour KV cache, OS et applications) ; 4 Go si RAM indéterminable.
-    Tri : qualité décroissante, puis taille croissante (à qualité égale,
-    le plus léger/réactif gagne — ex. mistral vs qwen à score égal).
+    Tri : qualité décroissante, puis performance MESURÉE localement
+    (benchmark.py, tok/s) décroissante — un modèle mesuré rapide bat un
+    non-mesuré à qualité égale — puis taille croissante (proxy de réactivité
+    pour les non-mesurés).
     """
+    from hermes_local.systeme.benchmark import perf_mesuree
     from hermes_local.systeme.ressources import ram_libre_go, ram_totale_go
 
     snap = snap if snap is not None else {}
@@ -361,18 +364,25 @@ def meilleur_modele(snap: Optional[Dict[str, Any]] = None,
         if m.get("role") == role and m.get("actif", True)
         and float(m.get("taille_go", 99)) <= budget_go
     ]
-    candidats.sort(key=lambda m: (-int(m.get("qualite", 1)), float(m.get("taille_go", 99))))
+    candidats.sort(key=lambda m: (-int(m.get("qualite", 1)),
+                                  -perf_mesuree(m["nom"]),
+                                  float(m.get("taille_go", 99))))
     if not candidats:
         return {"nom": None, "budget_go": round(budget_go, 1), "alternatives": [],
                 "raison": f"Aucun modèle '{role}' sous {budget_go:.1f} Go dans le catalogue."}
+    meilleur = candidats[0]
+    perf = perf_mesuree(meilleur["nom"])
+    perf_txt = f"mesuré à {perf} tok/s sur cette machine, " if perf else ""
     return {
-        "nom": candidats[0]["nom"],
+        "nom": meilleur["nom"],
         "budget_go": round(budget_go, 1),
         "alternatives": [c["nom"] for c in candidats[1:3]],
+        "perf_tok_s": perf or None,
         "raison": (
-            f"qualité {candidats[0].get('qualite')}/5, "
-            f"{candidats[0].get('taille_go')} Go <= budget {budget_go:.1f} Go ; "
-            + (f"alternatives plus légères : {', '.join(c['nom'] for c in candidats[1:3])}"
+            f"qualité {meilleur.get('qualite')}/5, "
+            f"{meilleur.get('taille_go')} Go <= budget {budget_go:.1f} Go ; "
+            + perf_txt
+            + (f"alternatives : {', '.join(c['nom'] for c in candidats[1:3])}"
                if len(candidats) > 1 else "seul candidat dans le budget")
         ),
     }

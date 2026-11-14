@@ -198,6 +198,13 @@ class Config:
     # au-delà, inutile pour une machine personnelle (671b, 480b... exclus)
     CATALOGUE_TAILLE_MAX_GO = float(os.environ.get("HERMES_CATALOGUE_TAILLE_MAX", "20"))
     
+    # Benchmark local réel des modèles installés (benchmark.py) : cache horodaté
+    BENCH_MODELES_FICHIER = Path(os.environ.get(
+        "HERMES_BENCH_MODELES",
+        str(BASE_DIR / "bench_modeles.json"),
+    ))
+    BENCH_TIMEOUT = int(os.environ.get("HERMES_BENCH_TIMEOUT", "120"))
+    
     # ========================================================================
     # OCR (PDF scannés / images -> texte, 100 % local)
     # ========================================================================

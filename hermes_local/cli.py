@@ -105,6 +105,31 @@ def cmd_ressources_modele(args) -> int:
     return 0
 
 
+def cmd_ressources_bench(args) -> int:
+    """Benchmark local réel des modèles installés (tok/s, chargement, RAM)."""
+    from hermes_local.systeme.benchmark import bench_catalogue
+    res = bench_catalogue()
+    if res.get("erreur"):
+        print(f"Erreur : {res['erreur']}", file=sys.stderr)
+        return 1
+    if args.json:
+        _print_json(res)
+        return 0
+    if not res["resultats"]:
+        print("Aucun modèle de génération installé à benchmarker "
+              "(installer d'abord : voir `cli.py ressources modele`).")
+        return 0
+    print(f"Benchmark local ({res['date']}) — prompt de référence, température 0 :")
+    for nom, r in sorted(res["resultats"].items(), key=lambda x: -x[1]["tok_s"]):
+        ram = f", {r['ram_go']} Go en RAM" if r.get("ram_go") else ""
+        print(f"  {nom:<36} {r['tok_s']:>6} tok/s  (chargement {r['chargement_s']} s{ram})")
+    if res["ignores"]:
+        print(f"  Ignorés (pas installés/échec) : {', '.join(res['ignores'])}")
+    print("\nLes résultats alimentent la sélection (`cli.py ressources modele`) : "
+          "à qualité égale, le plus rapide MESURÉ gagne.")
+    return 0
+
+
 def cmd_ressources_catalogue(args) -> int:
     """Catalogue vivant des modèles ; --actualiser/--renouveler = réseau explicite."""
     from hermes_local.systeme.catalogue_modeles import charger_catalogue, renouveler_catalogue
@@ -1817,6 +1842,9 @@ def build_parser() -> argparse.ArgumentParser:
     p_mod = r_sub.add_parser("modele", help="Modèle de génération conseillé pour cette machine (profil, commande, statut Ollama)")
     p_mod.add_argument("--json", action="store_true")
     p_mod.set_defaults(func=cmd_ressources_modele)
+    p_bench = r_sub.add_parser("bench", help="Benchmark local réel des modèles installés (tok/s, chargement, RAM) — alimente la sélection")
+    p_bench.add_argument("--json", action="store_true")
+    p_bench.set_defaults(func=cmd_ressources_bench)
     p_cat = r_sub.add_parser("catalogue", help="Catalogue vivant des modèles ; --actualiser vérifie le registre, --renouveler découvre aussi les nouveautés (réseau explicite)")
     p_cat.add_argument("--actualiser", action="store_true")
     p_cat.add_argument("--renouveler", action="store_true")

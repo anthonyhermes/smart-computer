@@ -351,3 +351,56 @@ def test_catalogue_renouvellement_exclusions_et_taille(tmp_path, monkeypatch):
     monkeypatch.setattr(cm, "taille_reelle", lambda nom, timeout=15: tailles.get(nom))
     res = cm.renouveler_catalogue()
     assert res["ajoutes"] == ["qwen10:2b"]  # coder/vl exclus, 100b trop gros
+
+
+def test_bench_modele_mesures(tmp_path, monkeypatch):
+    import hermes_local.systeme.benchmark as bm
+
+    class _Resp:
+        status_code = 200
+        def json(self):
+            return {"eval_count": 50, "eval_duration": 5_000_000_000,
+                    "load_duration": 2_000_000_000}
+    monkeypatch.setattr(bm.requests, "post", lambda *a, **k: _Resp())
+    monkeypatch.setattr(bm.requests, "get",
+                        lambda *a, **k: type("R", (), {"status_code": 200, "json": lambda s: {"models": [{"name": "m:2b", "size": 3_500_000_000}]}})())
+    res = bm.bench_modele("m:2b")
+    assert res["tok_s"] == 10.0 and res["chargement_s"] == 2.0
+    assert bm._ram_modele("m:2b") == 3.5
+
+
+def test_bench_catalogue_ecrit_cache(tmp_path, monkeypatch):
+    import hermes_local.systeme.benchmark as bm
+
+    chemin = tmp_path / "bench.json"
+    monkeypatch.setattr(bm, "bench_modele",
+                        lambda nom, host=None, max_tokens=128, timeout=120:
+                        {"tok_s": 12.5, "tokens": 50, "chargement_s": 1.0, "ram_go": None}
+                        if nom == "qwen3.5:2b" else None)
+    monkeypatch.setattr(bm, "_ram_modele", lambda nom, host=None: 3.4)
+    monkeypatch.setattr("hermes_local.core.ia_local.OllamaClient.is_available", lambda self: True)
+    monkeypatch.setattr("hermes_local.core.ia_local.OllamaClient.list_models",
+                        lambda self: ["qwen3.5:2b", "qwen3.5:4b"])
+    res = bm.bench_catalogue(chemin=chemin)
+    assert "qwen3.5:2b" in res["resultats"] and "qwen3.5:4b" in res["ignores"]
+    cache = bm.charger_bench(chemin)
+    assert cache["qwen3.5:2b"]["tok_s"] == 12.5 and cache["qwen3.5:2b"]["ram_go"] == 3.4
+    assert bm.perf_mesuree("qwen3.5:2b", chemin=chemin) == 12.5
+    assert bm.perf_mesuree("jamais-benche", chemin=chemin) == 0
+
+
+def test_meilleur_modele_prefere_perf_mesuree(tmp_path, monkeypatch):
+    from hermes_local.systeme.catalogue_modeles import meilleur_modele
+
+    cat = [
+        {"nom": "a:2b", "role": "generation", "taille_go": 2.0, "qualite": 3, "actif": True},
+        {"nom": "b:2b", "role": "generation", "taille_go": 2.0, "qualite": 3, "actif": True},
+    ]
+    import hermes_local.systeme.catalogue_modeles as cm
+    import hermes_local.systeme.benchmark as bm
+    monkeypatch.setattr(cm, "charger_catalogue", lambda chemin=None: cat)
+    monkeypatch.setattr(bm, "charger_bench", lambda chemin=None: {"a:2b": {"tok_s": 5.0}})
+    # à qualité égale, a:2b mesuré (5 tok/s) bat b:2b non mesuré
+    r = meilleur_modele(snap=_snap(ram_go=16, coeurs=4, libre_go=16))
+    assert r["nom"] == "a:2b" and r["perf_tok_s"] == 5.0
+    assert "5.0 tok/s" in r["raison"]
