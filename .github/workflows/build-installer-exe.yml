@@ -82,6 +82,16 @@ jobs:
           Write-Host "--- sh manuel sur le script extrait (exit=$LASTEXITCODE) ---"
           Write-Host (Get-Content $log2 -Raw -ErrorAction SilentlyContinue)
           Write-Host "------------------------------------"
+          Write-Host "--- head du script extrait ---"
+          Get-Content (Join-Path $env:HERMES_SETUP_DIR 'scripts\setup_hermes.sh') -Head 5 -ErrorAction SilentlyContinue | ForEach-Object { Write-Host $_ }
+          $log3 = Join-Path $env:TEMP 'smoke-sh-checkout.txt'
+          cmd /c "`"$shdbg`" $env:GITHUB_WORKSPACE\scripts\setup_hermes.sh --help" > $log3 2>&1
+          Write-Host "--- sh manuel sur le script du checkout (exit=$LASTEXITCODE) ---"
+          Write-Host (Get-Content $log3 -Raw -ErrorAction SilentlyContinue | Select-Object -First 5)
+          $log4 = Join-Path $env:TEMP 'smoke-sh-posix.txt'
+          cmd /c "`"$shdbg`" /c/hermes-exe-smoke-clone/scripts/setup_hermes.sh --help" > $log4 2>&1
+          Write-Host "--- sh manuel chemin POSIX /c/... (exit=$LASTEXITCODE) ---"
+          Write-Host (Get-Content $log4 -Raw -ErrorAction SilentlyContinue | Select-Object -First 5)
           if ($code -ne 0) { throw "Mode autonome --help a echoue (code $code)" }
           if ($out -match 'ERROR|Exception:') { throw "Erreur dans la sortie autonome" }
           if ($out -notmatch 'Usage') { throw "Sortie autonome inattendue" }
