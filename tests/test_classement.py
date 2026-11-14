@@ -52,8 +52,8 @@ def test_regles_utilisateur_entrent_dans_la_structure(tmp_path, monkeypatch):
     (tmp_path / "regles_classement.json").write_text(json.dumps([
         {"espace": "prive", "categorie": "recettes", "mots": ["recette"]}
     ]), encoding="utf-8")
-    noms = {p.name for p in espaces.dossiers()["prive"]}
-    assert "recettes" in noms
+    tri = espaces.dossiers()["tri"]
+    assert (tmp_path / "espace_prive" / "recettes") in tri  # catégorie perso -> section tri
     espaces.creer_structure()
     assert (tmp_path / "espace_prive" / "recettes").is_dir()
 

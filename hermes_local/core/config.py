@@ -109,9 +109,22 @@ class Config:
     # Sauvegardes chiffrées
     BACKUP_DIR = BASE_DIR / "backups"
 
-    # Dossier d'ingestion unique ("inbox") : tout document déposé ici est
-    # scanné puis trié automatiquement par `cli.py ingest` (voir ingestion.py)
-    INGEST_DIR = BASE_DIR / "inbox"
+    # ========================================================================
+    # TRI DES DOCUMENTS (section dédiée, voir espaces.py / ingestion.py)
+    # ========================================================================
+    
+    # Entrée unique du tri : tout document déposé dans tri/input/ est scanné
+    # (contenu, OCR si scanné) puis trié automatiquement par `cli.py ingest`
+    TRI_DIR = BASE_DIR / "tri"
+    INGEST_DIR = TRI_DIR / "input"
+    # Ancienne inbox (avant la section tri/) : migrée automatiquement vers tri/input
+    LEGACY_INGEST_DIR = BASE_DIR / "inbox"
+    # Mode de protection des documents sensibles triés :
+    #   "dossier" (défaut) : le dossier espace_prive/verrouille/<categorie>/ est
+    #     verrouillé (chmod 700), les fichiers restent EN CLAIR et accessibles
+    #     (indexés dans la KB privée locale) ;
+    #   "fichier" : chaque fichier sensible est chiffré .enc (LocalCrypto), non indexé
+    SENSIBLE_MODE = os.environ.get("HERMES_SENSIBLE_MODE", "dossier")
 
     # Catalogue du scan disque (découverte des fichiers utiles, lecture seule) :
     # `cli.py scan` y persiste le dernier résultat (voir scan.py)
@@ -240,6 +253,9 @@ class Config:
     # ========================================================================
     
     PRIVE_DIR = BASE_DIR / "espace_prive"
+    # Dossier verrouillé (chmod 700) pour les catégories sensibles triées
+    # (fiscal, banque, paie, médical) en mode SENSIBLE_MODE="dossier"
+    PRIVE_VERROUILLE_DIR = PRIVE_DIR / "verrouille"
     PRIVE_NOTES_DIR = PRIVE_DIR / "notes"
     PRIVE_TACHES_DIR = PRIVE_DIR / "taches"
     PRIVE_IDEES_DIR = PRIVE_DIR / "idees"
@@ -301,7 +317,9 @@ class Config:
         cls.AGENDA_DIR = cls.BASE_DIR / "agenda"
         cls.AGENDA_FILE = cls.AGENDA_DIR / "agenda.json"
         cls.BACKUP_DIR = cls.BASE_DIR / "backups"
-        cls.INGEST_DIR = cls.BASE_DIR / "inbox"
+        cls.TRI_DIR = cls.BASE_DIR / "tri"
+        cls.INGEST_DIR = cls.TRI_DIR / "input"
+        cls.LEGACY_INGEST_DIR = cls.BASE_DIR / "inbox"
         cls.SCAN_DIR = cls.BASE_DIR / "scan"
         cls.SCAN_FILE = cls.SCAN_DIR / "scan.json"
         cls.PRO_DIR = cls.BASE_DIR / "espace_pro"
@@ -312,6 +330,7 @@ class Config:
         cls.CONTACTS_DIR = cls.PRO_DIR / "contacts"
         cls.CONTACTS_FILE = cls.CONTACTS_DIR / "contacts.json"
         cls.PRIVE_DIR = cls.BASE_DIR / "espace_prive"
+        cls.PRIVE_VERROUILLE_DIR = cls.PRIVE_DIR / "verrouille"
         cls.PRIVE_NOTES_DIR = cls.PRIVE_DIR / "notes"
         cls.PRIVE_TACHES_DIR = cls.PRIVE_DIR / "taches"
         cls.PRIVE_IDEES_DIR = cls.PRIVE_DIR / "idees"

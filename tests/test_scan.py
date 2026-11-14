@@ -293,7 +293,7 @@ def test_cli_scan_sans_copier_inbox_ne_touche_rien(tmp_path):
     assert avant == apres  # aucun fichier modifié/supprimé sur la "clé"
     assert "lecture seule" in r.stdout
     assert "aucun fichier copié ni déplacé" in r.stdout
-    inbox = tmp_path / "base" / "inbox"
+    inbox = tmp_path / "base" / "tri" / "input"
     assert not inbox.exists() or not any(inbox.iterdir())  # rien copié sans --copier-inbox
     data = json.loads(_run_cli("scan", "--dossier", str(tree), "--no-kb", "--json", tmp_path=tmp_path).stdout)
     assert "copie" not in data
@@ -305,14 +305,14 @@ def test_cli_scan_copier_inbox_conserve_les_originaux(tmp_path):
     r = _run_cli("scan", "--dossier", str(tree), "--no-kb", "--copier-inbox", "--json", tmp_path=tmp_path)
     assert r.returncode == 0, r.stderr
     data = json.loads(r.stdout)
-    assert data["copie"]["dossier"].endswith("inbox")
+    assert data["copie"]["dossier"].endswith(str(Path("tri") / "input"))
     dests = {c["destination"] for c in data["copie"]["copies"]}
     assert any(d.endswith("rapport_annuel.md") for d in dests)
     # originaux intacts sur la source
     assert (tree / "Documents" / "rapport_annuel.md").is_file()
     assert (tree / "secret.txt.enc").is_file()
     # copie présente dans l'inbox
-    assert (tmp_path / "base" / "inbox" / "rapport_annuel.md").is_file()
+    assert (tmp_path / "base" / "tri" / "input" / "rapport_annuel.md").is_file()
     assert "COPIÉ" not in r.stdout  # mode --json : pas de ligne humaine, juste le JSON
     r2 = _run_cli("scan", "--dossier", str(tree), "--no-kb", "--copier-inbox", tmp_path=tmp_path)
     assert "aucun déplacement ni suppression" in r2.stdout

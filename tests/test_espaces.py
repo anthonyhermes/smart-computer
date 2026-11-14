@@ -33,12 +33,17 @@ def test_dossiers_couvrent_les_categories_d_ingestion():
     import hermes_local.espaces.espaces as espaces
     import hermes_local.knowledge.ingestion as ingestion
     d = espaces.dossiers()
-    cats = {(r["espace"], r["categorie"]) for r in ingestion.REGLES}
-    pro = {p.name for p in d["pro"]}
-    prive = {p.name for p in d["prive"]}
-    assert all(c in pro for e, c in cats if e == "pro")
-    assert all(c in prive for e, c in cats if e == "prive")
-    assert "inbox" in {p.name for p in d["commun"]}
+    cats = {(r["espace"], r["categorie"], r.get("sensible")) for r in ingestion.REGLES}
+    tri = d["tri"]
+    assert (Path(Config.BASE_DIR) / "tri" / "input") in tri  # entrée unique du tri
+    for e, c, sens in cats:
+        if e == "pro":
+            assert (Path(Config.BASE_DIR) / "espace_pro" / "documents" / c) in tri
+        elif sens:
+            assert (Path(Config.BASE_DIR) / "espace_prive" / "verrouille" / c) in tri
+        else:
+            assert (Path(Config.BASE_DIR) / "espace_prive" / c) in tri
+    assert "input" in {p.name for p in d["tri"]}
 
 
 def test_creer_structure_idempotent_et_arborescence(tmp_path, monkeypatch):
@@ -57,6 +62,14 @@ def test_creer_structure_idempotent_et_arborescence(tmp_path, monkeypatch):
     arbre = espaces.arborescence()
     assert "espace_pro" in arbre and "espace_prive" in arbre
     assert "(1 fichier(s))" in arbre
+    # section tri claire en tête : input + destinations, verrouille marqué
+    assert "[tri]" in arbre and "tri/input/" in arbre
+    assert "verrouille" in arbre and "🔒" in arbre
+    if os.name == "posix":
+        import stat
+        v = tmp_path / "espace_prive" / "verrouille"
+        assert stat.S_IMODE(v.stat().st_mode) == 0o700  # dossier verrouillé
+        assert stat.S_IMODE((v / "fiscal").stat().st_mode) == 0o700
 
     monkeypatch.setattr(Config, "BASE_DIR", tmp_path / "vide")
     assert espaces.creer_structure(dry_run=True)  # à créer, mais...
@@ -104,9 +117,10 @@ def test_cli_init_puis_espaces(tmp_path):
     assert r.returncode == 0, r.stderr
     base = tmp_path / "base"
     assert (base / "espace_pro" / "documents" / "contrats").is_dir()
-    assert (base / "espace_prive" / "fiscal").is_dir()
-    assert (base / "inbox").is_dir()
-    assert "espace_pro" in r.stdout and "espace_prive" in r.stdout
+    assert (base / "tri" / "input").is_dir()          # entrée unique du tri
+    assert (base / "espace_prive" / "verrouille" / "fiscal").is_dir()  # sensible -> verrouillé
+    assert (base / "espace_prive" / "administratif").is_dir()         # non sensible -> espace_prive direct
+    assert "[tri]" in r.stdout and "espace_pro" in r.stdout and "espace_prive" in r.stdout
 
     r = _run_cli("init", "--dry-run", tmp_path=tmp_path)
     assert r.returncode == 0, r.stderr
@@ -115,7 +129,20 @@ def test_cli_init_puis_espaces(tmp_path):
     r = _run_cli("espaces", "--json", tmp_path=tmp_path)
     assert r.returncode == 0, r.stderr
     data = json.loads(r.stdout)
-    assert set(data) == {"pro", "prive", "commun"}
+    assert set(data) == {"tri", "pro", "prive", "commun"}
+    assert any(str(p).endswith("input") for p in data["tri"])
+
+
+def test_migration_ancienne_inbox_vers_tri_input(tmp_path):
+    """L'ancienne ~/.hermes_local/inbox est migrée vers tri/input à l'init."""
+    base = tmp_path / "base"
+    legacy = base / "inbox"
+    legacy.mkdir(parents=True)
+    (legacy / "vieux_doc.txt").write_text("document déposé avant la section tri", encoding="utf-8")
+    r = _run_cli("init", tmp_path=tmp_path)
+    assert r.returncode == 0, r.stderr
+    assert (base / "tri" / "input" / "vieux_doc.txt").is_file()
+    assert not legacy.exists() or not any(legacy.iterdir())
 
 
 def test_cli_kb_stats_espace(tmp_path):

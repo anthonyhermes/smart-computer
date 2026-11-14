@@ -9,7 +9,7 @@ Point d'entrée unique pour toutes les fonctionnalités :
     python cli.py classer rapport.pdf   # classe par le contenu, sans déplacer
     python cli.py scan                  # scanne le dossier utilisateur (lecture seule) : fichiers utiles KB + suivi perso
     python cli.py scan --dossier ~/Documents --usage kb --nouveaux --json
-    python cli.py scan --copier-inbox   # COPIE (jamais de déplacement) les fichiers trouvés vers l'inbox
+    python cli.py scan --copier-inbox   # COPIE (jamais de déplacement) les fichiers trouvés vers tri/input
     python cli.py addin manifest --app word --sortie hermes-word.xml   # complément Office (volet Word, loopback)
     python cli.py chat "Bonjour"
     python cli.py translate --text "Hello" --lang en-fr
@@ -1601,7 +1601,8 @@ def cmd_ingest(args) -> int:
         indexer=not args.no_index,
         chiffrer_sensibles=not args.no_chiffrer,
         use_ia=not args.no_ia,
-        collection=args.collection
+        collection=args.collection,
+        mode_sensible=getattr(args, "mode_sensible", None)
     )
     if args.json:
         _print_json([r.to_dict() for r in resultats])
@@ -1619,9 +1620,14 @@ def cmd_ingest(args) -> int:
         if r.erreur:
             ligne += f"  (déplacé, mais {r.erreur})"
         if r.sensible:
-            ligne += "  (SENSIBLE"
-            ligne += " chiffré" if r.chiffre else " non chiffré"
-            ligne += ", non indexé)" if r.sensible else ")"
+            if r.verrouille:
+                ligne += "  (SENSIBLE → dossier verrouillé 🔒, fichier en clair"
+                ligne += ", indexé KB privée)" if r.indexe else ", non indexé)"
+            elif r.chiffre:
+                ligne += "  (SENSIBLE chiffré .enc, non indexé)"
+            else:
+                ligne += "  (SENSIBLE non chiffré"
+                ligne += ", indexé KB)" if r.indexe else ")"
         elif r.indexe:
             ligne += "  (indexé KB)"
         if not args.dry_run and r.destination:
@@ -2495,11 +2501,13 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--sortie")
     p.set_defaults(func=cmd_relecture)
 
-    p = sub.add_parser("ingest", help="Traiter l'inbox unique : scanner, classer (contenu), déplacer pro/privé, indexer, chiffrer les sensibles")
-    p.add_argument("--dossier", help="Dossier à traiter (défaut: ~/.hermes_local/inbox)")
+    p = sub.add_parser("ingest", help="Traiter l'entrée unique du tri (tri/input) : scanner, classer (contenu), déplacer pro/privé, indexer, protéger les sensibles")
+    p.add_argument("--dossier", help="Dossier à traiter (défaut: ~/.hermes_local/tri/input)")
     p.add_argument("--dry-run", action="store_true", help="Classer et afficher sans rien déplacer")
     p.add_argument("--no-index", action="store_true", help="Ne pas indexer dans la KB")
-    p.add_argument("--no-chiffrer", action="store_true", help="Ne pas chiffrer les fichiers sensibles")
+    p.add_argument("--no-chiffrer", action="store_true", help="Mode 'fichier' : ne pas chiffrer .enc les sensibles (les déplacer en clair)")
+    p.add_argument("--mode-sensible", choices=["dossier", "fichier"], default=None,
+                   help="Protection des sensibles : 'dossier' (défaut) = dossier verrouillé 700, fichiers en clair indexés ; 'fichier' = .enc par fichier, non indexé")
     p.add_argument("--no-ia", action="store_true", help="Classement par mots-clés uniquement (pas d'appel modèle)")
     p.add_argument("--collection", default=None,
                    help="Collection KB explicite (défaut: hermes_kb_pro / hermes_kb_prive selon l'espace)")
@@ -2532,7 +2540,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--no-sauvegarde", action="store_true",
                    help="Ne pas persister le catalogue du scan (~/.hermes_local/scan/scan.json)")
     p.add_argument("--copier-inbox", action="store_true",
-                   help="Copier (shutil.copy2, JAMAIS déplacer/supprimer la source) les fichiers trouvés vers l'inbox (~/.hermes_local/inbox)")
+                   help="Copier (shutil.copy2, JAMAIS déplacer/supprimer la source) les fichiers trouvés vers l'entrée du tri (~/.hermes_local/tri/input)")
     p.add_argument("--max", type=int, default=100,
                    help="Nombre max de fichiers affichés en mode texte (défaut: 100)")
     p.add_argument("--json", action="store_true")

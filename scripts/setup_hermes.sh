@@ -605,8 +605,10 @@ step_dirs() {
     run mkdir -p "$HERMES_BASE_DIR/cache" "$HERMES_BASE_DIR/logs" "$HERMES_BASE_DIR/models" \
         "$HERMES_BASE_DIR/kb/vector_db" \
         "$HERMES_BASE_DIR/espace_pro/documents" "$HERMES_BASE_DIR/espace_pro/notes" "$HERMES_BASE_DIR/espace_pro/projets" \
-        "$HERMES_BASE_DIR/espace_prive/notes" "$HERMES_BASE_DIR/espace_prive/taches" "$HERMES_BASE_DIR/espace_prive/idees"
+        "$HERMES_BASE_DIR/espace_prive/notes" "$HERMES_BASE_DIR/espace_prive/taches" "$HERMES_BASE_DIR/espace_prive/idees" \
+        "$HERMES_BASE_DIR/tri/input" "$HERMES_BASE_DIR/espace_prive/verrouille"
     run chmod 700 "$HERMES_BASE_DIR"
+    run chmod 700 "$HERMES_BASE_DIR/espace_prive/verrouille"
     say "Dossiers prêts sous $HERMES_BASE_DIR"
 }
 
@@ -645,8 +647,9 @@ Toujours avec le venv projet Python 3.12 (jamais l'interpréteur système) :
     from hermes_integration import hermes_chat, hermes_generate, hermes_translate, hermes_embeddings
 
 ## Espaces
+- Tri : ~/.hermes_local/tri/input (entrée unique, `cli.py ingest`)
 - Pro : ~/.hermes_local/espace_pro (documents, notes, projets)
-- Privé : ~/.hermes_local/espace_prive (notes, taches, idees)
+- Privé : ~/.hermes_local/espace_prive (notes, taches, idees, verrouille/ pour les sensibles, chmod 700)
 
 ## Secrets
 Clés API dans ~/.hermes/.env (chmod 600) — renseignées via ./scripts/setup_hermes.sh.

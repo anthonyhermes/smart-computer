@@ -1,25 +1,33 @@
 """
 Ingestion unique et tri exhaustif des documents (Hermes Local).
 
-Un seul dossier d'entrée : Config.INGEST_DIR (~/.hermes_local/inbox).
-`ingérer()` scanne chaque fichier déposé :
+Section TRI dédiée : un seul dossier d'entrée, Config.INGEST_DIR
+(~/.hermes_local/tri/input/ ; l'ancienne ~/.hermes_local/inbox est migrée
+automatiquement). `ingérer()` scanne chaque fichier déposé :
 
     1. EXTRACTION du contenu (texte PDF/DOCX/PPTX/HTML/TXT via knowledge_base,
-       OCR tesseract si PDF scanné ou image) — un fichier au nom opaque
+       OCR si PDF scanné ou image) — un fichier au nom opaque
        (ex: 3245824689.pdf) est donc classé sur son CONTENU, pas son nom
     2. CLASSIFICATION par règles (mots-clés, racines : REGLES par défaut +
        règles perso `<BASE_DIR>/regles_classement.json`, prioritaires) + IA
        locale en appoint si aucune règle ne matche → espace "pro" ou "prive",
        catégorie, indicateur "sensible" (fiscal/banque/paie/médical)
-    3. DÉPLACEMENT vers espace_pro/documents/<categorie>/ ou
-       espace_prive/<categorie>/
-    4. INDEXATION dans la base de connaissances (sauf si sensible) : collection
-       `hermes_kb_pro` ou `hermes_kb_prive` selon l'espace (ou collection explicite)
-    5. CHIFFREMENT au repos (.enc, LocalCrypto) des fichiers sensibles
-       (non indexés par défaut : kb add manuel si besoin)
+    3. DÉPLACEMENT vers espace_pro/documents/<categorie>/,
+       espace_prive/<categorie>/ ou — si sensible et mode "dossier" (défaut) —
+       espace_prive/verrouille/<categorie>/
+    4. INDEXATION dans la base de connaissances : collection `hermes_kb_pro` ou
+       `hermes_kb_prive` selon l'espace (ou collection explicite). En mode
+       "dossier", les sensibles sont AUSSI indexés (KB locale) : ils restent
+       accessibles une fois triés.
+    5. PROTECTION des sensibles selon Config.SENSIBLE_MODE :
+       - "dossier" (défaut) : le dossier verrouille/ est verrouillé (chmod 700),
+         les fichiers restent EN CLAIR (le verrouillage porte sur le dossier,
+         pas sur chaque document) ;
+       - "fichier" : chiffrement au repos (.enc, LocalCrypto), non indexé
+         (comportement historique, `cli.py ingest --mode-sensible fichier`).
 
 Le scheduler (action "ingest_dossier" sans paramètre) pointe par défaut
-sur cet inbox. `cli.py ingest --dry-run` classe sans rien déplacer.
+sur tri/input/. `cli.py ingest --dry-run` classe sans rien déplacer.
 
 Compatibilité : Python 3.12+
 """
@@ -229,33 +237,48 @@ class ResultatTri:
     methode: str
     indexe: bool = False
     chiffre: bool = False
+    verrouille: bool = False
     erreur: Optional[str] = None
 
     def to_dict(self) -> Dict[str, Any]:
         return {"source": self.source, "destination": self.destination,
                 "espace": self.espace, "categorie": self.categorie,
                 "sensible": self.sensible, "methode": self.methode,
-                "indexe": self.indexe, "chiffre": self.chiffre, "erreur": self.erreur}
+                "indexe": self.indexe, "chiffre": self.chiffre,
+                "verrouille": self.verrouille, "erreur": self.erreur}
 
 
-def _destination(path: Path, espace: str, categorie: str) -> Path:
+def _destination(path: Path, espace: str, categorie: str, sensible: bool = False,
+                 mode_sensible: Optional[str] = None) -> Path:
+    """Destination de tri. En mode "dossier" (défaut), une catégorie privée
+    sensible part dans espace_prive/verrouille/<categorie>/ (dossier verrouillé)."""
+    mode = mode_sensible or Config.SENSIBLE_MODE
     if espace == "pro":
         return Config.PRO_DOCS_DIR / categorie / path.name
+    if sensible and mode != "fichier":
+        return Config.PRIVE_VERROUILLE_DIR / categorie / path.name
     return Config.PRIVE_DIR / categorie / path.name
 
 
 def ingerer(dossier: Optional[Path] = None, dry_run: bool = False,
             indexer: bool = True, chiffrer_sensibles: bool = True,
             use_ia: bool = True, collection: Optional[str] = None,
-            crypto=None) -> List[ResultatTri]:
+            crypto=None, mode_sensible: Optional[str] = None) -> List[ResultatTri]:
     """
-    Traite tout le contenu du dossier d'ingestion (défaut : Config.INGEST_DIR).
+    Traite tout le contenu du dossier d'ingestion (défaut : Config.INGEST_DIR
+    = ~/.hermes_local/tri/input ; l'ancienne inbox est migrée d'abord).
 
     dry_run=True : classe et rapporte sans rien déplacer.
     collection=None : routage par espace (hermes_kb_pro / hermes_kb_prive) ;
-    sinon collection explicite pour tous les fichiers non sensibles.
+    sinon collection explicite pour tous les fichiers indexés.
+    mode_sensible=None : Config.SENSIBLE_MODE ("dossier" : dossier verrouillé,
+    fichiers en clair et indexés ; "fichier" : .enc si chiffrer_sensibles).
     """
+    if dossier is None:
+        from hermes_local.espaces.espaces import migrer_inbox_legacy
+        migrer_inbox_legacy()
     dossier = Path(dossier or DEFAULT_INGEST_DIR)
+    mode = mode_sensible or Config.SENSIBLE_MODE
     resultats: List[ResultatTri] = []
     if not dossier.is_dir():
         logger.warning("Dossier d'ingestion inexistant : %s", dossier)
@@ -292,35 +315,60 @@ def ingerer(dossier: Optional[Path] = None, dry_run: bool = False,
             resultats.append(res)
             continue
 
-        dest = _destination(f, cls["espace"], cls["categorie"])
-        dest.parent.mkdir(parents=True, exist_ok=True)
-
-        if cls["sensible"] and chiffrer_sensibles:
-            # Sensible : chiffré au repos (.enc), le clair est supprimé, PAS indexé
-            # dans la KB par défaut (l'utilisateur peut faire `kb add` manuel s'il le décide).
-            try:
-                from hermes_local.securite.crypto import LocalCrypto
-                c = crypto or LocalCrypto()
-                enc = c.encrypt_file(f, dst=dest.with_name(dest.name + ".enc"))
-                f.unlink()  # le clair est supprimé de l'inbox, seul le .enc est conservé
-                res.destination = str(enc)
-                res.chiffre = True
-            except Exception as e:
-                res.erreur = f"chiffrement : {e}"
-                shutil.move(str(f), str(dest))
-                res.destination = str(dest)
-        else:
+        if cls["sensible"] and mode == "dossier":
+            # Mode "dossier" (défaut) : fichier EN CLAIR dans espace_prive/verrouille/
+            # <categorie>/ dont le dossier est verrouillé (chmod 700) — le document
+            # reste accessible une fois trié, et il est indexé dans la KB privée.
+            dest = _destination(f, cls["espace"], cls["categorie"],
+                                sensible=True, mode_sensible=mode)
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            from hermes_local.espaces.espaces import verrouiller_dossier
+            verrouiller_dossier(Config.PRIVE_VERROUILLE_DIR)
+            verrouiller_dossier(dest.parent)
             shutil.move(str(f), str(dest))
             res.destination = str(dest)
+            res.verrouille = True
             kb = _kb_pour(cls["espace"])
             if kb is not None:
                 try:
                     kb.add_file(dest, metadata={"espace": cls["espace"],
-                                                "categorie": cls["categorie"]})
+                                                "categorie": cls["categorie"],
+                                                "sensible": True})
                     res.indexe = True
                 except Exception as e:
                     logger.info("Indexation KB de %s : %s", dest.name, e)
                     res.erreur = f"indexation : {e}"
+        else:
+            dest = _destination(f, cls["espace"], cls["categorie"],
+                                sensible=cls["sensible"], mode_sensible=mode)
+            dest.parent.mkdir(parents=True, exist_ok=True)
+
+            if cls["sensible"] and chiffrer_sensibles:
+                # Mode "fichier" (historique) : chiffré au repos (.enc), le clair est
+                # supprimé, PAS indexé (kb add manuel possible).
+                try:
+                    from hermes_local.securite.crypto import LocalCrypto
+                    c = crypto or LocalCrypto()
+                    enc = c.encrypt_file(f, dst=dest.with_name(dest.name + ".enc"))
+                    f.unlink()  # le clair est supprimé de l'inbox, seul le .enc est conservé
+                    res.destination = str(enc)
+                    res.chiffre = True
+                except Exception as e:
+                    res.erreur = f"chiffrement : {e}"
+                    shutil.move(str(f), str(dest))
+                    res.destination = str(dest)
+            else:
+                shutil.move(str(f), str(dest))
+                res.destination = str(dest)
+                kb = _kb_pour(cls["espace"])
+                if kb is not None:
+                    try:
+                        kb.add_file(dest, metadata={"espace": cls["espace"],
+                                                    "categorie": cls["categorie"]})
+                        res.indexe = True
+                    except Exception as e:
+                        logger.info("Indexation KB de %s : %s", dest.name, e)
+                        res.erreur = f"indexation : {e}"
 
         resultats.append(res)
     return resultats

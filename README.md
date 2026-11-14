@@ -132,7 +132,7 @@ rester dans le dossier du dépôt, dans `scripts/windows`, à côté de `setup_h
 - **méthodologie installée dans Hermes** : skill `~/.hermes/skills/hermes-local/SKILL.md`
   (chaîne local-first : cache → Ollama/`bge-m3` → Argos → API Mistral en dernier recours,
   commandes des pipelines, espaces pro/privé)
-- arborescence `~/.hermes_local` complète (cache, logs, kb, `espace_pro`, `espace_prive`) + `config_local.py`
+- arborescence `~/.hermes_local` complète (cache, logs, kb, `tri/input`, `espace_pro`, `espace_prive` dont `verrouille/` en 700) + `config_local.py`
 - serveur Ollama démarré en arrière-plan si besoin, modèles téléchargés (`bge-m3`, `qwen2.5...`)
 - clés API guidées pas à pas dans `~/.hermes/.env` (`chmod 600`, saisie masquée) + `./.env`
 - en option : exécution de `./scripts/verify.sh` en fin d'installation
@@ -285,7 +285,7 @@ smart-computer/
 │   │   └── hermes_integration.py  # Pont Hermes <-> exécution locale (tâches, workflows)
 │   ├── knowledge/
 │   │   ├── knowledge_base.py   # Base de connaissances RAG locale (ChromaDB ou SQLite, OCR)
-│   │   ├── ingestion.py        # Inbox unique (~/.hermes_local/inbox) + tri par contenu (OCR)
+│   │   ├── ingestion.py        # Section tri : entrée unique tri/input + tri par contenu (OCR)
 │   │   ├── scan.py             # Scan lecture seule du disque (catalogue ~/.hermes_local/scan/scan.json)
 │   │   ├── recherche.py        # Recherche globale unifiée (kb, mémoire, tâches, notes, agenda...)
 │   │   ├── ner.py              # Extraction d'entités (dates, montants, emails + IA locale)
@@ -479,14 +479,14 @@ python cli.py relecture --fichier brouillon.md --niveau style --sortie propre.md
 
 ### Inbox unique et tri automatique des documents (`ingest`)
 
-Un seul dossier d'entrée : `~/.hermes_local/inbox/`. Tout fichier déposé là
+Section **tri** dédiée : un seul dossier d'entrée, `~/.hermes_local/tri/input/` (l'ancienne `~/.hermes_local/inbox/` est migrée automatiquement). Tout fichier déposé là
 (y compris un PDF scanné au nom opaque comme `3245824689.pdf`) est **ouvert et
 lu** (texte extrait, OCR RapidOCR pack latin — fallback Tesseract — si scanné ; pour un PDF scanné, seules les `Config.OCR_PREVIEW_MAX_PAGES` = 3 premières pages passent l'OCR à cette étape, l'indexation KB relit ensuite le document complet), puis classé **par son contenu** :
 
 > Schéma Mermaid de toute l'arborescence de tri : [docs/tri_documents.md](docs/tri_documents.md)
 
 ```bash
-python cli.py ingest                # traite l'inbox : scanne, classe, déplace, indexe, chiffre
+python cli.py ingest                # traite tri/input : scanne, classe, déplace, indexe, protège les sensibles
 python cli.py ingest --dry-run      # classe et affiche sans rien déplacer
 python cli.py ingest --json         # rapport machine
 python cli.py ingest --no-ia        # classement par mots-clés uniquement (pas d'appel modèle)
@@ -505,13 +505,18 @@ python cli.py classer --regles --json         # règles actives (défaut + perso
 Pour chaque fichier : extraction du contenu → règles (mots-clés) + IA locale en
 appoint → espace `pro` (`espace_pro/documents/<categorie>/`) ou `prive`
 (`espace_prive/<categorie>/`) → indexation dans la KB (`kb search` le retrouve)
-→ les fichiers **sensibles** (fiscal, banque, paie, médical) sont **chiffrés au
-repos** (`.enc`, clé maître locale) et non indexés par défaut. En l'absence de
-correspondance, le fichier part en `prive/autres` (défaut sûr).
+→ les fichiers **sensibles** (fiscal, banque, paie, médical) partent dans
+`espace_prive/verrouille/<categorie>/` : le **dossier est verrouillé (chmod 700)**
+mais les fichiers restent **en clair et accessibles** (indexés dans la KB privée
+locale, retrouvables via `kb search --espace prive`). Le verrouillage porte sur le
+dossier, pas sur chaque document. Mode historique disponible : `cli.py ingest
+--mode-sensible fichier` (ou `HERMES_SENSIBLE_MODE=fichier`) chiffre chaque
+fichier en `.enc` (non indexé). En l'absence de correspondance, le fichier part
+en `prive/autres` (défaut sûr).
 
 Le scheduler peut traiter l'inbox automatiquement :
 `python cli.py scheduler add-recurrent quotidien ingest_dossier` (sans paramètre
-= inbox par défaut, tri complet).
+= `tri/input` par défaut, tri complet).
 
 L'indexation se fait dans une **collection KB séparée par espace**
 (`hermes_kb_pro` / `hermes_kb_prive`) : rechercher côté pro avec
@@ -542,16 +547,16 @@ python cli.py scan --dossier ~/Documents --dossier ~/iCloudDrive --usage kb
 python cli.py scan --ext pdf,md --taille-max 100 --profondeur 6
 python cli.py scan --contenu --json               # classement aussi par le contenu (plus lent)
 python cli.py scan --nouveaux                     # seulement les nouveaux/modifiés depuis le dernier scan
-python cli.py scan --copier-inbox                 # COPIE les fichiers trouvés vers l'inbox (jamais de déplacement)
+python cli.py scan --copier-inbox                 # COPIE les fichiers trouvés vers tri/input (jamais de déplacement)
 python cli.py scan --rapport scan.json --json     # rapport machine aussi écrit dans un fichier
 ```
 
 Le scan **ne déplace et ne supprime jamais rien** : il se contente de lister, et
 la copie éventuelle n'intervient que sur ton choix explicite (`--copier-inbox`,
-copie `shutil.copy2` vers `~/.hermes_local/inbox` — les originaux restent en
+copie `shutil.copy2` vers `~/.hermes_local/tri/input` — les originaux restent en
 place, y compris sur une clé USB ou un disque externe). Pour ingérer ensuite,
 lancez `python cli.py ingest` : il ne traitera que la **copie** placée dans
-l'inbox.
+l'entrée du tri (`tri/input`).
 
 Le catalogue du dernier scan est persisté dans `~/.hermes_local/scan/scan.json`
 (`--no-sauvegarde` pour ne pas l'écrire), ce qui rend `--nouveaux` incrémental.
