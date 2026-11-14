@@ -129,7 +129,7 @@ if (-not (Test-Path -LiteralPath $shScript)) {
 $msysScript = Convert-ToMsysPath $shScript
 # Le host ps2exe normalise les doubles tirets en simples (--help -> -help) : on restaure
 # -- pour toute option longue reçue en -xxx (sauf -h et -y qui sont bien des tirets simples).
-$fixedArgs = @($args | ForEach-Object {
+$fixedArgs = @($args | Where-Object { $_ -is [string] } | ForEach-Object {
     if ($_ -match '^-[^-].+' -and $_ -notmatch '^-h$|^-y$') { '-' + $_ } else { $_ }
 })
 Write-Host ("[lanceur] args reçus: " + ($args -join ' | ') + " -> transmis: " + ($fixedArgs -join ' | '))
