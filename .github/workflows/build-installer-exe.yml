@@ -44,6 +44,10 @@ jobs:
         shell: pwsh
         run: |
           $out = (& .\scripts\windows\setup_hermes.exe --help 2>&1 | Out-String)
+          Write-Host "exit=$LASTEXITCODE"
+          Write-Host "--- sortie setup_hermes.exe --help ---"
+          Write-Host $out
+          Write-Host "-------------------------------------"
           if ($LASTEXITCODE -ne 0) { throw "setup_hermes.exe --help a echoue (code $LASTEXITCODE)" }
           if ($out -notmatch 'Usage') { throw "Sortie --help inattendue" }
           Write-Host "Mode depot OK"
@@ -56,6 +60,10 @@ jobs:
           Copy-Item .\scripts\windows\setup_hermes.exe (Join-Path $tmp 'setup_hermes.exe') -Force
           $env:HERMES_SETUP_DIR = Join-Path $env:TEMP 'hermes-exe-smoke-clone'
           $out = (& (Join-Path $tmp 'setup_hermes.exe') --help 2>&1 | Out-String)
+          Write-Host "exit=$LASTEXITCODE"
+          Write-Host "--- sortie autonome ---"
+          Write-Host $out
+          Write-Host "----------------------"
           if ($LASTEXITCODE -ne 0) { throw "Mode autonome --help a echoue (code $LASTEXITCODE)" }
           if ($out -notmatch 'Usage') { throw "Sortie autonome inattendue" }
           if (-not (Test-Path (Join-Path $env:HERMES_SETUP_DIR 'scripts\setup_hermes.sh'))) { throw "Clone autonome absent" }
