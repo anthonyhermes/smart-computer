@@ -22,6 +22,7 @@ import json
 import os
 import platform
 import shutil
+import subprocess
 import time
 from pathlib import Path
 from typing import Any, Dict, List, Optional
@@ -141,6 +142,53 @@ def disque_info(chemin: Optional[str] = None) -> Dict[str, Any]:
     }
 
 
+def gpu_info() -> Dict[str, Any]:
+    """Détection GPU/VRAM (best-effort, stdlib uniquement).
+
+    - NVIDIA : `nvidia-smi --query-gpu=memory.total` (VRAM dédiée, Mo)
+    - AMD ROCm : `rocm-smi --showmeminfo vram` (octets)
+    - Apple Silicon : mémoire unifiée (VRAM = RAM, accélération Metal auto)
+    - sinon : CPU seul ("type": "cpu", vram_go None)
+
+    Retourne {"type", "vram_go", "detail"}. HERMES_VRAM_GO (Go) force la
+    valeur — utile pour les GPU exotiques.
+    """
+    force = os.environ.get("HERMES_VRAM_GO")
+    if force:
+        try:
+            return {"type": "env", "vram_go": float(force), "detail": "HERMES_VRAM_GO"}
+        except ValueError:
+            pass
+    try:
+        out = subprocess.run(
+            ["nvidia-smi", "--query-gpu=memory.total", "--format=csv,noheader,nounits"],
+            capture_output=True, text=True, timeout=10)
+        if out.returncode == 0 and out.stdout.strip():
+            mo = [int(x) for x in out.stdout.split() if x.strip().isdigit()]
+            if mo:
+                return {"type": "nvidia", "vram_go": round(max(mo) / 1024, 1),
+                        "detail": f"NVIDIA, {len(mo)} GPU"}
+    except (OSError, subprocess.TimeoutExpired):
+        pass
+    try:
+        out = subprocess.run(["rocm-smi", "--showmeminfo", "vram"],
+                             capture_output=True, text=True, timeout=10)
+        if out.returncode == 0:
+            import re as _re
+            octets = [int(m) for m in _re.findall(r"(\d{9,})", out.stdout)]
+            if octets:
+                return {"type": "amd", "vram_go": round(max(octets) / 1e9, 1),
+                        "detail": "AMD ROCm"}
+    except (OSError, subprocess.TimeoutExpired):
+        pass
+    if platform.system() == "Darwin" and platform.machine() == "arm64":
+        ram = ram_info() or {}
+        totale = _go(ram.get("total_octets"))
+        return {"type": "apple_unifiee", "vram_go": totale,
+                "detail": "Apple Silicon, mémoire unifiée (Metal)"}
+    return {"type": "cpu", "vram_go": None, "detail": "Pas de GPU détecté"}
+
+
 def snapshot() -> Dict[str, Any]:
     """Instantané complet des ressources machine."""
     return {
@@ -148,6 +196,7 @@ def snapshot() -> Dict[str, Any]:
         "cpu": cpu_info(),
         "ram": ram_info(),
         "disque": disque_info(),
+        "gpu": gpu_info(),
         "psutil": psutil is not None,
     }
 
@@ -251,13 +300,14 @@ def saturation_persistante(
 def choisir_modele(prefere: Optional[str] = None, snap: Optional[Dict[str, Any]] = None) -> str:
     """Modèle de génération adapté à la machine.
 
-    Profil "léger" ou RAM libre < Config.RAM_LIBRE_MIN_GO -> modèle léger
-    (Config.MODELE_GENERATION_LEGER) ; sinon `prefere` s'il est fourni, sinon
-    le modèle de génération par défaut.
+    RAM libre < Config.RAM_LIBRE_MIN_GO -> repli immédiat sur le modèle léger
+    (Config.MODELE_GENERATION_LEGER, sous pression) ; sinon `prefere` s'il est
+    fourni, sinon le meilleur modèle du catalogue vivant (cohérent avec
+    `modele_conseille()` / `cli.py ressources modele`).
     """
     snap = snap if snap is not None else snapshot()
     libre = ram_libre_go(snap)
-    if profil_machine(snap) == "leger" or (libre is not None and libre < Config.RAM_LIBRE_MIN_GO):
+    if libre is not None and libre < Config.RAM_LIBRE_MIN_GO:
         return Config.MODELE_GENERATION_LEGER
     conseille = modele_conseille(snap=snap)
     return prefere or conseille["modele"]
@@ -312,6 +362,7 @@ def modele_conseille(snap: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
         "cle_env": cle_env or "HERMES_MODELE_GENERATION_LEGER/_CONFORT",
         "ram_totale_go": ram_totale_go(snap),
         "coeurs": (snap.get("cpu") or {}).get("coeurs") or 1,
+        "gpu": snap.get("gpu") if isinstance(snap.get("gpu"), dict) else gpu_info(),
         "commande": f"ollama pull {modele}",
         "source": source,
     }
@@ -376,9 +427,22 @@ def recommandations(snap: Any = _MESURE_REELLE) -> Dict[str, Any]:
             "qui bascule automatiquement)."
         )
 
+    gpu = snap.get("gpu") if isinstance(snap.get("gpu"), dict) else gpu_info()
+    if gpu.get("type") == "nvidia" or gpu.get("type") == "amd":
+        conseils.append(
+            f"GPU détecté ({gpu.get('detail')}, {gpu.get('vram_go')} Go de VRAM) : "
+            "budget VRAM pris en compte pour le choix du modèle (offload complet "
+            "si le modèle y tient — Ollama gère num_gpu automatiquement)."
+        )
+    elif gpu.get("type") == "apple_unifiee":
+        conseils.append(
+            "Apple Silicon (mémoire unifiée) : accélération Metal automatique, "
+            "budget RAM inchangé (VRAM partagée)."
+        )
     return {
         "profil": profil,
         "cpu": snap.get("cpu"),
+        "gpu": gpu,
         "ram_totale_go": totale,
         "ram_libre_go": libre,
         "disque_libre_go": disque_libre_go,

@@ -70,6 +70,12 @@ def cmd_ressources(args) -> int:
         print("  RAM   : indéterminable sans psutil (/proc/meminfo ou Windows requis)")
     if rec["disque_libre_go"] is not None:
         print(f"  Disque: {rec['disque_libre_go']} Go libres")
+    gpu = rec.get("gpu") or {}
+    if gpu.get("type") not in (None, "cpu"):
+        vram = f", {gpu.get('vram_go')} Go" if gpu.get("vram_go") else ""
+        print(f"  GPU   : {gpu.get('detail')}{vram}")
+    else:
+        print("  GPU   : non détecté (CPU seul)")
     print(f"  Modèle de génération conseillé : {rec['modele_generation']}")
     print(f"  Aperçu OCR max : {rec['ocr_apercu_max_pages']} page(s), workers max : {rec['workers_max']}")
     for c in rec["conseils"]:
@@ -83,6 +89,10 @@ def cmd_ressources_modele(args) -> int:
     from hermes_local.systeme.ressources import modele_conseille
     mc = modele_conseille()
     print(f"Profil machine : {mc['profil']} ({mc['ram_totale_go']} Go de RAM, {mc['coeurs']} coeur(s))")
+    gpu = mc.get("gpu") or {}
+    if gpu.get("type") not in (None, "cpu"):
+        vram = f", {gpu.get('vram_go')} Go" if gpu.get("vram_go") else ""
+        print(f"GPU : {gpu.get('detail')}{vram} — budget VRAM pris en compte")
     print(f"Modèle de génération conseillé : {mc['modele']} (source : {mc['source']})")
     if mc.get("catalogue"):
         print(f"  Catalogue    : {mc['catalogue']['raison']}")

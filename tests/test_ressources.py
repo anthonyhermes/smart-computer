@@ -73,9 +73,11 @@ def test_ram_go_helpers():
 
 
 def test_choisir_modele_profil_leger():
+    # profil léger SANS pression RAM : le catalogue vivant décide
+    # (cohérent avec `cli.py ressources modele`)
     s = _snap(ram_go=8, coeurs=2, libre_go=8)
-    assert choisir_modele(snap=s) == Config.MODELE_GENERATION_LEGER
-    assert choisir_modele(prefere="qwen3.5:2b", snap=s) == Config.MODELE_GENERATION_LEGER
+    assert choisir_modele(snap=s) == "phi4-mini:3.8b"
+    assert choisir_modele(prefere="qwen3.5:2b", snap=s) == "qwen3.5:2b"
 
 
 def test_choisir_modele_ram_libre_faible():
@@ -404,3 +406,35 @@ def test_meilleur_modele_prefere_perf_mesuree(tmp_path, monkeypatch):
     r = meilleur_modele(snap=_snap(ram_go=16, coeurs=4, libre_go=16))
     assert r["nom"] == "a:2b" and r["perf_tok_s"] == 5.0
     assert "5.0 tok/s" in r["raison"]
+
+
+def test_gpu_info_surcharge_env(monkeypatch):
+    from hermes_local.systeme.ressources import gpu_info
+    monkeypatch.setenv("HERMES_VRAM_GO", "12")
+    g = gpu_info()
+    assert g["type"] == "env" and g["vram_go"] == 12.0
+
+
+def test_meilleur_modele_budget_vram():
+    from hermes_local.systeme.catalogue_modeles import meilleur_modele
+    s = _snap(ram_go=8, coeurs=4, libre_go=8)
+    s["gpu"] = {"type": "nvidia", "vram_go": 12.0, "detail": "NVIDIA, 1 GPU"}
+    # budget RAM = min(6, 3.2) = 3.2 ; VRAM = 12*0.9 = 10.8 -> budget 10.8
+    # -> qwen3.5:9b (qualité 5, 6.55 Go) devient proposable
+    r = meilleur_modele(snap=s)
+    assert r["nom"] == "qwen3.5:9b" and r["budget_go"] == 10.8
+
+
+def test_meilleur_modele_apple_garde_budget_ram():
+    from hermes_local.systeme.catalogue_modeles import meilleur_modele
+    s = _snap(ram_go=16, coeurs=4, libre_go=16)
+    s["gpu"] = {"type": "apple_unifiee", "vram_go": 16.0, "detail": "Apple Silicon"}
+    # mémoire unifiée : budget RAM inchangé (min(12, 6.4) = 6.4)
+    r = meilleur_modele(snap=s)
+    assert r["budget_go"] == 6.4 and r["nom"] == "qwen3.5:4b"
+
+
+def test_recommandations_inclut_gpu():
+    rec = recommandations(_snap(ram_go=32, coeurs=8, libre_go=16))
+    assert "gpu" in rec and isinstance(rec["gpu"], dict)
+    assert rec["gpu"].get("type") in ("cpu", "nvidia", "amd", "apple_unifiee", "env")

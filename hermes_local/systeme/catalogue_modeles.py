@@ -336,15 +336,17 @@ def meilleur_modele(snap: Optional[Dict[str, Any]] = None,
                     chemin: Optional[Path] = None) -> Dict[str, Any]:
     """Meilleur candidat du catalogue pour ce rôle et cette machine.
 
-    Budget RAM : par défaut min(75 % de la RAM libre, 40 % de la RAM totale)
-    (marge pour KV cache, OS et applications) ; 4 Go si RAM indéterminable.
+    Budget : min(75 % RAM libre, 40 % RAM totale) ; si un GPU dédié avec
+    VRAM est détecté (nvidia-smi/rocm-smi/HERMES_VRAM_GO), le budget monte à
+    max(budget RAM, 90 % VRAM) — un modèle tenant dans la VRAM y sera
+    entièrement accéléré. Apple Silicon (mémoire unifiée) garde le budget RAM.
     Tri : qualité décroissante, puis performance MESURÉE localement
     (benchmark.py, tok/s) décroissante — un modèle mesuré rapide bat un
     non-mesuré à qualité égale — puis taille croissante (proxy de réactivité
     pour les non-mesurés).
     """
     from hermes_local.systeme.benchmark import perf_mesuree
-    from hermes_local.systeme.ressources import ram_libre_go, ram_totale_go
+    from hermes_local.systeme.ressources import gpu_info, ram_libre_go, ram_totale_go
 
     snap = snap if snap is not None else {}
     if budget_go is None:
@@ -358,6 +360,10 @@ def meilleur_modele(snap: Optional[Dict[str, Any]] = None,
             budget_go = totale * 0.4
         else:
             budget_go = 4.0
+        gpu = (snap.get("gpu") if isinstance(snap.get("gpu"), dict) else gpu_info())
+        vram = gpu.get("vram_go")
+        if vram and gpu.get("type") not in ("cpu", "apple_unifiee"):
+            budget_go = max(budget_go, vram * 0.9)
 
     candidats = [
         m for m in charger_catalogue(chemin)
