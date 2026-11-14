@@ -46,18 +46,49 @@ REGISTRE_OLLAMA = "https://registry.ollama.ai/v2/library"
 #   contexte     : fenêtre de contexte maximale (tokens)
 #   actif        : False pour retirer un candidat sans le supprimer
 CATALOGUE_DEFAUT: List[Dict[str, Any]] = [
-    # --- Génération (texte) ---
-    {"nom": "qwen3.5:0.8b", "role": "generation", "taille_go": 1.0, "qualite": 2, "contexte": 262144, "actif": True},
-    {"nom": "qwen3.5:2b", "role": "generation", "taille_go": 2.7, "qualite": 3, "contexte": 262144, "actif": True},
-    {"nom": "qwen3.5:4b", "role": "generation", "taille_go": 3.7, "qualite": 4, "contexte": 262144, "actif": True},
-    {"nom": "qwen3.5:9b", "role": "generation", "taille_go": 6.6, "qualite": 5, "contexte": 262144, "actif": True},
-    {"nom": "qwen2.5:1.5b-instruct-q4_K_M", "role": "generation", "taille_go": 1.0, "qualite": 1, "contexte": 32768, "actif": True},
-    {"nom": "mistral:7b", "role": "generation", "taille_go": 4.1, "qualite": 3, "contexte": 32768, "actif": True},
-    {"nom": "mistral-small3.2:24b", "role": "generation", "taille_go": 14.0, "qualite": 5, "contexte": 128000, "actif": True},
+    # --- Génération (texte) : plusieurs versions par famille, tailles réelles
+    #     vérifiées au registre Ollama. Axé "ordinateur standard" (<= ~15 Go) ;
+    #     les plus gros (mistral 24b, gpt-oss 20b) ne seront proposés que sur
+    #     machine confort (le budget RAM filtre automatiquement).
+    # Qwen 3.5 (2026, multimodal, contexte 256K)
+    {"nom": "qwen3.5:0.8b", "role": "generation", "taille_go": 1.32, "qualite": 2, "contexte": 262144, "actif": True},
+    {"nom": "qwen3.5:2b", "role": "generation", "taille_go": 2.68, "qualite": 3, "contexte": 262144, "actif": True},
+    {"nom": "qwen3.5:4b", "role": "generation", "taille_go": 3.32, "qualite": 4, "contexte": 262144, "actif": True},
+    {"nom": "qwen3.5:9b", "role": "generation", "taille_go": 6.55, "qualite": 5, "contexte": 262144, "actif": True},
+    # Qwen 3 (2025, contexte 40K)
+    {"nom": "qwen3:0.6b", "role": "generation", "taille_go": 0.52, "qualite": 1, "contexte": 40960, "actif": True},
+    {"nom": "qwen3:1.7b", "role": "generation", "taille_go": 1.36, "qualite": 2, "contexte": 40960, "actif": True},
+    {"nom": "qwen3:4b", "role": "generation", "taille_go": 2.5, "qualite": 3, "contexte": 40960, "actif": True},
+    {"nom": "qwen3:8b", "role": "generation", "taille_go": 5.23, "qualite": 4, "contexte": 40960, "actif": True},
+    {"nom": "qwen3:14b", "role": "generation", "taille_go": 9.28, "qualite": 5, "contexte": 40960, "actif": True},
+    # Qwen 2.5 (2024, texte, léger)
+    {"nom": "qwen2.5:1.5b-instruct-q4_K_M", "role": "generation", "taille_go": 0.99, "qualite": 1, "contexte": 32768, "actif": True},
+    {"nom": "qwen2.5:3b-instruct-q4_K_M", "role": "generation", "taille_go": 1.93, "qualite": 2, "contexte": 32768, "actif": True},
+    {"nom": "qwen2.5:7b-instruct-q4_K_M", "role": "generation", "taille_go": 4.68, "qualite": 3, "contexte": 32768, "actif": True},
+    # Meta Llama
+    {"nom": "llama3.2:1b", "role": "generation", "taille_go": 1.32, "qualite": 1, "contexte": 131072, "actif": True},
+    {"nom": "llama3.2:3b", "role": "generation", "taille_go": 2.02, "qualite": 2, "contexte": 131072, "actif": True},
+    {"nom": "llama3.1:8b", "role": "generation", "taille_go": 4.92, "qualite": 3, "contexte": 131072, "actif": True},
+    # Google Gemma
+    {"nom": "gemma3:1b", "role": "generation", "taille_go": 0.81, "qualite": 1, "contexte": 65536, "actif": True},
+    {"nom": "gemma3:4b", "role": "generation", "taille_go": 3.35, "qualite": 3, "contexte": 131072, "actif": True},
+    {"nom": "gemma3:12b", "role": "generation", "taille_go": 8.16, "qualite": 4, "contexte": 131072, "actif": True},
+    # Microsoft Phi
+    {"nom": "phi4-mini:3.8b", "role": "generation", "taille_go": 2.49, "qualite": 3, "contexte": 32768, "actif": True},
+    {"nom": "phi4:14b", "role": "generation", "taille_go": 9.05, "qualite": 4, "contexte": 32768, "actif": True},
+    # DeepSeek R1 (raisonnement)
+    {"nom": "deepseek-r1:1.5b", "role": "generation", "taille_go": 1.12, "qualite": 1, "contexte": 32768, "actif": True},
+    {"nom": "deepseek-r1:7b", "role": "generation", "taille_go": 4.68, "qualite": 3, "contexte": 131072, "actif": True},
+    # Mistral
+    {"nom": "mistral:7b", "role": "generation", "taille_go": 4.37, "qualite": 3, "contexte": 32768, "actif": True},
+    {"nom": "mistral-nemo:12b", "role": "generation", "taille_go": 7.07, "qualite": 4, "contexte": 131072, "actif": True},
+    {"nom": "mistral-small3.2:24b", "role": "generation", "taille_go": 15.18, "qualite": 5, "contexte": 128000, "actif": True},
+    # OpenAI gpt-oss (MoE : 20B totaux, ~3.6B actifs par token -> réactif)
+    {"nom": "gpt-oss:20b", "role": "generation", "taille_go": 13.79, "qualite": 5, "contexte": 131072, "actif": True},
     # --- Embeddings (RAG) ---
-    {"nom": "bge-m3", "role": "embedding", "taille_go": 1.2, "qualite": 4, "contexte": 8192, "actif": True},
+    {"nom": "bge-m3", "role": "embedding", "taille_go": 1.16, "qualite": 4, "contexte": 8192, "actif": True},
     # --- Vision / OCR documents ---
-    {"nom": "glm-ocr", "role": "vision", "taille_go": 2.2, "qualite": 5, "contexte": 32768, "actif": True},
+    {"nom": "glm-ocr", "role": "vision", "taille_go": 2.66, "qualite": 5, "contexte": 32768, "actif": True},
 ]
 
 

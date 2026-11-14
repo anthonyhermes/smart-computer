@@ -223,8 +223,9 @@ def test_modele_conseille_par_profil():
     from hermes_local.systeme.ressources import modele_conseille
     mc = modele_conseille(snap=_snap(ram_go=8, coeurs=2))
     assert mc["profil"] == "leger" and mc["source"] == "catalogue vivant"
-    # budget min(0.75*8, 0.4*8) = 3.2 Go -> qwen3.5:2b (qualité 3, 2.7 Go)
-    assert mc["modele"] == "qwen3.5:2b"
+    # budget min(0.75*8, 0.4*8) = 3.2 Go -> phi4-mini:3.8b (qualité 3, 2.49 Go,
+    # le plus léger des qualité-3 du catalogue élargi)
+    assert mc["modele"] == "phi4-mini:3.8b"
     mc = modele_conseille(snap=_snap(ram_go=16, coeurs=4))
     assert mc["profil"] == "standard"
     # budget min(12, 6.4) = 6.4 Go -> qwen3.5:4b (qualité 4, 3.7 Go)
