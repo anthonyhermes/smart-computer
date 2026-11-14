@@ -19,7 +19,10 @@
 $ErrorActionPreference = 'Stop'
 
 $scriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
-$repoDir = Split-Path -Parent $scriptDir
+# scripts\windows -> racine du dépôt (deux niveaux ; un seul niveau donnerait scripts/,
+# et `git archive` depuis un sous-dossier n'archiverait que ce sous-dossier)
+$repoDir = Split-Path -Parent (Split-Path -Parent $scriptDir)
+if (-not (Test-Path -LiteralPath (Join-Path $repoDir '.git'))) { throw "Racine du dépôt introuvable depuis $scriptDir (attendu: $repoDir)" }
 
 if (-not (Get-Module -ListAvailable -Name ps2exe)) {
     Write-Host "Installation du module ps2exe (CurrentUser)..."
