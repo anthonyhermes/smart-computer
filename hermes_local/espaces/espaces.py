@@ -18,7 +18,9 @@ Structure des espaces pro et priv\u00e9 (Hermes Local).
 - communs         : `cache/`, `kb/vector_db/`, `logs/`, `memoire/`, `sessions/`,
   `scheduler/`, `skills/`, `backups/`, `scan/`
 
-`cli.py espaces` affiche l'arborescence avec le nombre de fichiers par dossier.
+`cli.py espaces` affiche l'arborescence avec le nombre de fichiers par dossier ;
+les destinations du tri contenant des fichiers triés et ingérés y sont mises en
+avant en vert (quand la couleur est active : terminal, sauf NO_COLOR).
 
 Les collections de la base de connaissances sont s\u00e9par\u00e9es par espace :
 `hermes_kb_pro` et `hermes_kb_prive` (voir `collection_pour_espace`) ;
@@ -30,8 +32,9 @@ Compatibilit\u00e9 : Python 3.12+
 import logging
 import os
 import shutil
+import sys
 from pathlib import Path
-from typing import Dict, List
+from typing import Dict, List, Optional
 
 from hermes_local.core.config import Config
 
@@ -39,6 +42,22 @@ logger = logging.getLogger(__name__)
 
 COLLECTION_PRO = "hermes_kb_pro"
 COLLECTION_PRIVE = "hermes_kb_prive"
+
+_VERT = "\033[32m"
+_RESET = "\033[0m"
+
+
+def couleur_active(couleur: Optional[bool] = None) -> bool:
+    """Couleur ANSI active : `couleur=True/False` explicite, sinon auto —
+    terminal interactif, sauf NO_COLOR ou TERM=dumb."""
+    if couleur is not None:
+        return bool(couleur)
+    if os.environ.get("NO_COLOR") or os.environ.get("TERM") == "dumb":
+        return False
+    try:
+        return sys.stdout.isatty()
+    except Exception:
+        return False
 
 
 def collection_pour_espace(espace: str) -> str:
@@ -139,13 +158,23 @@ def creer_structure(dry_run: bool = False) -> List[Path]:
     return crees
 
 
-def arborescence() -> str:
-    """Arborescence imprimable, avec le nombre de fichiers par dossier."""
+def arborescence(couleur: Optional[bool] = None) -> str:
+    """Arborescence imprimable, avec le nombre de fichiers par dossier.
+
+    Les destinations du tri contenant au moins un fichier (fichiers triés et
+    ingérés) sont mises en avant en vert quand la couleur est active
+    (terminal interactif par défaut, `couleur=True/False` pour forcer,
+    NO_COLOR pour désactiver).
+    """
     base = Path(Config.BASE_DIR)
     lignes = [str(base)]
+    vert = couleur_active(couleur)
 
     def _compte(d: Path) -> int:
         return sum(1 for f in d.iterdir() if f.is_file()) if d.is_dir() else 0
+
+    def _en_vert(texte: str) -> str:
+        return f"{_VERT}{texte}{_RESET}" if vert else texte
 
     # Section tri d\u00e9di\u00e9e en t\u00eate : entr\u00e9e unique + destinations
     lignes.append("[tri]  (entr\u00e9e unique -> tri auto : cli.py ingest)")
@@ -169,5 +198,11 @@ def arborescence() -> str:
             if groupe == "tri" and d == input_dir:
                 continue  # d\u00e9j\u00e0 affich\u00e9 en t\u00eate de section
             marque = "  \U0001f512" if "verrouille" in d.parts else ""
-            lignes.append(f"  {d.relative_to(base)}/  ({_compte(d)} fichier(s)){marque}")
+            n = _compte(d)
+            ligne = f"  {d.relative_to(base)}/  ({n} fichier(s)){marque}"
+            if groupe == "tri" and n > 0:
+                ligne = _en_vert(ligne)
+            lignes.append(ligne)
+    if vert:
+        lignes.append(f"{_VERT}vert{_RESET} = destination du tri avec fichiers triés et ingérés")
     return "\n".join(lignes)

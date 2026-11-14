@@ -84,7 +84,7 @@ flowchart TD
 
 ```bash
 python cli.py init                 # crée l'arborescence (tri/input, verrouille/ verrouillé 700)
-python cli.py espaces              # affiche l'arborescence réelle, section [tri] en tête
+python cli.py espaces              # affiche l'arborescence réelle, section [tri] en tête (destinations avec fichiers triés en vert)
 python cli.py classer doc.pdf      # classe par le contenu, sans déplacer
 python cli.py classer --regles     # liste les règles actives
 python cli.py ingest --dry-run     # simule le tri de tri/input
