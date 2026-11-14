@@ -71,6 +71,9 @@ jobs:
           Write-Host "--- sortie autonome ---"
           Write-Host $out
           Write-Host "----------------------"
+          Write-Host "--- contenu de $env:HERMES_SETUP_DIR ---"
+          Get-ChildItem $env:HERMES_SETUP_DIR -Recurse -ErrorAction SilentlyContinue | Select-Object -First 40 | ForEach-Object { Write-Host $_.FullName }
+          Write-Host "---------------------------------------"
           if ($code -ne 0) { throw "Mode autonome --help a echoue (code $code)" }
           if ($out -match 'ERROR|Exception:') { throw "Erreur dans la sortie autonome" }
           if ($out -notmatch 'Usage') { throw "Sortie autonome inattendue" }

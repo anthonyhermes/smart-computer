@@ -35,6 +35,7 @@ $archiveZip = Join-Path $env:TEMP ("hermes-repo-" + [guid]::NewGuid().ToString('
 git -C $repoDir archive --format=zip -o $archiveZip HEAD
 if ($LASTEXITCODE -ne 0) { throw "git archive a échoué dans $repoDir" }
 $b64 = [Convert]::ToBase64String([System.IO.File]::ReadAllBytes($archiveZip))
+Write-Host "archive zip: $((Get-Item -LiteralPath $archiveZip).Length) octets, blob base64: $($b64.Length) cars"
 
 $src = Get-Content -Raw -LiteralPath $inFile
 # Remplacement littéral (String.Replace, pas -replace regex) et UNIQUEMENT sur la ligne
@@ -45,6 +46,7 @@ if (-not $src.Contains($marker)) { throw "Ligne `$RepoArchiveB64 = '__HERMES_REP
 $src = $src.Replace($marker, "`$RepoArchiveB64 = '$b64'")
 $tmpPs1 = Join-Path $env:TEMP ("setup_hermes-" + [guid]::NewGuid().ToString('N') + '.ps1')
 [System.IO.File]::WriteAllText($tmpPs1, $src)
+Write-Host "ps1 embarqué: $((Get-Item -LiteralPath $tmpPs1).Length) octets"
 
 try {
     Invoke-PS2EXE -InputFile $tmpPs1 -OutputFile $outFile
