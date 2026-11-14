@@ -205,6 +205,12 @@ class Config:
     ))
     BENCH_TIMEOUT = int(os.environ.get("HERMES_BENCH_TIMEOUT", "120"))
     
+    # Auto-pilote (opt-in explicite) : sur saturation PERMANENTE confirmée
+    # (surveillance_ressources), télécharge le modèle léger conseillé s'il est
+    # absent (ollama pull) pour que la bascule automatique (chat --model auto)
+    # soit immédiatement effective. Ne supprime jamais rien.
+    AUTO_PILOTE = os.environ.get("HERMES_AUTO_PILOTE", "0") == "1"
+    
     # ========================================================================
     # OCR (PDF scannés / images -> texte, 100 % local)
     # ========================================================================

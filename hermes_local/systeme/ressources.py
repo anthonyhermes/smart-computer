@@ -258,6 +258,40 @@ def _ecrire_histoire(chemin: Path, entrees: List[Dict[str, Any]]) -> None:
         pass
 
 
+def basculer_modele_leger(host: Optional[str] = None) -> Dict[str, Any]:
+    """Auto-pilote (Config.AUTO_PILOTE, opt-in) : rend la bascule EFFECTIVE.
+
+    Sur saturation permanente, `chat --model auto` utilise déjà le modèle
+    léger — mais seulement s'il est installé. Cette fonction télécharge le
+    modèle léger conseillé (`Config.MODELE_GENERATION_LEGER`) via l'API locale
+    d'Ollama (POST /api/pull) s'il est absent, pour que la bascule soit
+    immédiate. Ne supprime jamais rien ; échec non bloquant.
+    """
+    import requests
+
+    from hermes_local.core.ia_local import OllamaClient
+
+    leger = Config.MODELE_GENERATION_LEGER
+    client = OllamaClient(host=host or Config.OLLAMA_HOST)
+    if not client.is_available():
+        return {"action": None,
+                "message": f"Ollama injoignable — bascule reportée (ollama pull {leger} à relancer)."}
+    if leger in client.list_models():
+        return {"action": "deja_installe",
+                "message": f"{leger} déjà installé : bascule automatique effective (chat --model auto)."}
+    try:
+        r = requests.post(f"{client.host}/api/pull",
+                          json={"name": leger, "stream": False}, timeout=600)
+        if r.status_code == 200 and r.json().get("status") in ("success", None):
+            return {"action": "installe",
+                    "message": f"{leger} téléchargé : bascule automatique effective (chat --model auto)."}
+        return {"action": None,
+                "message": f"Échec du téléchargement de {leger} ({r.status_code}) — ollama pull {leger} manuellement."}
+    except Exception as e:
+        return {"action": None,
+                "message": f"Échec du téléchargement de {leger} ({e}) — ollama pull {leger} manuellement."}
+
+
 def saturation_persistante(
     snap: Any = _MESURE_REELLE,
     chemin: Optional[Path] = None,

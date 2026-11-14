@@ -236,12 +236,21 @@ class Scheduler:
         if sat["permanente"] and not params.get("permanence_notifiee"):
             params["permanence_notifiee"] = True
             leger = Config.MODELE_GENERATION_LEGER
+            pilote_txt = ""
+            if Config.AUTO_PILOTE:
+                from hermes_local.systeme.ressources import basculer_modele_leger
+                pilote_txt = " Auto-pilote : " + basculer_modele_leger()["message"]
+            elif not params.get("pilote_deja_suggere"):
+                params["pilote_deja_suggere"] = True
+                pilote_txt = (" (auto-pilote désactivé — export HERMES_AUTO_PILOTE=1 "
+                              "pour télécharger et basculer automatiquement)")
             return self._notifier(
                 "Saturation permanente",
                 f"{sat['consecutifs']} contrôles consécutifs saturés (profil léger ou "
                 f"RAM libre < {Config.RAM_LIBRE_MIN_GO} Go). Passer durablement sur le "
                 f"modèle léger {leger} : ollama pull {leger} si absent, puis "
-                f"export HERMES_MODELE_GENERATION_LEGER={leger} (ou `chat --model auto`).")
+                f"export HERMES_MODELE_GENERATION_LEGER={leger} (ou `chat --model auto`)."
+                + pilote_txt)
         return None
 
     def _exec_veille(self, params: Dict[str, Any]) -> Optional[Dict[str, Any]]:

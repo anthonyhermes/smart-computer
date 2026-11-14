@@ -438,3 +438,74 @@ def test_recommandations_inclut_gpu():
     rec = recommandations(_snap(ram_go=32, coeurs=8, libre_go=16))
     assert "gpu" in rec and isinstance(rec["gpu"], dict)
     assert rec["gpu"].get("type") in ("cpu", "nvidia", "amd", "apple_unifiee", "env")
+
+
+def test_basculer_modele_leger_deja_installe(monkeypatch):
+    from hermes_local.systeme import ressources as res_mod
+    monkeypatch.setattr("hermes_local.core.ia_local.OllamaClient.is_available", lambda self: True)
+    monkeypatch.setattr("hermes_local.core.ia_local.OllamaClient.list_models",
+                        lambda self: [Config.MODELE_GENERATION_LEGER])
+    r = res_mod.basculer_modele_leger()
+    assert r["action"] == "deja_installe" and "bascule automatique effective" in r["message"]
+
+
+def test_basculer_modele_leger_telecharge(monkeypatch):
+    from hermes_local.systeme import ressources as res_mod
+
+    class _Resp:
+        status_code = 200
+        def json(self):
+            return {"status": "success"}
+    monkeypatch.setattr("hermes_local.core.ia_local.OllamaClient.is_available", lambda self: True)
+    monkeypatch.setattr("hermes_local.core.ia_local.OllamaClient.list_models", lambda self: [])
+    monkeypatch.setattr("requests.post", lambda *a, **k: _Resp())
+    r = res_mod.basculer_modele_leger()
+    assert r["action"] == "installe" and "téléchargé" in r["message"]
+
+
+def test_basculer_modele_leger_ollama_ko(monkeypatch):
+    from hermes_local.systeme import ressources as res_mod
+    monkeypatch.setattr("hermes_local.core.ia_local.OllamaClient.is_available", lambda self: False)
+    r = res_mod.basculer_modele_leger()
+    assert r["action"] is None and "injoignable" in r["message"]
+
+
+def test_scheduler_autopilote_active(monkeypatch, tmp_path):
+    from datetime import datetime
+
+    from hermes_local.espaces.scheduler import Scheduler
+    from hermes_local.systeme import ressources as res_mod
+
+    sature = {"sature": True, "consecutifs": 5,
+              "seuil_consecutifs": Config.SATURATION_CONSECUTIFS_MIN, "permanente": True}
+    monkeypatch.setattr(res_mod, "saturation_persistante", lambda: sature)
+    monkeypatch.setattr(res_mod.Config, "AUTO_PILOTE", True)
+    appels = []
+    monkeypatch.setattr(res_mod, "basculer_modele_leger",
+                        lambda: appels.append(1) or {"action": "installe",
+                                                      "message": "X téléchargé : bascule effective."})
+    sched = Scheduler(jobs_file=tmp_path / "jobs.json")
+    sched.add_recurrent("horaire", "surveillance_ressources", {})
+    notifs = sched.run_due(now=datetime(2026, 1, 1, 10, 0, 0))
+    assert len(appels) == 1
+    assert "Auto-pilote" in notifs[0]["message"] and "bascule effective" in notifs[0]["message"]
+
+
+def test_scheduler_autopilote_desactive_suggere(monkeypatch, tmp_path):
+    from datetime import datetime
+
+    from hermes_local.espaces.scheduler import Scheduler
+    from hermes_local.systeme import ressources as res_mod
+
+    sature = {"sature": True, "consecutifs": 5,
+              "seuil_consecutifs": Config.SATURATION_CONSECUTIFS_MIN, "permanente": True}
+    monkeypatch.setattr(res_mod, "saturation_persistante", lambda: sature)
+    monkeypatch.setattr(res_mod.Config, "AUTO_PILOTE", False)
+    appels = []
+    monkeypatch.setattr(res_mod, "basculer_modele_leger",
+                        lambda: appels.append(1) or {"action": None, "message": "jamais"})
+    sched = Scheduler(jobs_file=tmp_path / "jobs.json")
+    sched.add_recurrent("horaire", "surveillance_ressources", {})
+    notifs = sched.run_due(now=datetime(2026, 1, 1, 10, 0, 0))
+    assert appels == []  # jamais appelé hors opt-in
+    assert "HERMES_AUTO_PILOTE=1" in notifs[0]["message"]
