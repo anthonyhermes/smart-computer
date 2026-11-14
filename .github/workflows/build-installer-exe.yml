@@ -62,7 +62,7 @@ jobs:
           $tmp = Join-Path $env:TEMP 'hermes-exe-smoke'
           New-Item -ItemType Directory -Force -Path $tmp | Out-Null
           Copy-Item .\scripts\windows\setup_hermes.exe (Join-Path $tmp 'setup_hermes.exe') -Force
-          $env:HERMES_SETUP_DIR = Join-Path $env:TEMP 'hermes-exe-smoke-clone'
+          $env:HERMES_SETUP_DIR = 'C:\hermes-exe-smoke-clone'
           $log = Join-Path $env:TEMP 'smoke-autonome.txt'
           cmd /c "`"$(Join-Path $tmp 'setup_hermes.exe')`" --help" > $log 2>&1
           $code = $LASTEXITCODE
