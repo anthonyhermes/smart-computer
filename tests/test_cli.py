@@ -114,3 +114,31 @@ def test_cli_privacy(tmp_path):
     assert data["confidentiel"] is True
     assert data["nb_pii"] >= 1
     assert all("jean.dupont@example.com" not in str(p["valeur_masquee"]) for p in data["pii"])
+
+
+def test_cli_status_cache_stats(tmp_path):
+    r = _run_cli("status", tmp_path=tmp_path)
+    assert r.returncode == 0, r.stderr
+    data = json.loads(r.stdout)
+    assert "stats" in data["cache"] and "total" in data["cache"]["stats"]
+
+
+def test_cli_ressources_modele_tache_json(tmp_path):
+    r = _run_cli("ressources", "modele", "--tache", "resume", "--json", tmp_path=tmp_path)
+    assert r.returncode == 0, r.stderr
+    data = json.loads(r.stdout)
+    assert data["tache"] == "resume" and data["modele"]
+
+
+def test_cli_ressources_modele_draft_json(tmp_path):
+    r = _run_cli("ressources", "modele", "--draft", "--json", tmp_path=tmp_path)
+    assert r.returncode == 0, r.stderr
+    data = json.loads(r.stdout)
+    assert "draft" in data and "modele" in data
+
+
+def test_cli_ressources_bench_si_perime_sans_cache(tmp_path):
+    # pas de cache de bench sous le BASE_DIR temporaire -> le bench se lance,
+    # Ollama étant absent en test -> erreur propre (exit 1, message clair)
+    r = _run_cli("ressources", "bench", "--si-perime", tmp_path=tmp_path)
+    assert r.returncode == 1 and "Ollama" in r.stderr

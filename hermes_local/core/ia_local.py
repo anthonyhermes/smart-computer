@@ -162,6 +162,16 @@ class IACache:
                 )
             """)
             cursor.execute("CREATE INDEX IF NOT EXISTS idx_fuzzy_lang ON fuzzy_cache(lang_pair)")
+
+            # Compteurs hits/misses par type de cache (taux de réussite exposé
+            # dans `cli.py status` via IACache.stats())
+            cursor.execute("""
+                CREATE TABLE IF NOT EXISTS cache_stats (
+                    kind TEXT PRIMARY KEY,
+                    hits INTEGER NOT NULL DEFAULT 0,
+                    misses INTEGER NOT NULL DEFAULT 0
+                )
+            """)
             # Migration : anciennes bases sans colonne timestamp
             cols = {row[1] for row in cursor.execute("PRAGMA table_info(fuzzy_cache)").fetchall()}
             if "timestamp" not in cols:
@@ -175,10 +185,30 @@ class IACache:
             except OSError:
                 pass
     
+    def _record_stat(self, cursor, kind: str, hit: bool):
+        """Incrémente le compteur hits/misses d'un type de cache."""
+        cursor.execute(
+            "INSERT INTO cache_stats (kind, hits, misses) VALUES (?, ?, ?) "
+            "ON CONFLICT(kind) DO UPDATE SET hits = hits + excluded.hits, "
+            "misses = misses + excluded.misses",
+            (kind, 1 if hit else 0, 0 if hit else 1),
+        )
+
+    def stats(self) -> Dict[str, Any]:
+        """Hits/misses par type de cache + taux global de réussite."""
+        with closing(sqlite3.connect(self.db_path)) as conn:
+            rows = conn.execute("SELECT kind, hits, misses FROM cache_stats").fetchall()
+        out: Dict[str, Any] = {k: {"hits": h, "misses": m} for k, h, m in rows}
+        th = sum(h for _, h, _ in rows)
+        tm = sum(m for _, _, m in rows)
+        out["total"] = {"hits": th, "misses": tm,
+                        "taux_hit": round(th / (th + tm), 3) if (th + tm) else None}
+        return out
+
     def get_text(self, prompt: str, model: str = "default") -> Optional[str]:
         """Récupère une réponse textuelle depuis le cache"""
         prompt_hash = self._hash_text(prompt + model)
-        
+
         with closing(sqlite3.connect(self.db_path)) as conn:
             cursor = conn.cursor()
             cursor.execute(
@@ -186,6 +216,8 @@ class IACache:
                 (prompt_hash,)
             )
             result = cursor.fetchone()
+            with conn:
+                self._record_stat(cursor, "text", result is not None)
             return result[0] if result else None
     
     def set_text(self, prompt: str, response: str, model: str, 
@@ -221,6 +253,8 @@ class IACache:
                 (text_hash,)
             )
             result = cursor.fetchone()
+            with conn:
+                self._record_stat(cursor, "embedding", result is not None)
             if result:
                 try:
                     raw = result[0]
@@ -279,6 +313,8 @@ class IACache:
                 ratio = difflib.SequenceMatcher(None, source_text, src).ratio()
                 if ratio >= threshold and (best is None or ratio > best[1]):
                     best = (tgt, ratio)
+            self._record_stat(cursor, "fuzzy", best is not None)
+            conn.commit()
             return best
 
     def set_fuzzy(self, lang_pair: str, source_text: str, target_text: str,
@@ -945,7 +981,8 @@ class IAManager:
             "local_only": IAConfig.LOCAL_ONLY,
             "cache": {
                 "path": str(self.cache.db_path),
-                "exists": self.cache.db_path.exists()
+                "exists": self.cache.db_path.exists(),
+                "stats": self.cache.stats()
             },
             "machine": recommandations()
         }

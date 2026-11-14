@@ -74,9 +74,10 @@ def test_ram_go_helpers():
 
 def test_choisir_modele_profil_leger():
     # profil léger SANS pression RAM : le catalogue vivant décide
-    # (cohérent avec `cli.py ressources modele`)
+    # (cohérent avec `cli.py ressources modele`) ; budget = min(6, 3.2) - 1 (marge)
+    # = 2.2 Go de RAM estimée -> taille <= 2.2/1.3 = 1.69 Go -> qwen3.5:0.8b (qualité 2)
     s = _snap(ram_go=8, coeurs=2, libre_go=8)
-    assert choisir_modele(snap=s) == "phi4-mini:3.8b"
+    assert choisir_modele(snap=s) == "qwen3.5:0.8b"
     assert choisir_modele(prefere="qwen3.5:2b", snap=s) == "qwen3.5:2b"
 
 
@@ -225,16 +226,16 @@ def test_modele_conseille_par_profil():
     from hermes_local.systeme.ressources import modele_conseille
     mc = modele_conseille(snap=_snap(ram_go=8, coeurs=2))
     assert mc["profil"] == "leger" and mc["source"] == "catalogue vivant"
-    # budget min(0.75*8, 0.4*8) = 3.2 Go -> phi4-mini:3.8b (qualité 3, 2.49 Go,
-    # le plus léger des qualité-3 du catalogue élargi)
-    assert mc["modele"] == "phi4-mini:3.8b"
+    # budget min(0.75*8, 0.4*8) - marge 1 = 2.2 Go ; filtre sur RAM estimée
+    # (taille x 1.3) -> taille <= 1.69 Go -> qwen3.5:0.8b (qualité 2, 1.32 Go)
+    assert mc["modele"] == "qwen3.5:0.8b"
     mc = modele_conseille(snap=_snap(ram_go=16, coeurs=4))
     assert mc["profil"] == "standard"
-    # budget min(12, 6.4) = 6.4 Go -> qwen3.5:4b (qualité 4, 3.7 Go)
+    # budget min(12, 6.4) - 1 = 5.4 Go -> taille <= 4.15 Go -> qwen3.5:4b (qualité 4, 3.32 Go)
     assert mc["modele"] == "qwen3.5:4b"
     mc = modele_conseille(snap=_snap(ram_go=32, coeurs=8))
     assert mc["profil"] == "confort"
-    # budget min(24, 12.8) = 12.8 Go -> qwen3.5:9b (qualité 5, 6.6 Go, plus léger que mistral 24b à qualité égale)
+    # budget min(24, 12.8) - 1 = 11.8 Go -> taille <= 9.08 Go -> qwen3.5:9b (qualité 5, 6.55 Go)
     assert mc["modele"] == Config.MODELE_GENERATION_CONFORT
     assert mc["commande"] == f"ollama pull {Config.MODELE_GENERATION_CONFORT}"
 
@@ -261,8 +262,9 @@ def test_choisir_modele_confort_defaut():
 
 def test_catalogue_meilleur_modele_budget_et_tri():
     from hermes_local.systeme.catalogue_modeles import meilleur_modele
-    # budget serré : seuls les petits modèles passent, la qualité décide
-    r = meilleur_modele(snap=_snap(ram_go=4, coeurs=2, libre_go=4))
+    # budget serré explicite (2 Go) : seuls les petits modèles passent,
+    # la qualité décide (qwen3.5:0.8b, qualité 2, RAM estimée 1.72 Go)
+    r = meilleur_modele(snap=_snap(ram_go=4, coeurs=2, libre_go=4), budget_go=2.0)
     assert r["nom"] == "qwen3.5:0.8b"
     # à qualité égale, le plus léger gagne (réactivité)
     cat = [
@@ -419,8 +421,8 @@ def test_meilleur_modele_budget_vram():
     from hermes_local.systeme.catalogue_modeles import meilleur_modele
     s = _snap(ram_go=8, coeurs=4, libre_go=8)
     s["gpu"] = {"type": "nvidia", "vram_go": 12.0, "detail": "NVIDIA, 1 GPU"}
-    # budget RAM = min(6, 3.2) = 3.2 ; VRAM = 12*0.9 = 10.8 -> budget 10.8
-    # -> qwen3.5:9b (qualité 5, 6.55 Go) devient proposable
+    # budget RAM = min(6, 3.2) - 1 = 2.2 ; VRAM = 12*0.9 = 10.8 -> budget 10.8
+    # -> qwen3.5:9b (qualité 5, 6.55 Go, RAM estimée 8.5 Go <= 10.8) devient proposable
     r = meilleur_modele(snap=s)
     assert r["nom"] == "qwen3.5:9b" and r["budget_go"] == 10.8
 
@@ -429,9 +431,9 @@ def test_meilleur_modele_apple_garde_budget_ram():
     from hermes_local.systeme.catalogue_modeles import meilleur_modele
     s = _snap(ram_go=16, coeurs=4, libre_go=16)
     s["gpu"] = {"type": "apple_unifiee", "vram_go": 16.0, "detail": "Apple Silicon"}
-    # mémoire unifiée : budget RAM inchangé (min(12, 6.4) = 6.4)
+    # mémoire unifiée : budget RAM inchangé (min(12, 6.4) - marge 1 = 5.4)
     r = meilleur_modele(snap=s)
-    assert r["budget_go"] == 6.4 and r["nom"] == "qwen3.5:4b"
+    assert r["budget_go"] == 5.4 and r["nom"] == "qwen3.5:4b"
 
 
 def test_recommandations_inclut_gpu():
@@ -571,3 +573,152 @@ def test_renouvellement_score_live(tmp_path, monkeypatch):
     assert "live" in par_nom["qwen10:2b"]["source_score"]
     # entrées curées : jamais de source_score ajouté
     assert "source_score" not in par_nom["qwen3.5:2b"]
+
+
+def test_bench_modele_mediane_runs(monkeypatch):
+    import hermes_local.systeme.benchmark as bm
+
+    durees = [5_000_000_000, 2_500_000_000, 10_000_000_000]  # 10, 20, 5 tok/s
+    it = iter(durees)
+
+    class _Resp:
+        status_code = 200
+        def __init__(self, d):
+            self._d = d
+        def json(self):
+            return {"eval_count": 50, "eval_duration": self._d,
+                    "load_duration": 1_000_000_000}
+    monkeypatch.setattr(bm.requests, "post", lambda *a, **k: _Resp(next(it)))
+    res = bm.bench_modele("m:2b", runs=3)
+    assert res["tok_s"] == 10.0 and res["runs"] == 3 and res["chargement_s"] == 1.0
+    # tous les runs en échec -> None
+    monkeypatch.setattr(bm.requests, "post",
+                        lambda *a, **k: type("R", (), {"status_code": 500})())
+    assert bm.bench_modele("m:2b", runs=2) is None
+
+
+def test_bench_perime_et_infos(tmp_path):
+    import json as _json
+    from datetime import datetime, timedelta
+
+    import hermes_local.systeme.benchmark as bm
+
+    chemin = tmp_path / "bench.json"
+    assert bm.bench_perime(chemin) is True  # pas de cache
+    vieux = (datetime.now() - timedelta(days=30)).isoformat(timespec="seconds")
+    chemin.write_text(_json.dumps({"date": vieux, "resultats": {}}), encoding="utf-8")
+    assert bm.bench_perime(chemin) is True
+    infos = bm.infos_bench(chemin)
+    assert infos["perime"] is True and infos["age_jours"] >= 29
+    recent = datetime.now().isoformat(timespec="seconds")
+    chemin.write_text(_json.dumps({"date": recent, "resultats": {}}), encoding="utf-8")
+    assert bm.bench_perime(chemin) is False
+    assert bm.infos_bench(chemin)["perime"] is False
+
+
+def test_meilleur_modele_marge_et_facteur_ram(monkeypatch):
+    from hermes_local.systeme.catalogue_modeles import meilleur_modele, ram_runtime_estimee
+    assert ram_runtime_estimee({"taille_go": 2.0}) == round(2.0 * Config.RAM_RUNTIME_FACTOR, 2)
+    # sans marge ni facteur : ancien comportement (phi4-mini:3.8b sur 8 Go)
+    monkeypatch.setattr(Config, "RAM_HEADROOM_GO", 0.0)
+    monkeypatch.setattr(Config, "RAM_RUNTIME_FACTOR", 1.0)
+    r = meilleur_modele(snap=_snap(ram_go=8, coeurs=2, libre_go=8))
+    assert r["nom"] == "phi4-mini:3.8b" and r["budget_go"] == 3.2
+
+
+def test_modele_pour_tache_routage():
+    from hermes_local.systeme.ressources import modele_pour_tache
+    leger = _snap(ram_go=8, coeurs=2, libre_go=8)
+    r = modele_pour_tache("resume", snap=leger)
+    assert r["modele"] == Config.MODELE_GENERATION_LEGER
+    r = modele_pour_tache("redaction_longue", snap=leger)
+    assert r["modele"] == "qwen3.5:0.8b"  # tâche exigeante -> meilleur modèle machine
+    confort = _snap(ram_go=64, coeurs=16, libre_go=32)
+    r = modele_pour_tache("resume", snap=confort)
+    assert r["modele"] == Config.MODELE_GENERATION_CONFORT  # machine confortable : pas de dégradation
+
+
+def test_draft_pour():
+    from hermes_local.systeme.catalogue_modeles import draft_pour
+    d = draft_pour("qwen3.5:9b")
+    assert d["draft"] == "qwen3.5:0.8b"
+    assert d["modelfile"] == "FROM qwen3.5:9b\nDRAFT qwen3.5:0.8b\n"
+    assert "ollama create" in d["commande"]
+    assert draft_pour("qwen2.5:1.5b-instruct-q4_K_M") is None
+
+
+def test_gpu_vulkan_detecte(monkeypatch):
+    from hermes_local.systeme import ressources as res_mod
+    monkeypatch.delenv("HERMES_VRAM_GO", raising=False)
+
+    def fake_run(cmd, **kw):
+        if cmd[0] in ("nvidia-smi", "rocm-smi"):
+            raise OSError("absent")
+        if cmd[0] == "vulkaninfo":
+            return type("R", (), {"returncode": 0,
+                                  "stdout": "deviceName = Intel(R) UHD Graphics 620\napiVersion = 1.3.0"})()
+        raise OSError("inconnu")
+    monkeypatch.setattr(res_mod.subprocess, "run", fake_run)
+    g = res_mod.gpu_info()
+    assert g["type"] == "vulkan" and "Intel" in g["detail"] and g["vram_go"] is None
+
+
+def test_gpu_windows_cim_detecte(monkeypatch):
+    from hermes_local.systeme import ressources as res_mod
+    monkeypatch.delenv("HERMES_VRAM_GO", raising=False)
+    monkeypatch.setattr(res_mod.os, "name", "nt")
+
+    def fake_run(cmd, **kw):
+        if cmd[0] in ("nvidia-smi", "rocm-smi", "vulkaninfo"):
+            raise OSError("absent")
+        if cmd[0] == "powershell":
+            return type("R", (), {"returncode": 0, "stdout":
+                                  '[{"Name": "Intel UHD Graphics 630", "AdapterRAM": 8000000000}]'})()
+        raise OSError("inconnu")
+    monkeypatch.setattr(res_mod.subprocess, "run", fake_run)
+    g = res_mod.gpu_info()
+    assert g["type"] == "intel_igpu" and g["vram_go"] == 8.0 and "Intel" in g["detail"]
+
+
+def test_ecrire_recommandation_config(tmp_path):
+    from hermes_local.systeme.ressources import ecrire_recommandation_config
+    cl = tmp_path / "config_local.py"
+    cl.write_text("from config import Config\n\n# commentaire\n", encoding="utf-8")
+    p = ecrire_recommandation_config("qwen2.5:1.5b-instruct-q4_K_M", chemin=cl)
+    assert p == cl
+    assert 'Config.MODELE_GENERATION_LEGER = "qwen2.5:1.5b-instruct-q4_K_M"' in cl.read_text(encoding="utf-8")
+    # idempotent : une seconde écriture remplace la ligne sans la dupliquer
+    ecrire_recommandation_config("autre:1b", chemin=cl)
+    txt = cl.read_text(encoding="utf-8")
+    assert txt.count("Config.MODELE_GENERATION_LEGER") == 1
+    assert 'Config.MODELE_GENERATION_LEGER = "autre:1b"' in txt
+    # fichier absent : jamais créé
+    assert ecrire_recommandation_config("x:1b", chemin=tmp_path / "absent.py") is None
+    assert not (tmp_path / "absent.py").exists()
+
+
+def test_basculer_modele_leger_ecrit_config_si_opt_in(monkeypatch, tmp_path):
+    from hermes_local.systeme import ressources as res_mod
+    cl = tmp_path / "config_local.py"
+    cl.write_text("from config import Config\n", encoding="utf-8")
+    monkeypatch.setattr(res_mod.Config, "BASE_DIR", tmp_path)
+    monkeypatch.setattr(res_mod.Config, "AUTO_PILOTE_CONFIG", True)
+    monkeypatch.setattr("hermes_local.core.ia_local.OllamaClient.is_available", lambda self: True)
+    monkeypatch.setattr("hermes_local.core.ia_local.OllamaClient.list_models",
+                        lambda self: [Config.MODELE_GENERATION_LEGER])
+    r = res_mod.basculer_modele_leger()
+    assert r["action"] == "deja_installe" and "config_local.py" in r["message"]
+    assert "Config.MODELE_GENERATION_LEGER" in cl.read_text(encoding="utf-8")
+    # sans l'opt-in : aucune écriture
+    cl.write_text("from config import Config\n", encoding="utf-8")
+    monkeypatch.setattr(res_mod.Config, "AUTO_PILOTE_CONFIG", False)
+    r = res_mod.basculer_modele_leger()
+    assert "config_local.py" not in r["message"]
+    assert "Config.MODELE_GENERATION_LEGER" not in cl.read_text(encoding="utf-8")
+
+
+def test_recommandations_inclut_etat_bench(tmp_path, monkeypatch):
+    monkeypatch.setattr(Config, "BENCH_MODELES_FICHIER", tmp_path / "bench.json")
+    rec = recommandations(_snap(ram_go=32, coeurs=8, libre_go=16))
+    assert rec["bench"]["perime"] is True and rec["bench"]["date"] is None
+    assert any("benchmark" in c.lower() for c in rec["conseils"])

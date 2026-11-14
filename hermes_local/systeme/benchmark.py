@@ -13,6 +13,12 @@ standardisé, température 0 — Ollama renvoie eval_count / eval_duration
 (tokens générés / durée, en nanosecondes) et load_duration. La RAM consommée
 vient de GET /api/ps après génération (taille résidente du modèle).
 
+Chaque modèle est mesuré `Config.BENCH_RUNS` fois (défaut 3) et c'est la
+MÉDIANE des tok/s qui est retenue (robustesse à un run aberrant). Le cache
+est horodaté : `bench_perime()` signale quand il a plus de
+`Config.BENCH_MAX_AGE_JOURS` jours (défaut 7) et un conseil invite alors à
+relancer `cli.py ressources bench`.
+
 Résultats mis en cache dans `Config.BENCH_MODELES_FICHIER` (JSON local,
 horodaté) et utilisés par `catalogue_modeles.meilleur_modele()` : à qualité
 égale, le modèle le plus RAPIDE mesuré gagne (les non-mesurés sont triés
@@ -49,37 +55,52 @@ def _client(host: Optional[str] = None) -> str:
 
 def bench_modele(nom: str, host: Optional[str] = None,
                  max_tokens: int = 128,
-                 timeout: int = 120) -> Optional[Dict[str, Any]]:
-    """Mesure un modèle installé : tok/s, chargement, RAM résidente.
+                 timeout: int = 120,
+                 runs: Optional[int] = None) -> Optional[Dict[str, Any]]:
+    """Mesure un modèle installé : tok/s (médiane de `runs` runs), chargement, RAM.
 
-    Retourne None si le modèle n'est pas installé ou en cas d'erreur.
+    `runs` vaut `Config.BENCH_RUNS` par défaut. Retourne None si le modèle
+    n'est pas installé ou si tous les runs échouent.
     """
-    try:
-        r = requests.post(
-            f"{_client(host)}/api/generate",
-            json={"model": nom, "prompt": PROMPT_REFERENCE,
-                  "stream": False, "options": {"temperature": 0,
-                                               "num_predict": max_tokens}},
-            timeout=timeout,
-        )
-        if r.status_code != 200:
-            return None
-        data = r.json()
-        eval_count = data.get("eval_count") or 0
-        eval_duration = data.get("eval_duration") or 0  # nanosecondes
-        load_duration = data.get("load_duration") or 0
-        if eval_count < 5 or eval_duration <= 0:
-            return None
-        tok_s = round(eval_count / (eval_duration / 1e9), 2)
-        return {
-            "tok_s": tok_s,
-            "tokens": eval_count,
-            "chargement_s": round(load_duration / 1e9, 2),
-            "ram_go": None,  # rempli par _ram_modele si possible
-        }
-    except Exception as e:
-        logger.warning("Benchmark %s : %s", nom, e)
+    runs = max(1, runs if runs else Config.BENCH_RUNS)
+    tok_s_runs: List[float] = []
+    tokens = 0
+    chargement_s: Optional[float] = None
+    for _ in range(runs):
+        try:
+            r = requests.post(
+                f"{_client(host)}/api/generate",
+                json={"model": nom, "prompt": PROMPT_REFERENCE,
+                      "stream": False, "options": {"temperature": 0,
+                                                   "num_predict": max_tokens}},
+                timeout=timeout,
+            )
+            if r.status_code != 200:
+                continue
+            data = r.json()
+            eval_count = data.get("eval_count") or 0
+            eval_duration = data.get("eval_duration") or 0  # nanosecondes
+            load_duration = data.get("load_duration") or 0
+            if eval_count < 5 or eval_duration <= 0:
+                continue
+            if chargement_s is None and load_duration > 0:
+                chargement_s = round(load_duration / 1e9, 2)  # premier chargement (à froid)
+            tok_s_runs.append(eval_count / (eval_duration / 1e9))
+            tokens = eval_count
+        except Exception as e:
+            logger.warning("Benchmark %s : %s", nom, e)
+    if not tok_s_runs:
         return None
+    tok_s_runs.sort()
+    n = len(tok_s_runs)
+    mediane = tok_s_runs[n // 2] if n % 2 else (tok_s_runs[n // 2 - 1] + tok_s_runs[n // 2]) / 2
+    return {
+        "tok_s": round(mediane, 2),
+        "tokens": tokens,
+        "chargement_s": chargement_s if chargement_s is not None else 0.0,
+        "runs": n,
+        "ram_go": None,  # rempli par _ram_modele si possible
+    }
 
 
 def _ram_modele(nom: str, host: Optional[str] = None) -> Optional[float]:
@@ -110,10 +131,13 @@ def charger_bench(chemin: Optional[Path] = None) -> Dict[str, Dict[str, Any]]:
 
 def bench_catalogue(modeles: Optional[List[str]] = None,
                     host: Optional[str] = None,
-                    chemin: Optional[Path] = None) -> Dict[str, Any]:
+                    chemin: Optional[Path] = None,
+                    runs: Optional[int] = None) -> Dict[str, Any]:
     """Benchmarke les modèles de génération installés (ou la liste fournie).
 
-    Écrit le cache local horodaté. Retourne {date, resultats, ignores}.
+    Par défaut, TOUS les modèles de génération installés du catalogue sont
+    mesurés (pas seulement le modèle conseillé). Écrit le cache local
+    horodaté. Retourne {date, resultats, ignores}.
     """
     from hermes_local.core.ia_local import OllamaClient
 
@@ -130,7 +154,8 @@ def bench_catalogue(modeles: Optional[List[str]] = None,
     resultats: Dict[str, Dict[str, Any]] = {}
     ignores: List[str] = []
     for nom in modeles:
-        res = bench_modele(nom, host=host)
+        kwargs = {"runs": runs} if runs else {}
+        res = bench_modele(nom, host=host, **kwargs)
         if res is None:
             ignores.append(nom)
             continue
@@ -148,3 +173,42 @@ def bench_catalogue(modeles: Optional[List[str]] = None,
 def perf_mesuree(nom: str, chemin: Optional[Path] = None) -> float:
     """Tok/s mesuré pour un modèle (0 si non mesuré). Utilisé par le tri."""
     return float(charger_bench(chemin).get(nom, {}).get("tok_s") or 0)
+
+
+def date_cache_bench(chemin: Optional[Path] = None) -> Optional[datetime]:
+    """Date du cache de benchmark (None si absent/illisible)."""
+    cible = Path(chemin) if chemin is not None else Config.BENCH_MODELES_FICHIER
+    try:
+        with open(cible, "r", encoding="utf-8") as f:
+            return datetime.fromisoformat(json.load(f)["date"])
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+
+
+def age_bench_jours(chemin: Optional[Path] = None,
+                    maintenant: Optional[datetime] = None) -> Optional[float]:
+    """Âge du cache de benchmark en jours (None si pas de cache)."""
+    d = date_cache_bench(chemin)
+    if d is None:
+        return None
+    now = maintenant or datetime.now()
+    return round((now - d).total_seconds() / 86400.0, 2)
+
+
+def bench_perime(chemin: Optional[Path] = None,
+                 max_age_jours: Optional[float] = None) -> bool:
+    """True si aucun cache de benchmark ou si son âge dépasse `max_age_jours`."""
+    max_age = Config.BENCH_MAX_AGE_JOURS if max_age_jours is None else max_age_jours
+    age = age_bench_jours(chemin)
+    return age is None or age > max_age
+
+
+def infos_bench(chemin: Optional[Path] = None) -> Dict[str, Any]:
+    """État du cache de benchmark : date, âge en jours, péremption."""
+    d = date_cache_bench(chemin)
+    return {
+        "date": d.isoformat(timespec="seconds") if d else None,
+        "age_jours": age_bench_jours(chemin),
+        "max_age_jours": Config.BENCH_MAX_AGE_JOURS,
+        "perime": bench_perime(chemin),
+    }

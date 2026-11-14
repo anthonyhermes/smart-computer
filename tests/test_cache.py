@@ -84,3 +84,16 @@ def test_cache_fuzzy_prefiltre_longueur(tmp_path):
     cache = IACache(db_path=tmp_path / "c.db")
     cache.set_fuzzy("en-fr", "x" * 1000, "trad long")
     assert cache.get_fuzzy("en-fr", "court", threshold=0.97) is None
+
+
+def test_cache_stats_hits_misses(tmp_path):
+    cache = IACache(db_path=tmp_path / "c.db")
+    cache.get_text("a", "m1")            # miss
+    cache.set_text("a", "x", "m1", "ollama")
+    cache.get_text("a", "m1")            # hit
+    cache.get_embedding("e")             # miss
+    st = cache.stats()
+    assert st["text"] == {"hits": 1, "misses": 1}
+    assert st["embedding"] == {"hits": 0, "misses": 1}
+    assert st["total"]["hits"] == 1 and st["total"]["misses"] == 2
+    assert st["total"]["taux_hit"] == round(1 / 3, 3)

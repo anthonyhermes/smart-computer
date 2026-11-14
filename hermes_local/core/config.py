@@ -169,6 +169,12 @@ class Config:
     # Sous ce seuil de RAM libre (Go), on bascule sur le modèle léger et on
     # réduit la prévisualisation OCR
     RAM_LIBRE_MIN_GO = float(os.environ.get("HERMES_RAM_LIBRE_MIN_GO", "4"))
+    # Marge RAM (Go) réservée à l'OS et aux applications, déduite du budget
+    # alloué à un modèle dans `catalogue_modeles.meilleur_modele()`
+    RAM_HEADROOM_GO = float(os.environ.get("HERMES_RAM_HEADROOM_GO", "1"))
+    # Facteur appliqué à la taille disque d'un modèle pour estimer sa RAM
+    # réelle en cours d'exécution (poids + cache KV + overhead Ollama)
+    RAM_RUNTIME_FACTOR = float(os.environ.get("HERMES_RAM_RUNTIME_FACTOR", "1.3"))
     # Surveillance de la saturation : historique des contrôles (json) et
     # nombre de contrôles consécutifs saturés au-delà duquel la saturation
     # est considérée comme permanente (proposition de modèle plus léger)
@@ -204,12 +210,34 @@ class Config:
         str(BASE_DIR / "bench_modeles.json"),
     ))
     BENCH_TIMEOUT = int(os.environ.get("HERMES_BENCH_TIMEOUT", "120"))
+    # Nombre de runs par modèle lors du benchmark (médiane retenue)
+    BENCH_RUNS = int(os.environ.get("HERMES_BENCH_RUNS", "3"))
+    # Âge maximal (jours) du cache de benchmark avant qu'il soit périmé
+    BENCH_MAX_AGE_JOURS = float(os.environ.get("HERMES_BENCH_MAX_AGE_JOURS", "7"))
     
     # Auto-pilote (opt-in explicite) : sur saturation PERMANENTE confirmée
     # (surveillance_ressources), télécharge le modèle léger conseillé s'il est
     # absent (ollama pull) pour que la bascule automatique (chat --model auto)
     # soit immédiatement effective. Ne supprime jamais rien.
     AUTO_PILOTE = os.environ.get("HERMES_AUTO_PILOTE", "0") == "1"
+    # Auto-pilote, second niveau (opt-in) : écrit aussi la recommandation de
+    # modèle léger dans ~/.hermes_local/config_local.py (ligne
+    # Config.MODELE_GENERATION_LEGER = "...") quand la bascule est effective
+    AUTO_PILOTE_CONFIG = os.environ.get("HERMES_AUTO_PILOTE_CONFIG", "0") == "1"
+    # Modèle "draft" (décodage spéculatif, directive DRAFT du Modelfile Ollama)
+    # par modèle cible : le draft doit être beaucoup plus petit que la cible.
+    # Utilisé par `cli.py ressources modele --draft` (génère le Modelfile +
+    # la commande `ollama create ... -f ...`).
+    DRAFT_MODELS = {
+        "qwen3.5:9b": "qwen3.5:0.8b",
+        "qwen3.5:4b": "qwen3.5:0.8b",
+        "qwen3:14b": "qwen3:1.7b",
+        "qwen3:8b": "qwen3:1.7b",
+        "mistral-small3.2:24b": "mistral:7b",
+        "gpt-oss:20b": "qwen3.5:0.8b",
+        "gemma3:12b": "gemma3:1b",
+        "phi4:14b": "phi4-mini:3.8b",
+    }
     
     # ========================================================================
     # OCR (PDF scannés / images -> texte, 100 % local)

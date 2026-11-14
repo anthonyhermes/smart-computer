@@ -65,6 +65,26 @@ Le système utilise une **chaîne de fallback intelligente** :
 1. **Cache** → Vérifie si l'embedding existe
 2. **Ollama** → Génération via bge-m3 local
 
+## 💻 Machine modeste : le premium partout
+
+La mission du projet : offrir une expérience **premium** (interface Hermes, base de connaissances locale, organisation pro/privé, chiffrement) **même sur du matériel qui ne l'est pas** — gratuitement, en local, sans envoyer de données au cloud (l'escalade vers l'API externe reste un opt-in explicite).
+
+Le système mesure la machine (CPU, RAM, disque, GPU/VRAM) et choisit automatiquement le meilleur modèle local :
+
+| RAM totale | Cœurs | Profil | Modèle conseillé (exemples) |
+|---|---|---|---|
+| < 16 Go | < 4 | `léger` | `qwen3.5:0.8b`, `qwen2.5:1.5b-instruct-q4_K_M` (repli `HERMES_MODELE_GENERATION_LEGER`) |
+| 16–31 Go | ≥ 4 | `standard` | `qwen3.5:2b` / `qwen3.5:4b` |
+| ≥ 32 Go | ≥ 8 | `confort` | `qwen3.5:9b` et au-delà selon le budget |
+| GPU dédié | — | + VRAM | budget porté à 90 % de la VRAM (NVIDIA / AMD / Vulkan / CIM Windows) |
+
+Commandes utiles :
+
+- `python cli.py ressources modele` — modèle conseillé pour CETTE machine (`--json`, `--tache <tâche>` pour le routage léger/lourd, `--draft` pour le décodage spéculatif via Modelfile `DRAFT`)
+- `python cli.py ressources bench` — benchmark réel (tok/s médian de plusieurs runs) de **tous** les modèles de génération installés ; la sélection s'appuie dessus (`--runs N`, `--si-perime`)
+- `python cli.py chat --model auto "..."` — choisit le modèle selon la RAM réellement disponible à l'instant T (bascule sur le modèle léger sous `HERMES_RAM_LIBRE_MIN_GO`)
+- Réglages fins : `HERMES_RAM_HEADROOM_GO` (marge OS déduite du budget, défaut 1 Go), `HERMES_RAM_RUNTIME_FACTOR` (RAM estimée = taille × facteur, défaut 1,3 pour couvrir le cache KV), `HERMES_BENCH_RUNS` (défaut 3), `HERMES_BENCH_MAX_AGE_JOURS` (défaut 7)
+
 ## 🚀 Installation
 
 ### 1. Prérequis

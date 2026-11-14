@@ -339,16 +339,51 @@ def renouveler_catalogue(chemin: Optional[Path] = None,
     }
 
 
+def ram_runtime_estimee(m: Dict[str, Any]) -> float:
+    """RAM estimée en cours d'exécution pour une entrée du catalogue (Go).
+
+    La taille disque ne compte que les poids ; en RAM s'ajoutent le cache KV
+    (qui croît avec le contexte) et le overhead d'Ollama : on applique
+    `Config.RAM_RUNTIME_FACTOR` (défaut 1,3, surchargeable via
+    HERMES_RAM_RUNTIME_FACTOR).
+    """
+    return round(float(m.get("taille_go", 99)) * Config.RAM_RUNTIME_FACTOR, 2)
+
+
+def draft_pour(modele: str) -> Optional[Dict[str, str]]:
+    """Modèle draft conseillé (décodage spéculatif) pour `modele`, si défini.
+
+    Retourne {"cible", "draft", "modelfile", "commande"} — le Modelfile
+    utilise la directive DRAFT d'Ollama (`ollama create <nom> -f Modelfile`),
+    aucun appel API n'est nécessaire. None si pas de draft connu.
+    """
+    draft = Config.DRAFT_MODELS.get(modele)
+    if not draft:
+        return None
+    nom = f"{modele}-spec"
+    modelfile = f"FROM {modele}\nDRAFT {draft}\n"
+    return {
+        "cible": modele,
+        "draft": draft,
+        "nom": nom,
+        "modelfile": modelfile,
+        "commande": f"ollama create {nom} -f Modelfile",
+    }
+
+
 def meilleur_modele(snap: Optional[Dict[str, Any]] = None,
                     role: str = "generation",
                     budget_go: Optional[float] = None,
                     chemin: Optional[Path] = None) -> Dict[str, Any]:
     """Meilleur candidat du catalogue pour ce rôle et cette machine.
 
-    Budget : min(75 % RAM libre, 40 % RAM totale) ; si un GPU dédié avec
-    VRAM est détecté (nvidia-smi/rocm-smi/HERMES_VRAM_GO), le budget monte à
-    max(budget RAM, 90 % VRAM) — un modèle tenant dans la VRAM y sera
-    entièrement accéléré. Apple Silicon (mémoire unifiée) garde le budget RAM.
+    Budget RAM : min(75 % RAM libre, 40 % RAM totale) moins la marge
+    `Config.RAM_HEADROOM_GO` réservée à l'OS (plancher 0,5 Go) ; si un GPU
+    dédié avec VRAM est détecté (nvidia-smi/rocm-smi/vulkaninfo/CIM
+    Windows/HERMES_VRAM_GO), le budget monte à max(budget RAM, 90 % VRAM).
+    Apple Silicon (mémoire unifiée) garde le budget RAM. Un candidat n'est
+    retenu que si sa RAM runtime estimée (taille × Config.RAM_RUNTIME_FACTOR,
+    qui couvre le cache KV en plus des poids) tient dans le budget.
     Tri : qualité décroissante, puis performance MESURÉE localement
     (benchmark.py, tok/s) décroissante — un modèle mesuré rapide bat un
     non-mesuré à qualité égale — puis taille croissante (proxy de réactivité
@@ -369,6 +404,7 @@ def meilleur_modele(snap: Optional[Dict[str, Any]] = None,
             budget_go = totale * 0.4
         else:
             budget_go = 4.0
+        budget_go = max(budget_go - Config.RAM_HEADROOM_GO, 0.5)
         gpu = (snap.get("gpu") if isinstance(snap.get("gpu"), dict) else gpu_info())
         vram = gpu.get("vram_go")
         if vram and gpu.get("type") not in ("cpu", "apple_unifiee"):
@@ -377,14 +413,16 @@ def meilleur_modele(snap: Optional[Dict[str, Any]] = None,
     candidats = [
         m for m in charger_catalogue(chemin)
         if m.get("role") == role and m.get("actif", True)
-        and float(m.get("taille_go", 99)) <= budget_go
+        and ram_runtime_estimee(m) <= budget_go
     ]
     candidats.sort(key=lambda m: (-int(m.get("qualite", 1)),
                                   -perf_mesuree(m["nom"]),
                                   float(m.get("taille_go", 99))))
     if not candidats:
         return {"nom": None, "budget_go": round(budget_go, 1), "alternatives": [],
-                "raison": f"Aucun modèle '{role}' sous {budget_go:.1f} Go dans le catalogue."}
+                "raison": f"Aucun modèle '{role}' ne tient dans le budget RAM estimé "
+                          f"de {budget_go:.1f} Go (taille x {Config.RAM_RUNTIME_FACTOR} "
+                          f"- marge {Config.RAM_HEADROOM_GO} Go) dans le catalogue."}
     meilleur = candidats[0]
     perf = perf_mesuree(meilleur["nom"])
     perf_txt = f"mesuré à {perf} tok/s sur cette machine, " if perf else ""
@@ -395,7 +433,7 @@ def meilleur_modele(snap: Optional[Dict[str, Any]] = None,
         "perf_tok_s": perf or None,
         "raison": (
             f"qualité {meilleur.get('qualite')}/5, "
-            f"{meilleur.get('taille_go')} Go <= budget {budget_go:.1f} Go ; "
+            f"RAM estimée {ram_runtime_estimee(meilleur)} Go <= budget {budget_go:.1f} Go ; "
             + perf_txt
             + (f"alternatives : {', '.join(c['nom'] for c in candidats[1:3])}"
                if len(candidats) > 1 else "seul candidat dans le budget")
