@@ -44,7 +44,7 @@ HERMES_HOME=${HERMES_HOME:-$HOME/.hermes}
 HERMES_BASE_DIR=${HERMES_BASE_DIR:-$HOME/.hermes_local}
 VENV_DIR=${HERMES_VENV_DIR:-$REPO_DIR/.venv}
 OLLAMA_HOST=${OLLAMA_HOST:-http://127.0.0.1:11434}
-MODEL_GEN='qwen2.5:3b-instruct-q4_K_M'
+MODEL_GEN='qwen3.5:2b'
 MODEL_EMB='bge-m3'
 MODEL_VISION='glm-ocr'
 HERMES_INSTALL_SH='https://raw.githubusercontent.com/NousResearch/hermes-agent/main/scripts/install.sh'
@@ -57,7 +57,7 @@ UV_INSTALL_PS1='https://astral.sh/uv/install.ps1'
 # Versions minimales requises par le projet (vérifiées par --check et après installation).
 PY_MIN='3.12'            # venv projet Python 3.12 (conventions du dépôt : pas de syntaxe postérieure)
 UV_MIN='0.4.0'           # uv venv --python 3.12 + uv pip install -r requirements.txt
-OLLAMA_MIN='0.5.0'       # API /api/generate, /api/embed, /api/tags + modèles qwen2.5 / bge-m3
+OLLAMA_MIN='0.5.0'       # API /api/generate, /api/embed, /api/tags + modèles qwen3.5 / bge-m3
 WINDOWS_MIN_BUILD=22000  # Windows 11 (build 22000+)
 
 UV_REPO='astral-sh/uv'
@@ -266,7 +266,7 @@ setup_hermes.sh — lanceur tout-en-un pour Hermes Local
 Télécharge et installe tout ce qui est nécessaire :
   - l'agent Hermes (Nous Research)
   - uv (gestionnaire de paquets Python)
-  - Ollama + les modèles locaux (qwen2.5:3b-instruct-q4_K_M, bge-m3, ...)
+  - Ollama + les modèles locaux (qwen3.5:2b, bge-m3, ...)
   - le venv projet Python 3.12 + requirements.txt
   - les dossiers ~/.hermes_local (espace pro / espace privé)
 Puis accompagne pas à pas le renseignement des clés API dans ~/.hermes/.env.
@@ -632,7 +632,7 @@ description: Méthodologie Hermes Local — priorité au local (cache, Ollama/bg
 
 ## Chaîne de priorité (toujours locale d'abord)
 1. Cache SQLite (~/.hermes_local/cache)
-2. Ollama local — génération `qwen2.5:3b-instruct-q4_K_M`, embeddings `bge-m3`
+2. Ollama local — génération `qwen3.5:2b`, embeddings `bge-m3`
 3. Traduction hors ligne Argos Translate
 4. API Mistral UNIQUEMENT en dernier recours, si MISTRAL_API_KEY est renseignée
 

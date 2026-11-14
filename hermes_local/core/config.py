@@ -140,14 +140,14 @@ class Config:
     
     # Modèles par défaut
     DEFAULT_MODELS = {
-        "generation": "qwen2.5:3b-instruct-q4_K_M",
+        "generation": "qwen3.5:2b",
         "embedding": "bge-m3",
         "vision": "glm-ocr"
     }
     
     # Modèles Ollama requis (install.sh / update.sh / verify.sh s'appuient dessus)
     OLLAMA_MODELS_REQUIRED = [
-        "qwen2.5:3b-instruct-q4_K_M",
+        "qwen3.5:2b",
         "bge-m3",
         "glm-ocr"
     ]

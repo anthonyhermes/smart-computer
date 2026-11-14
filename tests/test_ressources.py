@@ -75,7 +75,7 @@ def test_ram_go_helpers():
 def test_choisir_modele_profil_leger():
     s = _snap(ram_go=8, coeurs=2, libre_go=8)
     assert choisir_modele(snap=s) == Config.MODELE_GENERATION_LEGER
-    assert choisir_modele(prefere="qwen2.5:3b-instruct-q4_K_M", snap=s) == Config.MODELE_GENERATION_LEGER
+    assert choisir_modele(prefere="qwen3.5:2b", snap=s) == Config.MODELE_GENERATION_LEGER
 
 
 def test_choisir_modele_ram_libre_faible():

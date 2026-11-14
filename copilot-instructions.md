@@ -11,7 +11,7 @@
 
 Pipelines IA personnels d'Anthony Palairet avec **fallback automatique** :
 
-- **Génération** : Cache SQLite → Ollama local (qwen2.5) → API Mistral (dernier recours)
+- **Génération** : Cache SQLite → Ollama local (qwen3.5) → API Mistral (dernier recours)
 - **Traduction** : Cache exact SQLite par SHA-256 → réutilisation floue (fuzzy) → Argos Translate local → Ollama local → API Mistral en dernier recours.
 - **Embeddings** : Cache SQLite → Ollama (bge-m3) local
 - **Knowledge Base (RAG)** : ingestion PDF → extraction PyMuPDF → chunks → embedding `bge-m3` → ChromaDB local.
@@ -93,7 +93,7 @@ Options fréquentes de `bulk_translate.py` : `--config`, `--dry-run`, `--simulat
 
 ## Intégrations externes
 
-- **Ollama (local)** : `http://127.0.0.1:11434`, binaire `C:\Users\antho\AppData\Local\Programs\Ollama\ollama.exe` (v0.40.16, nov. 2026). Modèles : `qwen2.5:3b-instruct-q4_K_M` (génération), `glm-ocr` (vision/OCR documents, 0,9B), `bge-m3` (embedding, appelé via API HTTP avec `requests`, **pas** de module Python `ollama`). Le service est souvent arrêté par l'updater : vérifier avec `curl http://127.0.0.1:11434/api/tags`, sinon relancer `ollama.exe serve` en arrière-plan.
+- **Ollama (local)** : `http://127.0.0.1:11434`, binaire `C:\Users\antho\AppData\Local\Programs\Ollama\ollama.exe` (v0.40.16, nov. 2026). Modèles : `qwen3.5:2b` (génération), `glm-ocr` (vision/OCR documents, 0,9B), `bge-m3` (embedding, appelé via API HTTP avec `requests`, **pas** de module Python `ollama`). Le service est souvent arrêté par l'updater : vérifier avec `curl http://127.0.0.1:11434/api/tags`, sinon relancer `ollama.exe serve` en arrière-plan.
 - **API Mistral** : payante, dernier recours uniquement dans la chaîne de fallback. Ne jamais l'appeler en premier.
 - **OmegaT 6.1.1** : intégration prévue des services Mistral ; outil batch séparé : `bulk_translate.py`.
 
@@ -202,7 +202,7 @@ Pour utiliser depuis Hermes :
 from hermes_local.core.hermes_integration import hermes_chat, hermes_translate, hermes_generate
 
 # Chat
-result = hermes_chat(messages, model="qwen2.5:3b-instruct-q4_K_M")
+result = hermes_chat(messages, model="qwen3.5:2b")
 
 # Traduction
 result = hermes_translate(text, from_lang="fr", to_lang="en")

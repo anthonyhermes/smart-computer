@@ -45,7 +45,7 @@ class IAConfig:
     
     # Modèles par défaut
     MODELES = {
-        "generation": "qwen2.5:3b-instruct-q4_K_M",
+        "generation": "qwen3.5:2b",
         "embedding": "bge-m3",
         "vision": "glm-ocr"
     }

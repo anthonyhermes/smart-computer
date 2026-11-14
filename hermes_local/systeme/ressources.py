@@ -216,7 +216,7 @@ def recommandations(snap: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
             f"lourdes ou passer sur {Config.MODELE_GENERATION_LEGER}."
         )
     else:
-        conseils.append("Ressources suffisantes : modèles par défaut utilisables (qwen2.5, bge-m3, glm-ocr).")
+        conseils.append("Ressources suffisantes : modèles par défaut utilisables (qwen3.5, bge-m3, glm-ocr).")
     if disque_libre_go is not None and disque_libre_go < 10:
         conseils.append(f"Disque presque plein ({disque_libre_go} Go libres) : vider ~/.hermes_local (cache, backups) ou déplacer la KB.")
     if psutil is None:

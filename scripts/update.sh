@@ -84,7 +84,7 @@ if command -v ollama > /dev/null 2>&1; then
     echo ""
     MODELS=$(python3 -c "from config import Config; print(' '.join(Config.OLLAMA_MODELS_REQUIRED))" 2>/dev/null)
     if [ -z "$MODELS" ]; then
-        MODELS="qwen2.5:3b-instruct-q4_K_M bge-m3 glm-ocr"
+        MODELS="qwen3.5:2b bge-m3 glm-ocr"
     fi
     for model in $MODELS; do
         if [ "$MODE" = "apply" ]; then

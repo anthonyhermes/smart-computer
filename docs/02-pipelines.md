@@ -7,7 +7,7 @@ Toutes les chaînes commencent par le **cache SQLite** (clé SHA-256 du contenu,
 `ia_local.py:556` (`IAManager.chat`) :
 
 ```
-Cache SQLite (SHA-256 des messages) -> Ollama local (qwen2.5:3b-instruct-q4_K_M) -> API Mistral (dernier recours)
+Cache SQLite (SHA-256 des messages) -> Ollama local (qwen3.5:2b) -> API Mistral (dernier recours)
 ```
 
 Source retournée : `cache`, `ollama` ou `mistral`.
