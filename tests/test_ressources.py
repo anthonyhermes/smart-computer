@@ -169,3 +169,50 @@ def test_recommandations_propose_modele_leger_si_saturation_permanente(tmp_path,
 def test_recommandations_inclut_saturation():
     rec = recommandations(_snap(ram_go=32, coeurs=8, libre_go=16))
     assert {"sature", "consecutifs", "permanente"} <= set(rec["saturation"])
+
+
+def test_scheduler_surveillance_notifie_une_fois_par_episode(tmp_path, monkeypatch):
+    from datetime import datetime, timedelta
+
+    from hermes_local.espaces.scheduler import Scheduler
+    from hermes_local.systeme import ressources as res_mod
+
+    sature = {"sature": True, "consecutifs": 5,
+              "seuil_consecutifs": Config.SATURATION_CONSECUTIFS_MIN, "permanente": True}
+    ok = {"sature": False, "consecutifs": 0,
+          "seuil_consecutifs": Config.SATURATION_CONSECUTIFS_MIN, "permanente": False}
+    etat = {"sat": sature}
+    monkeypatch.setattr(res_mod, "saturation_persistante", lambda: etat["sat"])
+
+    sched = Scheduler(jobs_file=tmp_path / "jobs.json")
+    sched.add_recurrent("horaire", "surveillance_ressources", {})
+    t0 = datetime(2026, 1, 1, 10, 0, 0)
+    # premier contrôle : saturation permanente -> notification
+    notifs = sched.run_due(now=t0)
+    assert len(notifs) == 1 and "Saturation permanente" in notifs[0]["titre"]
+    assert Config.MODELE_GENERATION_LEGER in notifs[0]["message"]
+    # contrôle suivant (t0+1h) : épisode déjà notifié, pas de nouvelle notification
+    assert sched.run_due(now=t0 + timedelta(hours=1)) == []
+    # retour à la normale : drapeau réarmé
+    etat["sat"] = ok
+    assert sched.run_due(now=t0 + timedelta(hours=2)) == []
+    # nouvel épisode de saturation permanente -> nouvelle notification
+    etat["sat"] = sature
+    notifs = sched.run_due(now=t0 + timedelta(hours=3))
+    assert len(notifs) == 1
+
+
+def test_scheduler_frequence_horaire(tmp_path):
+    from datetime import datetime, timedelta
+
+    from hermes_local.espaces.scheduler import Scheduler
+
+    sched = Scheduler(jobs_file=tmp_path / "jobs.json")
+    job = sched.add_recurrent("horaire", "surveillance_ressources", {})
+    assert job["frequence"] == "horaire"
+    now = datetime.now()
+    sched.run_due(now=now)
+    # pas avant une heure
+    assert sched.run_due(now=now + timedelta(minutes=30)) == []
+    # après une heure : contrôle exécuté (aucune notification si pas saturé)
+    assert sched.run_due(now=now + timedelta(hours=1, minutes=1)) == []

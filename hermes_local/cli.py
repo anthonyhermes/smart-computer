@@ -77,6 +77,22 @@ def cmd_ressources(args) -> int:
     return 0
 
 
+def cmd_ressources_surveiller(args) -> int:
+    """Planifie la surveillance horaire des ressources dans le scheduler (jobs
+    JSON, exécution in-process au `scheduler run` — aucun script écrit)."""
+    from hermes_local.espaces.scheduler import Scheduler
+    try:
+        job = Scheduler(jobs_file=getattr(args, "db", None)).add_recurrent(
+            args.frequence, "surveillance_ressources", {})
+    except Exception as e:
+        print(f"Erreur : {e}", file=sys.stderr)
+        return 1
+    print(f"\u2713 Job récurrent [{job['id']}] {job['frequence']} \u2192 surveillance_ressources")
+    print("  Exécuté à chaque `cli.py scheduler run` (cron/tâche planifiée) ;")
+    print("  notifie une fois par épisode de saturation permanente (voir `scheduler notifs`).")
+    return 0
+
+
 def cmd_init(args) -> int:
     from hermes_local.espaces.espaces import arborescence, creer_structure
     crees = creer_structure(dry_run=args.dry_run)
@@ -1739,6 +1755,11 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("ressources", help="Ressources machine (CPU, RAM, disque) et recommandations d'utilisation")
     p.add_argument("--json", action="store_true")
     p.set_defaults(func=cmd_ressources)
+    r_sub = p.add_subparsers(title="surveillance")
+    p_surv = r_sub.add_parser("surveiller", help="Planifier la surveillance récurrente des ressources (saturation permanente -> notification modèle léger)")
+    p_surv.add_argument("--frequence", choices=["horaire", "quotidien", "hebdomadaire"], default="horaire")
+    p_surv.add_argument("--db")
+    p_surv.set_defaults(func=cmd_ressources_surveiller)
 
     p = sub.add_parser("init", help="Créer l'arborescence des espaces pro/privé sous ~/.hermes_local")
     p.add_argument("--dry-run", action="store_true", help="Afficher sans rien créer")
@@ -1992,9 +2013,9 @@ def build_parser() -> argparse.ArgumentParser:
     sc_rappel.add_argument("message")
     sc_rappel.add_argument("--db")
     sc_rappel.set_defaults(func=cmd_scheduler_add_rappel)
-    sc_rec = sc_sub.add_parser("add-recurrent", help="Job récurrent (quotidien/hebdomadaire)")
-    sc_rec.add_argument("frequence", choices=["quotidien", "hebdomadaire"])
-    sc_rec.add_argument("action", choices=["rapport_journalier", "ingest_dossier", "backup", "veille"])
+    sc_rec = sc_sub.add_parser("add-recurrent", help="Job récurrent (horaire/quotidien/hebdomadaire)")
+    sc_rec.add_argument("frequence", choices=["horaire", "quotidien", "hebdomadaire"])
+    sc_rec.add_argument("action", choices=["rapport_journalier", "ingest_dossier", "backup", "veille", "surveillance_ressources"])
     sc_rec.add_argument("--params", help="JSON, ex: {\"dossier\": \"~/Documents\"}")
     sc_rec.add_argument("--db")
     sc_rec.set_defaults(func=cmd_scheduler_add_recurrent)

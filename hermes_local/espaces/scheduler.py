@@ -3,11 +3,16 @@ Planificateur local (Hermes Local).
 
 Jobs stockés en JSON local (Config.SCHEDULER_FILE) :
     - "rappel"    : notification à une date/heure donnée
-    - "recurrent" : action répétée (quotidien / hebdomadaire)
-                    actions : "rapport_journalier", "ingest_dossier", "backup", "veille"
+    - "recurrent" : action répétée (horaire / quotidien / hebdomadaire)
+                    actions : "rapport_journalier", "ingest_dossier", "backup", "veille",
+                              "surveillance_ressources"
                     (veille : params {"cible": "all"|"sources"|<sujet_id>, "types"?,
                      "max"?, "telecharger"?, "resumer"?, "kb_collection"?} — exécutée
                      in-process via le module veille, aucun script écrit)
+                    (surveillance_ressources : contrôle de saturation machine via
+                     hermes_local.systeme.ressources.saturation_persistante() ;
+                     notifie une seule fois par épisode quand la saturation devient
+                     permanente, en proposant le modèle léger)
     - "echeances" : vérifie les échéances des tâches à venir
 
 `run_due()` exécute les jobs arrivés à échéance et écrit les notifications
@@ -31,7 +36,8 @@ logger = logging.getLogger(__name__)
 DEFAULT_FILE = Config.SCHEDULER_FILE
 DEFAULT_NOTIFICATIONS = Config.NOTIFICATIONS_FILE
 
-ACTIONS_RECURRENTES = {"rapport_journalier", "ingest_dossier", "backup", "veille"}
+ACTIONS_RECURRENTES = {"rapport_journalier", "ingest_dossier", "backup", "veille", "surveillance_ressources"}
+FREQUENCES_RECURRENTES = {"horaire", "quotidien", "hebdomadaire"}
 TYPES_JOB = {"rappel", "recurrent", "echeances"}
 
 
@@ -95,8 +101,8 @@ class Scheduler:
 
     def add_recurrent(self, frequence: str, action: str,
                       params: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
-        """Job récurrent : frequence 'quotidien' ou 'hebdomadaire'."""
-        if frequence not in ("quotidien", "hebdomadaire"):
+        """Job récurrent : fréquence 'horaire', 'quotidien' ou 'hebdomadaire'."""
+        if frequence not in FREQUENCES_RECURRENTES:
             raise SchedulerError(f"Fréquence inconnue : {frequence}")
         if action not in ACTIONS_RECURRENTES:
             raise SchedulerError(f"Action inconnue : {action} (voir {sorted(ACTIONS_RECURRENTES)})")
@@ -206,6 +212,36 @@ class Scheduler:
             return self._notifier("Sauvegarde", f"{res['fichiers']} fichier(s) sauvegardé(s) dans {res['dossier']}")
         if action == "veille":
             return self._exec_veille(params)
+        if action == "surveillance_ressources":
+            return self._exec_surveillance_ressources(job, params)
+        return None
+
+    def _exec_surveillance_ressources(self, job: Dict[str, Any],
+                                      params: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+        """Action récurrente 'surveillance_ressources' : contrôle de saturation.
+
+        Mesure réelle (historisée), notifie une seule fois par épisode quand la
+        saturation devient permanente, en proposant le modèle léger ; le drapeau
+        est réarmé dès qu'un contrôle n'est plus saturé.
+        """
+        from hermes_local.systeme.ressources import saturation_persistante
+        try:
+            sat = saturation_persistante()
+        except Exception as e:
+            logger.warning("Surveillance ressources : %s", e)
+            return None
+        if not sat["sature"]:
+            params["permanence_notifiee"] = False
+            return None
+        if sat["permanente"] and not params.get("permanence_notifiee"):
+            params["permanence_notifiee"] = True
+            leger = Config.MODELE_GENERATION_LEGER
+            return self._notifier(
+                "Saturation permanente",
+                f"{sat['consecutifs']} contrôles consécutifs saturés (profil léger ou "
+                f"RAM libre < {Config.RAM_LIBRE_MIN_GO} Go). Passer durablement sur le "
+                f"modèle léger {leger} : ollama pull {leger} si absent, puis "
+                f"export HERMES_MODELE_GENERATION_LEGER={leger} (ou `chat --model auto`).")
         return None
 
     def _exec_veille(self, params: Dict[str, Any]) -> Optional[Dict[str, Any]]:
@@ -281,6 +317,8 @@ class Scheduler:
                 dernier = datetime.fromisoformat(derniere) if derniere else None
                 du = False
                 if dernier is None:
+                    du = True
+                elif job["frequence"] == "horaire" and (now - dernier) >= timedelta(hours=1):
                     du = True
                 elif job["frequence"] == "quotidien" and dernier.date() < now.date():
                     du = True
