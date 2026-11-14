@@ -23,7 +23,7 @@ Deux systèmes coexistent :
 | `orchestrator.py` + `dispatch.py` : surveillance de dossiers, inbox central `C:/ia_runtime/00_lourd/inbox`, `routes.json`, déplacements `copy2`+SHA-256+`unlink` | Pas d'équivalent (hors périmètre du dépôt) |
 | `finance/` (`cash_flow_import.py`, `finance_ledger.py`, `finance_dashboard.py`, `finance.db`) | Pas d'équivalent ; côté dépôt, l'espace pro = documents/traduction/analyse (`cli.py analyse`, `examples/professionnel/`) |
 | `vision_extract.py` (VLM `qwen2.5vl:3b`), `voice/process_inbox.py` (faster-whisper) | Modèle vision déclaré (`Config.DEFAULT_MODELS["vision"]`) mais pas de pipeline vision/voice dans le dépôt |
-| Ollama `127.0.0.1:11434` (`qwen2.5:3b-instruct-q4_K_M`, `bge-m3`, `qwen2.5vl:3b`), appels HTTP `requests` | Identique : `Config.OLLAMA_HOST`, `Config.OLLAMA_MODELS_REQUIRED`, `OllamaClient` (`ia_local.py:199`) |
+| Ollama `127.0.0.1:11434` (`qwen3.5:2b`, `bge-m3`, `qwen2.5vl:3b`), appels HTTP `requests` | Identique : `Config.OLLAMA_HOST`, `Config.OLLAMA_MODELS_REQUIRED`, `OllamaClient` (`ia_local.py:199`) |
 | API Mistral = dernier recours payant | Identique : `MistralAPIClient` (`ia_local.py:477`), activé seulement si `MISTRAL_API_KEY` |
 | OmegaT 6.1.1 (CAT GUI) | Hors périmètre code |
 

@@ -140,14 +140,14 @@ class Config:
     
     # Modèles par défaut
     DEFAULT_MODELS = {
-        "generation": "qwen2.5:3b-instruct-q4_K_M",
+        "generation": "qwen3.5:2b",
         "embedding": "bge-m3",
         "vision": "glm-ocr"
     }
     
     # Modèles Ollama requis (install.sh / update.sh / verify.sh s'appuient dessus)
     OLLAMA_MODELS_REQUIRED = [
-        "qwen2.5:3b-instruct-q4_K_M",
+        "qwen3.5:2b",
         "bge-m3",
         "glm-ocr"
     ]
@@ -164,9 +164,52 @@ class Config:
     # Modèle de génération suggéré sur machine légère (à installer si besoin :
     # ollama pull <modele>) quand le profil est "léger" ou la RAM libre faible
     MODELE_GENERATION_LEGER = os.environ.get("HERMES_MODELE_GENERATION_LEGER", "qwen2.5:1.5b-instruct-q4_K_M")
+    # Modèle de génération conseillé sur machine "confort" (32 Go+ / 8 coeurs+)
+    MODELE_GENERATION_CONFORT = os.environ.get("HERMES_MODELE_GENERATION_CONFORT", "qwen3.5:9b")
     # Sous ce seuil de RAM libre (Go), on bascule sur le modèle léger et on
     # réduit la prévisualisation OCR
     RAM_LIBRE_MIN_GO = float(os.environ.get("HERMES_RAM_LIBRE_MIN_GO", "4"))
+    # Surveillance de la saturation : historique des contrôles (json) et
+    # nombre de contrôles consécutifs saturés au-delà duquel la saturation
+    # est considérée comme permanente (proposition de modèle plus léger)
+    SATURATION_HISTOIRE_FICHIER = Path(os.environ.get(
+        "HERMES_SATURATION_HISTOIRE",
+        str(BASE_DIR / "ressources_saturation.json"),
+    ))
+    SATURATION_HISTOIRE_MAX = int(os.environ.get("HERMES_SATURATION_HISTOIRE_MAX", "20"))
+    SATURATION_CONSECUTIFS_MIN = int(os.environ.get("HERMES_SATURATION_CONSECUTIFS_MIN", "5"))
+    
+    # Catalogue vivant des modèles Ollama (catalogue_modeles.py) : cache local
+    # actualisé via `cli.py ressources catalogue --actualiser` (registre Ollama)
+    CATALOGUE_MODELES_FICHIER = Path(os.environ.get(
+        "HERMES_CATALOGUE_MODELES",
+        str(BASE_DIR / "catalogue_modeles.json"),
+    ))
+    # Familles dont les nouvelles versions sont découvertes automatiquement
+    # au renouvellement du catalogue (préfixes : 'qwen' couvre qwen3, qwen3.5,
+    # qwen10... ; liste CSV surchargeable via HERMES_CATALOGUE_FAMILLES)
+    CATALOGUE_FAMILLES_SUIVIES = [
+        f.strip() for f in os.environ.get(
+            "HERMES_CATALOGUE_FAMILLES",
+            "qwen, mistral, llama, gemma, phi, deepseek, gpt-oss, glm",
+        ).split(",") if f.strip()
+    ]
+    # Taille maximale (Go) des modèles ajoutés par la découverte automatique :
+    # au-delà, inutile pour une machine personnelle (671b, 480b... exclus)
+    CATALOGUE_TAILLE_MAX_GO = float(os.environ.get("HERMES_CATALOGUE_TAILLE_MAX", "20"))
+    
+    # Benchmark local réel des modèles installés (benchmark.py) : cache horodaté
+    BENCH_MODELES_FICHIER = Path(os.environ.get(
+        "HERMES_BENCH_MODELES",
+        str(BASE_DIR / "bench_modeles.json"),
+    ))
+    BENCH_TIMEOUT = int(os.environ.get("HERMES_BENCH_TIMEOUT", "120"))
+    
+    # Auto-pilote (opt-in explicite) : sur saturation PERMANENTE confirmée
+    # (surveillance_ressources), télécharge le modèle léger conseillé s'il est
+    # absent (ollama pull) pour que la bascule automatique (chat --model auto)
+    # soit immédiatement effective. Ne supprime jamais rien.
+    AUTO_PILOTE = os.environ.get("HERMES_AUTO_PILOTE", "0") == "1"
     
     # ========================================================================
     # OCR (PDF scannés / images -> texte, 100 % local)

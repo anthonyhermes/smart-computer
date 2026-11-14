@@ -87,7 +87,7 @@ echo ""
 
 # Vérifier les modèles requis (liste centralisée dans hermes_local/core/config.py)
 echo "Vérification des modèles Ollama..."
-REQUIRED_MODELS=$($PYTHON -c "from config import Config; print(' '.join(Config.OLLAMA_MODELS_REQUIRED))" 2>/dev/null || echo "qwen2.5:3b-instruct-q4_K_M bge-m3 glm-ocr")
+REQUIRED_MODELS=$($PYTHON -c "from config import Config; print(' '.join(Config.OLLAMA_MODELS_REQUIRED))" 2>/dev/null || echo "qwen3.5:2b bge-m3 glm-ocr")
 MISSING_MODELS=0
 for model in $REQUIRED_MODELS; do
     # L'API Ollama renvoie du JSON compact ("name":"...") : autoriser l'espace éventuel

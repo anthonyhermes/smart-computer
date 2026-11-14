@@ -52,7 +52,7 @@ Le système utilise une **chaîne de fallback intelligente** :
 
 ### Pour la génération de texte :
 1. **Cache** → Vérifie si la réponse est déjà en cache (SHA-256 du prompt)
-2. **Ollama** → Utilise les modèles locaux (qwen2.5, etc.)
+2. **Ollama** → Utilise les modèles locaux (qwen3.5, etc.)
 3. **API Mistral** → Dernier recours, **uniquement si opt-in explicite** (`HERMES_ALLOW_API_FALLBACK=1` + clé configurée). Désactivé par défaut : aucune donnée ne quitte la machine sans votre accord.
 
 ### Pour la traduction :
@@ -79,7 +79,7 @@ Le système utilise une **chaîne de fallback intelligente** :
 #### Lanceur tout-en-un (recommandé)
 
 Un seul exécutable télécharge tout ce qui est nécessaire — agent **Hermes** (Nous), **uv**,
-**Ollama** + modèles (`qwen2.5:3b-instruct-q4_K_M`, `bge-m3`), venv Python 3.12 + dépendances,
+**Ollama** + modèles (`bge-m3` et le modèle de génération adapté à la machine — profil léger/standard/confort, voir `cli.py ressources modele`), venv Python 3.12 + dépendances,
 dossiers espace pro/privé — puis vous accompagne **pas à pas** pour renseigner les clés API
 dans `~/.hermes/.env` (saisie masquée, fichier en `chmod 600`, valeurs jamais affichées) :
 
@@ -133,7 +133,7 @@ rester dans le dossier du dépôt, dans `scripts/windows`, à côté de `setup_h
   (chaîne local-first : cache → Ollama/`bge-m3` → Argos → API Mistral en dernier recours,
   commandes des pipelines, espaces pro/privé)
 - arborescence `~/.hermes_local` complète (cache, logs, kb, `tri/input`, `espace_pro`, `espace_prive` dont `verrouille/` en 700) + `config_local.py`
-- serveur Ollama démarré en arrière-plan si besoin, modèles téléchargés (`bge-m3`, `qwen2.5...`)
+- serveur Ollama démarré en arrière-plan si besoin, modèles téléchargés (`bge-m3`, `qwen3.5...`)
 - clés API guidées pas à pas dans `~/.hermes/.env` (`chmod 600`, saisie masquée) + `./.env`
 - en option : exécution de `./scripts/verify.sh` en fin d'installation
 
@@ -170,7 +170,7 @@ curl -fsSL https://ollama.com/install.sh | sh
 ollama serve
 
 # Télécharger les modèles nécessaires
-ollama pull qwen2.5:3b-instruct-q4_K_M  # Pour la génération
+ollama pull qwen3.5:2b  # Pour la génération
 ollama pull bge-m3                     # Pour les embeddings
 ollama pull glm-ocr                    # Pour la vision / OCR de documents (0,9B, spécialisé)
 ```
@@ -590,7 +590,7 @@ config = TaskConfig(
     task_type=TaskType.GENERATION,
     name="ma_tache",
     priority=TaskPriority.HIGH,
-    model="qwen2.5:3b-instruct-q4_K_M",
+    model="qwen3.5:2b",
     temperature=0.7
 )
 
@@ -899,7 +899,7 @@ status = bridge.get_status()
 print(status)
 # {
 #     'services': {
-#         'ollama': {'available': True, 'models': ['qwen2.5:3b', ...]},
+#         'ollama': {'available': True, 'models': ['qwen3.5:2b', ...]},
 #         'argos': {'available': True},
 #         'mistral': {'available': False}
 #     },

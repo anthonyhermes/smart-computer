@@ -18,10 +18,16 @@ Exposition CLI : `python cli.py ressources [--json]` et section "machine" dans
 `choisir_modele()`.
 """
 
+import json
 import os
 import platform
 import shutil
-from typing import Any, Dict, Optional
+import subprocess
+import time
+from pathlib import Path
+from typing import Any, Dict, List, Optional
+
+_MESURE_REELLE = object()  # sentinelle : snap non fourni -> mesure réelle
 
 from hermes_local.core.config import Config
 
@@ -136,6 +142,53 @@ def disque_info(chemin: Optional[str] = None) -> Dict[str, Any]:
     }
 
 
+def gpu_info() -> Dict[str, Any]:
+    """Détection GPU/VRAM (best-effort, stdlib uniquement).
+
+    - NVIDIA : `nvidia-smi --query-gpu=memory.total` (VRAM dédiée, Mo)
+    - AMD ROCm : `rocm-smi --showmeminfo vram` (octets)
+    - Apple Silicon : mémoire unifiée (VRAM = RAM, accélération Metal auto)
+    - sinon : CPU seul ("type": "cpu", vram_go None)
+
+    Retourne {"type", "vram_go", "detail"}. HERMES_VRAM_GO (Go) force la
+    valeur — utile pour les GPU exotiques.
+    """
+    force = os.environ.get("HERMES_VRAM_GO")
+    if force:
+        try:
+            return {"type": "env", "vram_go": float(force), "detail": "HERMES_VRAM_GO"}
+        except ValueError:
+            pass
+    try:
+        out = subprocess.run(
+            ["nvidia-smi", "--query-gpu=memory.total", "--format=csv,noheader,nounits"],
+            capture_output=True, text=True, timeout=10)
+        if out.returncode == 0 and out.stdout.strip():
+            mo = [int(x) for x in out.stdout.split() if x.strip().isdigit()]
+            if mo:
+                return {"type": "nvidia", "vram_go": round(max(mo) / 1024, 1),
+                        "detail": f"NVIDIA, {len(mo)} GPU"}
+    except (OSError, subprocess.TimeoutExpired):
+        pass
+    try:
+        out = subprocess.run(["rocm-smi", "--showmeminfo", "vram"],
+                             capture_output=True, text=True, timeout=10)
+        if out.returncode == 0:
+            import re as _re
+            octets = [int(m) for m in _re.findall(r"(\d{9,})", out.stdout)]
+            if octets:
+                return {"type": "amd", "vram_go": round(max(octets) / 1e9, 1),
+                        "detail": "AMD ROCm"}
+    except (OSError, subprocess.TimeoutExpired):
+        pass
+    if platform.system() == "Darwin" and platform.machine() == "arm64":
+        ram = ram_info() or {}
+        totale = _go(ram.get("total_octets"))
+        return {"type": "apple_unifiee", "vram_go": totale,
+                "detail": "Apple Silicon, mémoire unifiée (Metal)"}
+    return {"type": "cpu", "vram_go": None, "detail": "Pas de GPU détecté"}
+
+
 def snapshot() -> Dict[str, Any]:
     """Instantané complet des ressources machine."""
     return {
@@ -143,6 +196,7 @@ def snapshot() -> Dict[str, Any]:
         "cpu": cpu_info(),
         "ram": ram_info(),
         "disque": disque_info(),
+        "gpu": gpu_info(),
         "psutil": psutil is not None,
     }
 
@@ -176,23 +230,189 @@ def profil_machine(snap: Optional[Dict[str, Any]] = None) -> str:
     return "standard" if coeurs >= Config.PROFIL_STANDARD_CPU else "leger"
 
 
+def _sature(snap: Dict[str, Any]) -> bool:
+    """Saturation instantanée : profil "léger" ou RAM libre sous le seuil.
+
+    Même règle que `choisir_modele()` pour rester cohérent.
+    """
+    libre = ram_libre_go(snap)
+    return profil_machine(snap) == "leger" or (libre is not None and libre < Config.RAM_LIBRE_MIN_GO)
+
+
+def _lire_histoire(chemin: Path) -> List[Dict[str, Any]]:
+    try:
+        with open(chemin, "r", encoding="utf-8") as f:
+            data = json.load(f)
+        entrees = data.get("entrees", []) if isinstance(data, dict) else []
+        return [e for e in entrees if isinstance(e, dict) and "sature" in e]
+    except (OSError, ValueError):
+        return []
+
+
+def _ecrire_histoire(chemin: Path, entrees: List[Dict[str, Any]]) -> None:
+    try:
+        chemin.parent.mkdir(parents=True, exist_ok=True)
+        with open(chemin, "w", encoding="utf-8") as f:
+            json.dump({"entrees": entrees[-Config.SATURATION_HISTOIRE_MAX:]}, f)
+    except OSError:
+        pass
+
+
+def basculer_modele_leger(host: Optional[str] = None) -> Dict[str, Any]:
+    """Auto-pilote (Config.AUTO_PILOTE, opt-in) : rend la bascule EFFECTIVE.
+
+    Sur saturation permanente, `chat --model auto` utilise déjà le modèle
+    léger — mais seulement s'il est installé. Cette fonction télécharge le
+    modèle léger conseillé (`Config.MODELE_GENERATION_LEGER`) via l'API locale
+    d'Ollama (POST /api/pull) s'il est absent, pour que la bascule soit
+    immédiate. Ne supprime jamais rien ; échec non bloquant.
+    """
+    import requests
+
+    from hermes_local.core.ia_local import OllamaClient
+
+    leger = Config.MODELE_GENERATION_LEGER
+    client = OllamaClient(host=host or Config.OLLAMA_HOST)
+    if not client.is_available():
+        return {"action": None,
+                "message": f"Ollama injoignable — bascule reportée (ollama pull {leger} à relancer)."}
+    if leger in client.list_models():
+        return {"action": "deja_installe",
+                "message": f"{leger} déjà installé : bascule automatique effective (chat --model auto)."}
+    try:
+        r = requests.post(f"{client.host}/api/pull",
+                          json={"name": leger, "stream": False}, timeout=600)
+        if r.status_code == 200 and r.json().get("status") in ("success", None):
+            return {"action": "installe",
+                    "message": f"{leger} téléchargé : bascule automatique effective (chat --model auto)."}
+        return {"action": None,
+                "message": f"Échec du téléchargement de {leger} ({r.status_code}) — ollama pull {leger} manuellement."}
+    except Exception as e:
+        return {"action": None,
+                "message": f"Échec du téléchargement de {leger} ({e}) — ollama pull {leger} manuellement."}
+
+
+def saturation_persistante(
+    snap: Any = _MESURE_REELLE,
+    chemin: Optional[Path] = None,
+    enregistrer: Optional[bool] = None,
+) -> Dict[str, Any]:
+    """Saturation maintenue : historise les contrôles et compte les saturations consécutives.
+
+    Un contrôle est "saturé" si le profil est léger ou la RAM libre sous
+    `Config.RAM_LIBRE_MIN_GO`. La saturation est "permanente" quand les
+    `Config.SATURATION_CONSECUTIFS_MIN` derniers contrôles enregistrés sont
+    tous saturés. Par défaut, seules les mesures réelles (sans `snap` fourni)
+    sont historisées, pour ne pas polluer l'historique avec des snapshots
+    fictifs (tests) ; passer `enregistrer=True/False` pour forcer.
+    """
+    mesure_reelle = snap is _MESURE_REELLE
+    snap = snapshot() if mesure_reelle else snap
+    cible = Path(chemin) if chemin is not None else Config.SATURATION_HISTOIRE_FICHIER
+    if enregistrer is None:
+        enregistrer = mesure_reelle
+    sature = _sature(snap)
+    entrees = _lire_histoire(cible)
+    if enregistrer:
+        entrees.append({"ts": time.time(), "sature": sature})
+        entrees = entrees[-Config.SATURATION_HISTOIRE_MAX:]
+        _ecrire_histoire(cible, entrees)
+    consecutifs = 0
+    for e in reversed(entrees):
+        if e.get("sature"):
+            consecutifs += 1
+        else:
+            break
+    return {
+        "sature": sature,
+        "consecutifs": consecutifs,
+        "seuil_consecutifs": Config.SATURATION_CONSECUTIFS_MIN,
+        "permanente": sature and consecutifs >= Config.SATURATION_CONSECUTIFS_MIN,
+    }
+
+
 def choisir_modele(prefere: Optional[str] = None, snap: Optional[Dict[str, Any]] = None) -> str:
     """Modèle de génération adapté à la machine.
 
-    Profil "léger" ou RAM libre < Config.RAM_LIBRE_MIN_GO -> modèle léger
-    (Config.MODELE_GENERATION_LEGER) ; sinon `prefere` s'il est fourni, sinon
-    le modèle de génération par défaut.
+    RAM libre < Config.RAM_LIBRE_MIN_GO -> repli immédiat sur le modèle léger
+    (Config.MODELE_GENERATION_LEGER, sous pression) ; sinon `prefere` s'il est
+    fourni, sinon le meilleur modèle du catalogue vivant (cohérent avec
+    `modele_conseille()` / `cli.py ressources modele`).
     """
     snap = snap if snap is not None else snapshot()
     libre = ram_libre_go(snap)
-    if profil_machine(snap) == "leger" or (libre is not None and libre < Config.RAM_LIBRE_MIN_GO):
+    if libre is not None and libre < Config.RAM_LIBRE_MIN_GO:
         return Config.MODELE_GENERATION_LEGER
-    return prefere or Config.DEFAULT_MODELS["generation"]
+    conseille = modele_conseille(snap=snap)
+    return prefere or conseille["modele"]
 
 
-def recommandations(snap: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
-    """Recommandations d'utilisation déduites des ressources mesurées."""
+def modele_conseille(snap: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    """Modèle de génération conseillé selon le profil machine (léger/standard/confort).
+
+    Ordre de priorité :
+    1. Surcharge explicite par env selon le profil mesuré :
+       - leger    -> HERMES_MODELE_GENERATION_LEGER
+       - confort  -> HERMES_MODELE_GENERATION_CONFORT
+       (si la variable est définie, elle gagne)
+    2. Catalogue vivant (catalogue_modeles.meilleur_modele) : meilleur candidat
+       qui rentre dans le budget RAM, trié par qualité puis légèreté —
+       rafraîchissable via `cli.py ressources catalogue --actualiser`.
+    3. Repli statique : MODELE_GENERATION_LEGER / _CONFORT / défaut du projet.
+
+    Utilisé par `choisir_modele()` (`chat --model auto`), `recommandations()`
+    et l'installateur (`setup_hermes.sh` télécharge le modèle conseillé plutôt
+    qu'une valeur figée).
+    """
     snap = snap if snap is not None else snapshot()
+    profil = profil_machine(snap)
+    cle_env = {
+        "leger": "HERMES_MODELE_GENERATION_LEGER",
+        "confort": "HERMES_MODELE_GENERATION_CONFORT",
+    }.get(profil)
+    if cle_env and os.environ.get(cle_env):
+        modele = os.environ[cle_env]
+        source = "surcharge env"
+        catalogue: Optional[Dict[str, Any]] = None
+    else:
+        catalogue = None
+        try:
+            from hermes_local.systeme.catalogue_modeles import meilleur_modele
+            catalogue = meilleur_modele(snap=snap)
+        except Exception:
+            catalogue = None
+        if catalogue and catalogue.get("nom"):
+            modele = catalogue["nom"]
+            source = "catalogue vivant"
+        elif profil == "leger":
+            modele, source = Config.MODELE_GENERATION_LEGER, "repli config"
+        elif profil == "confort":
+            modele, source = Config.MODELE_GENERATION_CONFORT, "repli config"
+        else:
+            modele, source = Config.DEFAULT_MODELS["generation"], "repli config"
+    resultat = {
+        "profil": profil,
+        "modele": modele,
+        "cle_env": cle_env or "HERMES_MODELE_GENERATION_LEGER/_CONFORT",
+        "ram_totale_go": ram_totale_go(snap),
+        "coeurs": (snap.get("cpu") or {}).get("coeurs") or 1,
+        "gpu": snap.get("gpu") if isinstance(snap.get("gpu"), dict) else gpu_info(),
+        "commande": f"ollama pull {modele}",
+        "source": source,
+    }
+    if catalogue:
+        resultat["catalogue"] = catalogue
+    return resultat
+
+
+def recommandations(snap: Any = _MESURE_REELLE) -> Dict[str, Any]:
+    """Recommandations d'utilisation déduites des ressources mesurées.
+
+    Avec un `snap` fourni (tests), la saturation est évaluée sans toucher
+    l'historique ; sans `snap` (mesure réelle), le contrôle est historisé.
+    """
+    mesure_reelle = snap is _MESURE_REELLE
+    snap = snapshot() if mesure_reelle else snap
     profil = profil_machine(snap)
     coeurs = (snap.get("cpu") or {}).get("coeurs") or 1
     libre = ram_libre_go(snap)
@@ -216,15 +436,47 @@ def recommandations(snap: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
             f"lourdes ou passer sur {Config.MODELE_GENERATION_LEGER}."
         )
     else:
-        conseils.append("Ressources suffisantes : modèles par défaut utilisables (qwen2.5, bge-m3, glm-ocr).")
+        conseils.append("Ressources suffisantes : modèles par défaut utilisables (qwen3.5, bge-m3, glm-ocr).")
     if disque_libre_go is not None and disque_libre_go < 10:
         conseils.append(f"Disque presque plein ({disque_libre_go} Go libres) : vider ~/.hermes_local (cache, backups) ou déplacer la KB.")
     if psutil is None:
         conseils.append("psutil non installé : métriques CPU/RAM partielles (uv pip install psutil pour des mesures complètes).")
 
+    if mesure_reelle:
+        saturation = saturation_persistante()
+    else:
+        sature = profil == "leger" or (libre is not None and libre < Config.RAM_LIBRE_MIN_GO)
+        saturation = {
+            "sature": sature,
+            "consecutifs": 0,
+            "seuil_consecutifs": Config.SATURATION_CONSECUTIFS_MIN,
+            "permanente": False,
+        }
+    if saturation["permanente"]:
+        leger = Config.MODELE_GENERATION_LEGER
+        conseils.append(
+            f"Saturation permanente ({saturation['consecutifs']} contrôles consécutifs saturés) : "
+            f"passer durablement sur le modèle léger {leger} — ollama pull {leger} si absent, "
+            f"puis export HERMES_MODELE_GENERATION_LEGER={leger} (ou `chat --model auto`, "
+            "qui bascule automatiquement)."
+        )
+
+    gpu = snap.get("gpu") if isinstance(snap.get("gpu"), dict) else gpu_info()
+    if gpu.get("type") == "nvidia" or gpu.get("type") == "amd":
+        conseils.append(
+            f"GPU détecté ({gpu.get('detail')}, {gpu.get('vram_go')} Go de VRAM) : "
+            "budget VRAM pris en compte pour le choix du modèle (offload complet "
+            "si le modèle y tient — Ollama gère num_gpu automatiquement)."
+        )
+    elif gpu.get("type") == "apple_unifiee":
+        conseils.append(
+            "Apple Silicon (mémoire unifiée) : accélération Metal automatique, "
+            "budget RAM inchangé (VRAM partagée)."
+        )
     return {
         "profil": profil,
         "cpu": snap.get("cpu"),
+        "gpu": gpu,
         "ram_totale_go": totale,
         "ram_libre_go": libre,
         "disque_libre_go": disque_libre_go,
@@ -232,5 +484,6 @@ def recommandations(snap: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
         "ocr_apercu_max_pages": ocr_max_pages,
         "workers_max": max(1, coeurs // 2),
         "psutil": psutil is not None,
+        "saturation": saturation,
         "conseils": conseils,
     }

@@ -91,7 +91,7 @@ check "Ollama serveur" "curl -s http://127.0.0.1:11434/api/tags | grep -q models
 if command -v ollama &> /dev/null; then
     echo ""
     echo "Modèles Ollama requis (hermes_local/core/config.py) :"
-    REQUIRED_MODELS=$(python3 -c "from config import Config; print('\n'.join(Config.OLLAMA_MODELS_REQUIRED))" 2>/dev/null || echo "qwen2.5:3b-instruct-q4_K_M\nbge-m3\nglm-ocr")
+    REQUIRED_MODELS=$(python3 -c "from config import Config; print('\n'.join(Config.OLLAMA_MODELS_REQUIRED))" 2>/dev/null || echo "qwen3.5:2b\nbge-m3\nglm-ocr")
     echo "$REQUIRED_MODELS" | while read -r model; do
         if [ -z "$model" ]; then continue; fi
         if curl -s http://127.0.0.1:11434/api/tags 2>/dev/null | grep -q "\"name\": \"$model\""; then
@@ -108,7 +108,7 @@ if command -v ollama &> /dev/null; then
         echo "  Aucun modèle trouvé (Ollama peut ne pas être démarré)"
     else
         echo "$models" | while read -r model; do
-            if [[ "$model" == "qwen2.5:3b-instruct-q4_K_M" || "$model" == "bge-m3" ]]; then
+            if [[ "$model" == "qwen3.5:2b" || "$model" == "bge-m3" ]]; then
                 echo -e "  ${GREEN}$model${NC}"
             else
                 echo "  $model"

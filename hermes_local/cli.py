@@ -70,10 +70,120 @@ def cmd_ressources(args) -> int:
         print("  RAM   : indéterminable sans psutil (/proc/meminfo ou Windows requis)")
     if rec["disque_libre_go"] is not None:
         print(f"  Disque: {rec['disque_libre_go']} Go libres")
+    gpu = rec.get("gpu") or {}
+    if gpu.get("type") not in (None, "cpu"):
+        vram = f", {gpu.get('vram_go')} Go" if gpu.get("vram_go") else ""
+        print(f"  GPU   : {gpu.get('detail')}{vram}")
+    else:
+        print("  GPU   : non détecté (CPU seul)")
     print(f"  Modèle de génération conseillé : {rec['modele_generation']}")
     print(f"  Aperçu OCR max : {rec['ocr_apercu_max_pages']} page(s), workers max : {rec['workers_max']}")
     for c in rec["conseils"]:
         print(f"  - {c}")
+    return 0
+
+
+def cmd_ressources_modele(args) -> int:
+    """Modèle de génération conseillé pour CETTE machine (profil mesuré + Ollama)."""
+    from hermes_local.core.ia_local import OllamaClient
+    from hermes_local.systeme.ressources import modele_conseille
+    mc = modele_conseille()
+    print(f"Profil machine : {mc['profil']} ({mc['ram_totale_go']} Go de RAM, {mc['coeurs']} coeur(s))")
+    gpu = mc.get("gpu") or {}
+    if gpu.get("type") not in (None, "cpu"):
+        vram = f", {gpu.get('vram_go')} Go" if gpu.get("vram_go") else ""
+        print(f"GPU : {gpu.get('detail')}{vram} — budget VRAM pris en compte")
+    print(f"Modèle de génération conseillé : {mc['modele']} (source : {mc['source']})")
+    if mc.get("catalogue"):
+        print(f"  Catalogue    : {mc['catalogue']['raison']}")
+    if args.json:
+        mc["installe"] = None
+        client = OllamaClient()
+        if client.is_available():
+            mc["installe"] = mc["modele"] in client.list_models()
+        _print_json(mc)
+        return 0
+    print(f"  Installation : {mc['commande']}")
+    print(f"  Surcharge    : export {mc['cle_env']}=<modele>")
+    client = OllamaClient()
+    if not client.is_available():
+        print("  Ollama injoignable : statut d'installation inconnu (démarrer Ollama puis revoir).")
+    elif mc["modele"] in client.list_models():
+        print("  \u2713 Déjà installé localement")
+    else:
+        print("  \u2717 Pas encore installé localement")
+    return 0
+
+
+def cmd_ressources_bench(args) -> int:
+    """Benchmark local réel des modèles installés (tok/s, chargement, RAM)."""
+    from hermes_local.systeme.benchmark import bench_catalogue
+    res = bench_catalogue()
+    if res.get("erreur"):
+        print(f"Erreur : {res['erreur']}", file=sys.stderr)
+        return 1
+    if args.json:
+        _print_json(res)
+        return 0
+    if not res["resultats"]:
+        print("Aucun modèle de génération installé à benchmarker "
+              "(installer d'abord : voir `cli.py ressources modele`).")
+        return 0
+    print(f"Benchmark local ({res['date']}) — prompt de référence, température 0 :")
+    for nom, r in sorted(res["resultats"].items(), key=lambda x: -x[1]["tok_s"]):
+        ram = f", {r['ram_go']} Go en RAM" if r.get("ram_go") else ""
+        print(f"  {nom:<36} {r['tok_s']:>6} tok/s  (chargement {r['chargement_s']} s{ram})")
+    if res["ignores"]:
+        print(f"  Ignorés (pas installés/échec) : {', '.join(res['ignores'])}")
+    print("\nLes résultats alimentent la sélection (`cli.py ressources modele`) : "
+          "à qualité égale, le plus rapide MESURÉ gagne.")
+    return 0
+
+
+def cmd_ressources_catalogue(args) -> int:
+    """Catalogue vivant des modèles ; --actualiser/--renouveler = réseau explicite."""
+    from hermes_local.systeme.catalogue_modeles import charger_catalogue, renouveler_catalogue
+    if args.renouveler:
+        print("Renouvellement selon l'offre Ollama (registre + bibliothèque, réseau)...")
+        res = renouveler_catalogue()
+        print(f"\u2713 {res['familles']} famille(s) parcourue(s), {res['verifies']} modèle(s) vérifié(s), cache : {res['fichier']}")
+        if res["ajoutes"]:
+            print(f"  Ajoutés (score live HF ou heuristique, à curer) : {', '.join(res['ajoutes'])}")
+        if res["desactives"]:
+            print(f"  Introuvables au registre (désactivés) : {', '.join(res['desactives'])}")
+    elif args.actualiser:
+        print("Vérification des modèles du catalogue contre le registre Ollama (réseau)...")
+        from hermes_local.systeme.catalogue_modeles import actualiser_catalogue
+        res = actualiser_catalogue()
+        print(f"\u2713 {res['verifies']} modèle(s) vérifié(s), cache : {res['fichier']}")
+        if res["absents"]:
+            print(f"  Introuvables au registre (désactivés) : {', '.join(res['absents'])}")
+    modeles = charger_catalogue()
+    if args.json:
+        _print_json({"modeles": modeles})
+        return 0
+    for m in modeles:
+        etat = "" if m.get("actif", True) else " [introuvable au registre]"
+        src = f" ({m['source_score']})" if m.get("source_score") else ""
+        print(f"  {m['nom']:<36} {m['role']:<11} ~{m.get('taille_go', '?')} Go  qualité {m.get('qualite', '?')}/5{src}{etat}")
+    print("\nActualiser (réseau explicite) : cli.py ressources catalogue --actualiser")
+    return 0
+
+
+
+def cmd_ressources_surveiller(args) -> int:
+    """Planifie la surveillance horaire des ressources dans le scheduler (jobs
+    JSON, exécution in-process au `scheduler run` — aucun script écrit)."""
+    from hermes_local.espaces.scheduler import Scheduler
+    try:
+        job = Scheduler(jobs_file=getattr(args, "db", None)).add_recurrent(
+            args.frequence, "surveillance_ressources", {})
+    except Exception as e:
+        print(f"Erreur : {e}", file=sys.stderr)
+        return 1
+    print(f"\u2713 Job récurrent [{job['id']}] {job['frequence']} \u2192 surveillance_ressources")
+    print("  Exécuté à chaque `cli.py scheduler run` (cron/tâche planifiée) ;")
+    print("  notifie une fois par épisode de saturation permanente (voir `scheduler notifs`).")
     return 0
 
 
@@ -1739,6 +1849,22 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("ressources", help="Ressources machine (CPU, RAM, disque) et recommandations d'utilisation")
     p.add_argument("--json", action="store_true")
     p.set_defaults(func=cmd_ressources)
+    r_sub = p.add_subparsers(title="surveillance")
+    p_mod = r_sub.add_parser("modele", help="Modèle de génération conseillé pour cette machine (profil, commande, statut Ollama)")
+    p_mod.add_argument("--json", action="store_true")
+    p_mod.set_defaults(func=cmd_ressources_modele)
+    p_bench = r_sub.add_parser("bench", help="Benchmark local réel des modèles installés (tok/s, chargement, RAM) — alimente la sélection")
+    p_bench.add_argument("--json", action="store_true")
+    p_bench.set_defaults(func=cmd_ressources_bench)
+    p_cat = r_sub.add_parser("catalogue", help="Catalogue vivant des modèles ; --actualiser vérifie le registre, --renouveler découvre aussi les nouveautés (réseau explicite)")
+    p_cat.add_argument("--actualiser", action="store_true")
+    p_cat.add_argument("--renouveler", action="store_true")
+    p_cat.add_argument("--json", action="store_true")
+    p_cat.set_defaults(func=cmd_ressources_catalogue)
+    p_surv = r_sub.add_parser("surveiller", help="Planifier la surveillance récurrente des ressources (saturation permanente -> notification modèle léger)")
+    p_surv.add_argument("--frequence", choices=["horaire", "quotidien", "hebdomadaire"], default="horaire")
+    p_surv.add_argument("--db")
+    p_surv.set_defaults(func=cmd_ressources_surveiller)
 
     p = sub.add_parser("init", help="Créer l'arborescence des espaces pro/privé sous ~/.hermes_local")
     p.add_argument("--dry-run", action="store_true", help="Afficher sans rien créer")
@@ -1992,9 +2118,9 @@ def build_parser() -> argparse.ArgumentParser:
     sc_rappel.add_argument("message")
     sc_rappel.add_argument("--db")
     sc_rappel.set_defaults(func=cmd_scheduler_add_rappel)
-    sc_rec = sc_sub.add_parser("add-recurrent", help="Job récurrent (quotidien/hebdomadaire)")
-    sc_rec.add_argument("frequence", choices=["quotidien", "hebdomadaire"])
-    sc_rec.add_argument("action", choices=["rapport_journalier", "ingest_dossier", "backup", "veille"])
+    sc_rec = sc_sub.add_parser("add-recurrent", help="Job récurrent (horaire/quotidien/hebdomadaire)")
+    sc_rec.add_argument("frequence", choices=["horaire", "quotidien", "hebdomadaire"])
+    sc_rec.add_argument("action", choices=["rapport_journalier", "ingest_dossier", "backup", "veille", "surveillance_ressources"])
     sc_rec.add_argument("--params", help="JSON, ex: {\"dossier\": \"~/Documents\"}")
     sc_rec.add_argument("--db")
     sc_rec.set_defaults(func=cmd_scheduler_add_recurrent)

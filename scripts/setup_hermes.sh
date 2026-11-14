@@ -44,7 +44,7 @@ HERMES_HOME=${HERMES_HOME:-$HOME/.hermes}
 HERMES_BASE_DIR=${HERMES_BASE_DIR:-$HOME/.hermes_local}
 VENV_DIR=${HERMES_VENV_DIR:-$REPO_DIR/.venv}
 OLLAMA_HOST=${OLLAMA_HOST:-http://127.0.0.1:11434}
-MODEL_GEN='qwen2.5:3b-instruct-q4_K_M'
+MODEL_GEN='qwen3.5:2b'
 MODEL_EMB='bge-m3'
 MODEL_VISION='glm-ocr'
 HERMES_INSTALL_SH='https://raw.githubusercontent.com/NousResearch/hermes-agent/main/scripts/install.sh'
@@ -57,7 +57,7 @@ UV_INSTALL_PS1='https://astral.sh/uv/install.ps1'
 # Versions minimales requises par le projet (vérifiées par --check et après installation).
 PY_MIN='3.12'            # venv projet Python 3.12 (conventions du dépôt : pas de syntaxe postérieure)
 UV_MIN='0.4.0'           # uv venv --python 3.12 + uv pip install -r requirements.txt
-OLLAMA_MIN='0.5.0'       # API /api/generate, /api/embed, /api/tags + modèles qwen2.5 / bge-m3
+OLLAMA_MIN='0.5.0'       # API /api/generate, /api/embed, /api/tags + modèles qwen3.5 / bge-m3
 WINDOWS_MIN_BUILD=22000  # Windows 11 (build 22000+)
 
 UV_REPO='astral-sh/uv'
@@ -266,7 +266,7 @@ setup_hermes.sh — lanceur tout-en-un pour Hermes Local
 Télécharge et installe tout ce qui est nécessaire :
   - l'agent Hermes (Nous Research)
   - uv (gestionnaire de paquets Python)
-  - Ollama + les modèles locaux (qwen2.5:3b-instruct-q4_K_M, bge-m3, ...)
+  - Ollama + les modèles locaux (qwen3.5:2b, bge-m3, ...)
   - le venv projet Python 3.12 + requirements.txt
   - les dossiers ~/.hermes_local (espace pro / espace privé)
 Puis accompagne pas à pas le renseignement des clés API dans ~/.hermes/.env.
@@ -552,6 +552,32 @@ step_models() {
         say "Téléchargement des modèles ignoré."
         return 0
     fi
+    # Modèle de génération adapté à CETTE machine (profil léger/standard/confort,
+    # surchargeable via HERMES_MODELE_GENERATION_*) ; repli sur MODEL_GEN figé.
+    # (stdlib uniquement : python3 suffit, le venv projet n'existe pas encore à cette étape)
+    _py=""
+    if [ -n "${VENV_PY:-}" ] && [ -x "$VENV_PY" ]; then _py="$VENV_PY"
+    elif command -v python3 >/dev/null 2>&1; then _py="python3"; fi
+    if [ -n "$_py" ]; then
+        # Renouvellement du catalogue vivant selon l'offre Ollama (best-effort :
+        # l'installateur est déjà une opération réseau explicite ; en cas d'échec
+        # -> catalogue embarqué)
+        if "$_py" -c "import requests" >/dev/null 2>&1; then
+            _cat=$("$_py" -c "from hermes_local.systeme.catalogue_modeles import renouveler_catalogue; r = renouveler_catalogue(); print('Catalogue renouvelé : %d famille(s) parcourue(s), %d modèle(s) vérifié(s)%s%s' % (r['familles'], r['verifies'], ' — ajoutés : ' + ', '.join(r['ajoutes']) if r['ajoutes'] else '', ' — introuvables : ' + ', '.join(r['desactives']) if r['desactives'] else ''))" 2>/dev/null || true)
+            if [ -n "$_cat" ]; then
+                say "$_cat"
+            else
+                say "Catalogue non renouvelé (réseau indisponible) — utilisation du catalogue embarqué."
+            fi
+        else
+            say "requests indisponible : catalogue embarqué utilisé sans renouvellement."
+        fi
+        _gen=$("$_py" -c "from hermes_local.systeme.ressources import modele_conseille; print(modele_conseille()['modele'])" 2>/dev/null || true)
+        if [ -n "$_gen" ]; then
+            say "Modèle de génération conseillé pour cette machine : $_gen"
+            MODEL_GEN="$_gen"
+        fi
+    fi
     _models="$MODEL_GEN $MODEL_EMB"
     if [ "$WITH_VISION" -eq 1 ]; then _models="$_models $MODEL_VISION"; fi
     if ! ollama_up; then
@@ -571,6 +597,17 @@ step_models() {
             run ollama pull "$_m" || { err "Échec du téléchargement de $_m"; FAILED=1; }
         fi
     done
+    # Benchmark local du modèle de génération installé (piste A — best-effort :
+    # mesure tok/s + RAM réelles, alimente la sélection ; ~15-45 s selon matériel)
+    if [ -n "${_py:-}" ] && [ -n "${MODEL_GEN:-}" ]; then
+        say "Benchmark local de $MODEL_GEN (mesure réelle, ~15-45 s)..."
+        _bench=$("$_py" -c "from hermes_local.systeme.benchmark import bench_catalogue; r = bench_catalogue(modeles=['$MODEL_GEN']); m = r['resultats'].get('$MODEL_GEN'); print('Benchmark : $MODEL_GEN -> %s tok/s, chargement %s s%s' % (m['tok_s'], m['chargement_s'], (', RAM ' + str(m['ram_go']) + ' Go') if m.get('ram_go') else '')) if m else print('Benchmark ignoré (modèle non mesurable)')" 2>/dev/null || true)
+        if [ -n "$_bench" ]; then
+            say "$_bench"
+        else
+            say "Benchmark non exécuté (non bloquant) — relancer plus tard : cli.py ressources bench"
+        fi
+    fi
 }
 
 step_venv() {
@@ -632,7 +669,7 @@ description: Méthodologie Hermes Local — priorité au local (cache, Ollama/bg
 
 ## Chaîne de priorité (toujours locale d'abord)
 1. Cache SQLite (~/.hermes_local/cache)
-2. Ollama local — génération `qwen2.5:3b-instruct-q4_K_M`, embeddings `bge-m3`
+2. Ollama local — génération `qwen3.5:2b`, embeddings `bge-m3`
 3. Traduction hors ligne Argos Translate
 4. API Mistral UNIQUEMENT en dernier recours, si MISTRAL_API_KEY est renseignée
 

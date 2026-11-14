@@ -21,7 +21,7 @@
 
 Pipelines IA personnels d'Anthony Palairet avec **fallback automatique** :
 
-- **Génération** : Cache SQLite → Ollama local (qwen2.5) → API Mistral (dernier recours)
+- **Génération** : Cache SQLite → Ollama local (qwen3.5) → API Mistral (dernier recours)
 - **Traduction** : Cache exact SQLite par SHA-256 → réutilisation floue (fuzzy) → Argos Translate local → Ollama local → API Mistral en dernier recours.
 - **Embeddings** : Cache SQLite → Ollama (bge-m3) local
 - **Knowledge Base (RAG)** : ingestion PDF → extraction PyMuPDF → chunks → embedding `bge-m3` → ChromaDB local.
@@ -38,7 +38,7 @@ Pipelines IA personnels d'Anthony Palairet avec **fallback automatique** :
 - `hermes_local/espaces/memoire.py` : mémoire long terme (JSON + collection KB `hermes_memoire`), injectée via `chat --memoire`
 - `hermes_local/espaces/sessions.py` : sessions de chat persistantes (`chat --session <id>`)
 - `hermes_local/knowledge/recherche.py` : recherche globale unifiée (kb, mémoire, tâches, notes, agenda, contacts, projets)
-- `hermes_local/espaces/scheduler.py` : rappels/réccurences/échéances locaux (JSONL de notifications) ; action récurrente `hermes_local/espaces/veille` (params {cible: all|sources|sujet_id, ...}, exécutée in-process, aucun script)
+- `hermes_local/espaces/scheduler.py` : rappels/réccurences/échéances locaux (JSONL de notifications) ; action récurrente `hermes_local/espaces/veille` (params {cible: all|sources|sujet_id, ...}, exécutée in-process, aucun script) ; + action `surveillance_ressources` (fréquences horaire/quotidien/hebdo : mesure réelle historisée via `ressources.saturation_persistante()`, notifie une fois par épisode de saturation permanente en proposant le modèle léger — `cli.py ressources surveiller` ; auto-pilote opt-in `HERMES_AUTO_PILOTE=1` : télécharge alors le modèle léger via l'API locale pour une bascule immédiate, jamais de suppression)
 - `hermes_local/espaces/skills.py` : registre de skills appelables (écriture gérée par `write` + `allow_write`)
 - `hermes_local/interfaces/office_addin.py` + `addins/` : complément Office.js (task pane Word/Excel/PowerPoint 2019, sideload via `cli.py addin manifest`) servi par `hermes_local/interfaces/server.py` sur `/addin/*` (statique, loopback, sans token Bearer) ; consigne sur la sélection du document via `POST /api/office/assist` (token) + skill `office_assist` ; insertion dans le document côté client (`setSelectedDataAsync`) ; `cli.py addin office-js` télécharge office.js en local (volet hors-ligne) — voir `docs/07-addin-office.md`
 - `hermes_local/securite/sandbox.py` : exécution de code Python en subprocess isolé (réseau bloqué, timeout, env sans secrets)
@@ -48,7 +48,9 @@ Pipelines IA personnels d'Anthony Palairet avec **fallback automatique** :
 - `hermes_local/securite/vault.py` : mots de passe chiffrés au repos (LocalCrypto) ; `hermes_local/securite/backup.py` : sauvegarde chiffrée octet par octet + manifest SHA-256 + restauration
 - `hermes_local/espaces/finances.py`, `hermes_local/espaces/habitudes.py` (+ journal chiffré `.enc`), `hermes_local/espaces/veille.py` (sources de veille dans un fichier JSON de données éditable à la main `sources.json`, indépendantes des sujets : `cli.py veille source add|list|rm|run` ; sujets de veille internet : littérature arXiv/Crossref, actus web+RSS, documents filetype:pdf téléchargés en local, `cli.py veille sujet add|list|rm` + `veille run|chercher` + `veille planifier <all|sources|id> --frequence quotidien` -> job scheduler action "veille" exécuté in-process, aucun script ; résultats -> KB ; + RSS + signets -> KB), `hermes_local/interfaces/voix.py` (whisper/espeak-ng/piper si présents), `hermes_local/knowledge/imports.py` (Obsidian/Todoist/CSV), `hermes_local/espaces/dashboard.py`, `hermes_local/knowledge/relecture.py`
 - `hermes_local/core/config.py` : Configuration centralisée (inclut `MASTER_KEY_FILE`)
-- `hermes_local/systeme/ressources.py` : ressources machine (CPU, RAM, disque, psutil optionnel) : profil léger/standard/confort, modèle de génération conseillé (`chat --model auto`), limites OCR — exposé via `cli.py ressources` et la section `machine` de `cli.py status`
+- `hermes_local/systeme/catalogue_modeles.py` : catalogue vivant des modèles Ollama (candidats par rôle : taille, qualité 1-5, contexte) ; `meilleur_modele()` choisit selon le budget RAM (min(75 % libre, 40 % totale), tri qualité puis légèreté) ; `cli.py ressources catalogue [--actualiser|--renouveler]` vérifie le registre Ollama et (`--renouveler`) découvre les nouveautés de l'offre (familles suivies `HERMES_CATALOGUE_FAMILLES`, >= génération du catalogue, hors familles spécialisées, <= `HERMES_CATALOGUE_TAILLE_MAX` Go) (registry.ollama.ai, réseau explicite uniquement) et met en cache tailles réelles/existence dans `Config.CATALOGUE_MODELES_FICHIER` — pour proposer une nouvelle génération (ex. qwen10) il suffit d'ajouter une entrée au catalogue ; nouveautés découvertes : score LIVE via la validation communautaire Hugging Face (`scores_live.py` : téléchargements -> 1-5, échec -> heuristique par taille, champ `source_score`)
+- `hermes_local/systeme/benchmark.py` : benchmark local réel des modèles installés (tok/s via /api/generate, RAM via /api/ps, prompt de référence température 0) ; cache horodaté `Config.BENCH_MODELES_FICHIER` ; `cli.py ressources bench` — à qualité égale, le plus rapide MESURÉ gagne dans la sélection
+- `hermes_local/systeme/ressources.py` : ressources machine (CPU, RAM, disque, psutil optionnel) : profil léger/standard/confort, GPU/VRAM détecté (nvidia-smi/rocm-smi/Apple Silicon/HERMES_VRAM_GO — budget VRAM pris en compte pour le choix), modèle de génération conseillé (`chat --model auto`, `cli.py ressources modele` — également utilisé par `setup_hermes.sh` pour télécharger le modèle adapté à l'installation), limites OCR — exposé via `cli.py ressources` et la section `machine` de `cli.py status` ; + surveillance de saturation : les mesures réelles sont historisées (`Config.SATURATION_HISTOIRE_FICHIER`) et après `Config.SATURATION_CONSECUTIFS_MIN` contrôles saturés consécutifs, la saturation est "permanente" et un conseil propose de basculer durablement sur `Config.MODELE_GENERATION_LEGER`
 - `tests/` : Tests unitaires pytest (tournent sans Ollama ni ChromaDB)
 - `examples/` : Exemples concrets pour espace pro et privé
 
@@ -103,7 +105,7 @@ Options fréquentes de `bulk_translate.py` : `--config`, `--dry-run`, `--simulat
 
 ## Intégrations externes
 
-- **Ollama (local)** : `http://127.0.0.1:11434`, binaire `C:\Users\antho\AppData\Local\Programs\Ollama\ollama.exe` (v0.40.16, nov. 2026). Modèles : `qwen2.5:3b-instruct-q4_K_M` (génération), `glm-ocr` (vision/OCR documents, 0,9B), `bge-m3` (embedding, appelé via API HTTP avec `requests`, **pas** de module Python `ollama`). Le service est souvent arrêté par l'updater : vérifier avec `curl http://127.0.0.1:11434/api/tags`, sinon relancer `ollama.exe serve` en arrière-plan.
+- **Ollama (local)** : `http://127.0.0.1:11434`, binaire `C:\Users\antho\AppData\Local\Programs\Ollama\ollama.exe` (v0.40.16, nov. 2026). Modèles : `qwen3.5:2b` (génération), `glm-ocr` (vision/OCR documents, 0,9B), `bge-m3` (embedding, appelé via API HTTP avec `requests`, **pas** de module Python `ollama`). Le service est souvent arrêté par l'updater : vérifier avec `curl http://127.0.0.1:11434/api/tags`, sinon relancer `ollama.exe serve` en arrière-plan.
 - **API Mistral** : payante, dernier recours uniquement dans la chaîne de fallback. Ne jamais l'appeler en premier.
 - **OmegaT 6.1.1** : intégration prévue des services Mistral ; outil batch séparé : `bulk_translate.py`.
 
@@ -212,7 +214,7 @@ Pour utiliser depuis Hermes :
 from hermes_local.core.hermes_integration import hermes_chat, hermes_translate, hermes_generate
 
 # Chat
-result = hermes_chat(messages, model="qwen2.5:3b-instruct-q4_K_M")
+result = hermes_chat(messages, model="qwen3.5:2b")
 
 # Traduction
 result = hermes_translate(text, from_lang="fr", to_lang="en")
