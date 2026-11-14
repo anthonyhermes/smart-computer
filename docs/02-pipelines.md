@@ -14,7 +14,7 @@ Source retournée : `cache`, `ollama` ou `mistral`.
 
 ## Traduction
 
-`ia_local.py` (`IAManager.translate`) :
+`hermes_local/core/ia_local.py` (`IAManager.translate`) :
 
 ```
 Cache exact (SHA-256) -> cache flou (similarité >= 0.97, par chunk) -> Ollama local -> Argos Translate (hors ligne) -> API Mistral (dernier recours, opt-in)
@@ -36,7 +36,7 @@ Cache SQLite (SHA-256 du texte, modèle bge-m3) -> Ollama local (bge-m3) -> indi
 
 ## Knowledge Base (RAG)
 
-`knowledge_base.py` :
+`hermes_local/knowledge/knowledge_base.py` :
 
 ```
 extract_text_from_file (PDF, DOCX, PPTX, HTML, TXT, MD — knowledge_base.py:74)

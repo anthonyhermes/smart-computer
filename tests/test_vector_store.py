@@ -1,4 +1,4 @@
-from knowledge_base import SQLiteVectorStore, cosine_similarity, text_signature
+from hermes_local.knowledge.knowledge_base import SQLiteVectorStore, cosine_similarity, text_signature
 from conftest import fake_embed
 
 

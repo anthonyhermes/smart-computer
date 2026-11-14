@@ -1,7 +1,7 @@
 import json
 
-import taches
-from taches import TaskManager, Statut, Priorite
+import hermes_local.espaces.taches as taches
+from hermes_local.espaces.taches import TaskManager, Statut, Priorite
 
 
 def _tm(tmp_path):

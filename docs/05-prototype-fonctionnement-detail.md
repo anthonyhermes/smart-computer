@@ -66,7 +66,7 @@ Traduction « brute-force par bloc » : extraction → découpage → chaîne de
 - **Stockage SQLite** (WAL) : `documents` (source_file UNIQUE), `segments` (sha256 UNIQUE, order_idx, warnings), `feedback`, `input_cache` (source_text PK).
 - **CLI** : `--config`, `--dry-run`, `--simulate`, `--local-only` (VERROU : aucun appel Mistral, Argos uniquement).
 
-**Router** (`core/router.py` + `core/privacy.py`) : `choose_backend` -> `local` si flag confidential, chemin confidential, PII détecté ou flux métier ; sinon `hermes`. `privacy.py` : regex PII (email, téléphone, IBAN, SIRET/SIREN, URL, n° de document), `redact_pii`, `is_confidential` (nom de fichier, extension, mots-clés).
+**Router** (`core/router.py` + `core/privacy.py`) : `choose_backend` -> `local` si flag confidential, chemin confidential, PII détecté ou flux métier ; sinon `hermes`. `hermes_local/securite/privacy.py` : regex PII (email, téléphone, IBAN, SIRET/SIREN, URL, n° de document), `redact_pii`, `is_confidential` (nom de fichier, extension, mots-clés).
 
 ## 3. Pipeline RAG — `cas_usages/knowledge_base/code/`
 

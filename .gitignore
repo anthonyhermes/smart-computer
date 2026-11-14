@@ -61,7 +61,6 @@ config_local.py
 
 # Dossiers de données
 .hermes_local/
-/hermes_local/
 
 # Fichiers temporaires
 tmp/

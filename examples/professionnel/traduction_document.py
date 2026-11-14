@@ -26,8 +26,8 @@ sys.path.insert(0, str(Path(__file__).parent.parent.parent))
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
-from ia_local import ia_manager, IACache
-from hermes_integration import bridge, TaskConfig, TaskType
+from hermes_local.core.ia_local import ia_manager, IACache
+from hermes_local.core.hermes_integration import bridge, TaskConfig, TaskType
 
 
 def lire_fichier(fichier: Path) -> str:
@@ -116,7 +116,7 @@ def main():
     
     # Configurer le mode local-only
     if args.local_only:
-        from ia_local import IAConfig
+        from hermes_local.core.ia_local import IAConfig
         IAConfig.API_MISTRAL_KEY = None
         print("Mode local-only activé (pas d'appel API)")
     

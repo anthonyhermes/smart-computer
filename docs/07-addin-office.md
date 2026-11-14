@@ -12,15 +12,15 @@ local (serveur loopback 127.0.0.1, token requis), aucune donnée ne quitte la ma
 Word 2019 (volet "Hermes", Office.js, sideload du manifeste)
    │  1. getSelectedDataAsync  → lit la sélection du document
    │  2. POST /api/office/assist {consigne, selection}  ──Bearer token──▶  server.py (127.0.0.1:11435)
-   │                                                                        │ office_addin.assist() → ia_local (cache → Ollama → …)
+   │                                                                        │ office_addin.assist() → hermes_local.core.ia_local (cache → Ollama → …)
    │  3. setSelectedDataAsync(reponse) ← réinsère la réponse dans le document ◀┘
    ▼
 addins/hermes.html servi par GET /addin/hermes.html (statique, same-origin, pas de CORS)
 ```
 
-- `office_addin.py` : `build_manifest()` (manifeste XML), `assist()` (consigne + sélection → chat local), `safe_addin_path()` (liste blanche anti-traversal), `fetch_office_js()`.
+- `hermes_local/interfaces/office_addin.py` : `build_manifest()` (manifeste XML), `assist()` (consigne + sélection → chat local), `safe_addin_path()` (liste blanche anti-traversal), `fetch_office_js()`.
 - `addins/hermes.html` : volet ES5 (le WebView d'Office 2019 est IE11 : pas de `fetch`, `Promise`, arrow functions). office.js chargé d'abord en local (`addins/office.js`), sinon CDN Microsoft.
-- `server.py` : `GET /addin/<nom>` sert les fichiers statiques **sans token Bearer** (aucun secret ; le volet charge l'URL du manifeste sans header) mais avec le même contrôle Host/Origin loopback. Toute donnée passe par `/api/*` **avec token**. `POST /api/office/assist` est en lecture seule (disponible même avec `LOCAL_API_ALLOW_WRITE=False`).
+- `hermes_local/interfaces/server.py` : `GET /addin/<nom>` sert les fichiers statiques **sans token Bearer** (aucun secret ; le volet charge l'URL du manifeste sans header) mais avec le même contrôle Host/Origin loopback. Toute donnée passe par `/api/*` **avec token**. `POST /api/office/assist` est en lecture seule (disponible même avec `LOCAL_API_ALLOW_WRITE=False`).
 - Skill `office_assist` exposé aussi via `cli.py skills run office_assist` et `POST /api/skills/run`.
 
 ## Installation (une fois)

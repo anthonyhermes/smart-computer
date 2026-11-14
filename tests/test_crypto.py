@@ -4,7 +4,7 @@ import pytest
 
 cryptography = pytest.importorskip("cryptography")
 
-from crypto import LocalCrypto, CryptoError
+from hermes_local.securite.crypto import LocalCrypto, CryptoError
 
 
 def test_roundtrip_texte_avec_cle(tmp_path):

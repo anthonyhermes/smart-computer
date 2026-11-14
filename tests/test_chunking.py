@@ -1,4 +1,4 @@
-from knowledge_base import chunk_text
+from hermes_local.knowledge.knowledge_base import chunk_text
 
 
 def test_texte_court_retourne_un_chunk():

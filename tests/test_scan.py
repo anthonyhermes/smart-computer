@@ -6,7 +6,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from config import Config
+from hermes_local.core.config import Config
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -50,7 +50,7 @@ def _patch_config(tmp_path, monkeypatch):
 
 
 def test_scan_trouve_classe_et_exclut(tmp_path, monkeypatch):
-    import scan
+    import hermes_local.knowledge.scan as scan
     base = _patch_config(tmp_path, monkeypatch)
     (base / "espace_pro").mkdir(parents=True)
     (base / "espace_pro" / "deja_la.txt").write_text("x", encoding="utf-8")
@@ -78,7 +78,7 @@ def test_scan_trouve_classe_et_exclut(tmp_path, monkeypatch):
 
 
 def test_scan_profondeur_limite(tmp_path, monkeypatch):
-    import scan
+    import hermes_local.knowledge.scan as scan
     _patch_config(tmp_path, monkeypatch)
     tree = tmp_path / "pc"
     _arborescence(tree)
@@ -94,7 +94,7 @@ def test_scan_profondeur_limite(tmp_path, monkeypatch):
 
 
 def test_scan_filtre_extensions(tmp_path, monkeypatch):
-    import scan
+    import hermes_local.knowledge.scan as scan
     _patch_config(tmp_path, monkeypatch)
     tree = tmp_path / "pc"
     _arborescence(tree)
@@ -105,7 +105,7 @@ def test_scan_filtre_extensions(tmp_path, monkeypatch):
 
 
 def test_scan_filtre_usage(tmp_path, monkeypatch):
-    import scan
+    import hermes_local.knowledge.scan as scan
     _patch_config(tmp_path, monkeypatch)
     tree = tmp_path / "pc"
     _arborescence(tree)
@@ -120,7 +120,7 @@ def test_scan_filtre_usage(tmp_path, monkeypatch):
 
 
 def test_scan_contenu_classe_par_texte(tmp_path, monkeypatch):
-    import scan
+    import hermes_local.knowledge.scan as scan
     _patch_config(tmp_path, monkeypatch)
     tree = tmp_path / "pc"
     tree.mkdir()
@@ -138,7 +138,7 @@ def test_scan_contenu_classe_par_texte(tmp_path, monkeypatch):
 
 
 def test_scan_catalogue_et_nouveaux(tmp_path, monkeypatch):
-    import scan
+    import hermes_local.knowledge.scan as scan
     _patch_config(tmp_path, monkeypatch)
     tree = tmp_path / "pc"
     _arborescence(tree)
@@ -161,8 +161,8 @@ def test_scan_catalogue_et_nouveaux(tmp_path, monkeypatch):
 
 
 def test_scan_deja_indexe_kb(tmp_path, monkeypatch):
-    import scan
-    from knowledge_base import KnowledgeBase
+    import hermes_local.knowledge.scan as scan
+    from hermes_local.knowledge.knowledge_base import KnowledgeBase
     from conftest import fake_embed
     base = _patch_config(tmp_path, monkeypatch)
     tree = tmp_path / "pc"
@@ -181,7 +181,7 @@ def test_scan_deja_indexe_kb(tmp_path, monkeypatch):
 
 
 def test_scan_taille_max(tmp_path, monkeypatch):
-    import scan
+    import hermes_local.knowledge.scan as scan
     _patch_config(tmp_path, monkeypatch)
     tree = tmp_path / "pc"
     tree.mkdir()
@@ -256,7 +256,7 @@ def test_cli_scan_rapport_fichier(tmp_path):
 
 
 def test_copier_inbox_copie_mais_ne_supprime_rien(tmp_path, monkeypatch):
-    import scan
+    import hermes_local.knowledge.scan as scan
     base = _patch_config(tmp_path, monkeypatch)
     monkeypatch.setattr(Config, "INGEST_DIR", base / "inbox")
     tree = tmp_path / "cle_usb"  # simule une clé USB
@@ -293,7 +293,7 @@ def test_cli_scan_sans_copier_inbox_ne_touche_rien(tmp_path):
     assert avant == apres  # aucun fichier modifié/supprimé sur la "clé"
     assert "lecture seule" in r.stdout
     assert "aucun fichier copié ni déplacé" in r.stdout
-    inbox = tmp_path / "base" / "inbox"
+    inbox = tmp_path / "base" / "tri" / "input"
     assert not inbox.exists() or not any(inbox.iterdir())  # rien copié sans --copier-inbox
     data = json.loads(_run_cli("scan", "--dossier", str(tree), "--no-kb", "--json", tmp_path=tmp_path).stdout)
     assert "copie" not in data
@@ -305,14 +305,14 @@ def test_cli_scan_copier_inbox_conserve_les_originaux(tmp_path):
     r = _run_cli("scan", "--dossier", str(tree), "--no-kb", "--copier-inbox", "--json", tmp_path=tmp_path)
     assert r.returncode == 0, r.stderr
     data = json.loads(r.stdout)
-    assert data["copie"]["dossier"].endswith("inbox")
+    assert data["copie"]["dossier"].endswith(str(Path("tri") / "input"))
     dests = {c["destination"] for c in data["copie"]["copies"]}
     assert any(d.endswith("rapport_annuel.md") for d in dests)
     # originaux intacts sur la source
     assert (tree / "Documents" / "rapport_annuel.md").is_file()
     assert (tree / "secret.txt.enc").is_file()
     # copie présente dans l'inbox
-    assert (tmp_path / "base" / "inbox" / "rapport_annuel.md").is_file()
+    assert (tmp_path / "base" / "tri" / "input" / "rapport_annuel.md").is_file()
     assert "COPIÉ" not in r.stdout  # mode --json : pas de ligne humaine, juste le JSON
     r2 = _run_cli("scan", "--dossier", str(tree), "--no-kb", "--copier-inbox", tmp_path=tmp_path)
     assert "aucun déplacement ni suppression" in r2.stdout
