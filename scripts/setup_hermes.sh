@@ -597,6 +597,17 @@ step_models() {
             run ollama pull "$_m" || { err "Échec du téléchargement de $_m"; FAILED=1; }
         fi
     done
+    # Benchmark local du modèle de génération installé (piste A — best-effort :
+    # mesure tok/s + RAM réelles, alimente la sélection ; ~15-45 s selon matériel)
+    if [ -n "${_py:-}" ] && [ -n "${MODEL_GEN:-}" ]; then
+        say "Benchmark local de $MODEL_GEN (mesure réelle, ~15-45 s)..."
+        _bench=$("$_py" -c "from hermes_local.systeme.benchmark import bench_catalogue; r = bench_catalogue(modeles=['$MODEL_GEN']); m = r['resultats'].get('$MODEL_GEN'); print('Benchmark : $MODEL_GEN -> %s tok/s, chargement %s s%s' % (m['tok_s'], m['chargement_s'], (', RAM ' + str(m['ram_go']) + ' Go') if m.get('ram_go') else '')) if m else print('Benchmark ignoré (modèle non mesurable)')" 2>/dev/null || true)
+        if [ -n "$_bench" ]; then
+            say "$_bench"
+        else
+            say "Benchmark non exécuté (non bloquant) — relancer plus tard : cli.py ressources bench"
+        fi
+    fi
 }
 
 step_venv() {
