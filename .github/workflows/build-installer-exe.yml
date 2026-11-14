@@ -40,6 +40,27 @@ jobs:
           $mo = [math]::Round((Get-Item -LiteralPath $exe).Length / 1MB, 1)
           Write-Host "setup_hermes.exe OK : $mo Mo, SHA-256=$hash"
 
+      - name: Smoke test de l'exe en mode depot (--help)
+        shell: pwsh
+        run: |
+          $out = (& .\scripts\windows\setup_hermes.exe --help 2>&1 | Out-String)
+          if ($LASTEXITCODE -ne 0) { throw "setup_hermes.exe --help a echoue (code $LASTEXITCODE)" }
+          if ($out -notmatch 'Usage') { throw "Sortie --help inattendue" }
+          Write-Host "Mode depot OK"
+
+      - name: Smoke test autonome (exe hors depot, clone public)
+        shell: pwsh
+        run: |
+          $tmp = Join-Path $env:TEMP 'hermes-exe-smoke'
+          New-Item -ItemType Directory -Force -Path $tmp | Out-Null
+          Copy-Item .\scripts\windows\setup_hermes.exe (Join-Path $tmp 'setup_hermes.exe') -Force
+          $env:HERMES_SETUP_DIR = Join-Path $env:TEMP 'hermes-exe-smoke-clone'
+          $out = (& (Join-Path $tmp 'setup_hermes.exe') --help 2>&1 | Out-String)
+          if ($LASTEXITCODE -ne 0) { throw "Mode autonome --help a echoue (code $LASTEXITCODE)" }
+          if ($out -notmatch 'Usage') { throw "Sortie autonome inattendue" }
+          if (-not (Test-Path (Join-Path $env:HERMES_SETUP_DIR 'scripts\setup_hermes.sh'))) { throw "Clone autonome absent" }
+          Write-Host "Mode autonome OK (clone dans $env:HERMES_SETUP_DIR)"
+
       - name: Artifact setup_hermes.exe
         uses: actions/upload-artifact@v4
         with:
@@ -59,8 +80,8 @@ jobs:
           body: |
             `setup_hermes.exe` pour Windows 11, compilé automatiquement depuis `${{ github.ref }}`.
 
-            - Double-clic possible, ou `.\setup_hermes.exe --help`
-            - L'exe embarque `scripts/windows/setup_hermes.ps1` et délègue à `scripts/setup_hermes.sh` via le `sh.exe` de Git for Windows : garder l'exe dans le dossier du dépôt, dans `scripts/windows`.
+            - Autonome : double-clic depuis n'importe quel dossier. Hors d'un clone du dépôt, l'exe clone le dépôt public (branche `main`, `--depth 1`) dans `%LOCALAPPDATA%\hermes-local\smart-computer` (surchargeable : `HERMES_REPO_URL`, `HERMES_BRANCH`, `HERMES_SETUP_DIR`), puis lance `scripts/setup_hermes.sh` via le `sh.exe` de Git for Windows.
+            - Depuis un clone du dépôt, placez l'exe dans `scripts/windows` pour utiliser le dépôt local.
             - SHA-256 fournie dans `setup_hermes.exe.sha256`.
           files: |
             scripts/windows/setup_hermes.exe

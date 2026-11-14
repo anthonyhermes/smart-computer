@@ -6,8 +6,9 @@
 .DESCRIPTION
     Installe le module ps2exe si absent (scope CurrentUser), puis compile le
     lanceur PowerShell en exécutable console. L'exe généré embarque
-    setup_hermes.ps1 et appelle setup_hermes.sh via le sh.exe de Git for Windows :
-    il doit rester dans scripts/windows, à côté de setup_hermes.ps1 (setup_hermes.sh est dans scripts/).
+    setup_hermes.ps1 : il est autonome (hors d'un clone du dépôt, il clone le dépôt
+    public dans %LOCALAPPDATA%\hermes-local\smart-computer) et appelle dans tous les
+    cas setup_hermes.sh via le sh.exe de Git for Windows.
 
 .EXAMPLE
     powershell -ExecutionPolicy Bypass -File .\scripts\windows\build_exe.ps1

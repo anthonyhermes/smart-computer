@@ -149,8 +149,15 @@ powershell -ExecutionPolicy Bypass -File .\scripts\windows\build_exe.ps1   # ins
 > [Releases GitHub](https://github.com/anthonyhermes/smart-computer/releases).
 
 L'`.exe` généré embarque `scripts/windows/setup_hermes.ps1` et délègue à `scripts/setup_hermes.sh` via le `sh.exe`
-de Git for Windows : **une seule source de vérité** (le script POSIX), et l'exécutable doit
-rester dans le dossier du dépôt, dans `scripts/windows`, à côté de `setup_hermes.ps1`.
+de Git for Windows : **une seule source de vérité** (le script POSIX).
+
+Deux modes :
+- **Depuis le dépôt cloné** : placé dans `scripts/windows/`, l'exe lance le `scripts/setup_hermes.sh` du dépôt.
+- **Autonome** (double-clic depuis n'importe où) : sans dépôt à côté, l'exe clone le dépôt public
+  (`--depth 1`, branche `main`) dans `%LOCALAPPDATA%/hermes-local/smart-computer` — ou le met à jour
+  s'il y est déjà — puis lance l'installation depuis ce clone.
+  Variables d'environnement surchargeables : `HERMES_REPO_URL`, `HERMES_BRANCH`, `HERMES_SETUP_DIR`.
+  Prérequis dans les deux cas : **Git for Windows** (fournit `sh.exe` et `git.exe`).
 
 #### Ce que le lanceur installe réellement (au-delà des téléchargements)
 
