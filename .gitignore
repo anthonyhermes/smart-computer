@@ -69,3 +69,7 @@ temp/
 
 # office.js téléchargé en local pour le complément Office (artefact, `cli.py addin office-js`)
 addins/office.js
+
+# Exécutable d'installation généré (build_exe.ps1 en local, workflow build-installer-exe en CI)
+scripts/windows/setup_hermes.exe
+scripts/windows/setup_hermes.exe.sha256
