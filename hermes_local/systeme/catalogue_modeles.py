@@ -312,10 +312,19 @@ def renouveler_catalogue(chemin: Optional[Path] = None,
             t = taille_reelle(nom, timeout=timeout)
             if t is None or t > Config.CATALOGUE_TAILLE_MAX_GO:
                 continue
+            # Score : live (validation communautaire Hugging Face) si
+            # disponible, sinon heuristique par taille — jamais bloquant
+            from hermes_local.systeme.scores_live import score_live
+            live = score_live(nom, timeout=timeout)
+            if live:
+                qualite, source_score = live["score"], f"live ({live['downloads']} dl HF)"
+            else:
+                qualite, source_score = _qualite_heuristique(tag), "heuristique"
             modeles.append({
                 "nom": nom, "role": "generation", "taille_go": t,
-                "qualite": _qualite_heuristique(tag), "contexte": 32768,
+                "qualite": qualite, "contexte": 32768,
                 "actif": True, "source": "decouverte",
+                "source_score": source_score,
             })
             existants.add(nom)
             ajoutes.append(nom)

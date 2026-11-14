@@ -509,3 +509,65 @@ def test_scheduler_autopilote_desactive_suggere(monkeypatch, tmp_path):
     notifs = sched.run_due(now=datetime(2026, 1, 1, 10, 0, 0))
     assert appels == []  # jamais appelé hors opt-in
     assert "HERMES_AUTO_PILOTE=1" in notifs[0]["message"]
+
+
+def test_scores_live_mapping():
+    from hermes_local.systeme.scores_live import repo_huggingface, score_depuis_downloads
+    assert repo_huggingface("qwen3.5:2b") == "Qwen/Qwen3.5-2B"
+    assert repo_huggingface("qwen10:4b") == "Qwen/Qwen10-4B"
+    assert repo_huggingface("llama3.1:8b") == "meta-llama/Llama-3.1-8B-Instruct"
+    assert repo_huggingface("gemma3:4b") == "google/gemma-3-4b-it"
+    assert repo_huggingface("deepseek-r1:7b") == "deepseek-ai/DeepSeek-R1-Distill-Qwen-7B"
+    assert repo_huggingface("mistral:7b") == "mistralai/Mistral-7B-Instruct-v0.3"
+    assert repo_huggingface("gpt-oss:20b") == "openai/gpt-oss-20b"
+    assert repo_huggingface("inconnu:3b") is None
+    assert score_depuis_downloads(4_697_454) == 5
+    assert score_depuis_downloads(298_435) == 4
+    assert score_depuis_downloads(15_000) == 3
+    assert score_depuis_downloads(500) == 1
+
+
+def test_scores_live_fetch(monkeypatch):
+    from hermes_local.systeme import scores_live as sl
+
+    class _Resp:
+        status_code = 200
+        def json(self):
+            return {"downloads": 250_000, "likes": 100}
+    monkeypatch.setattr(sl.requests, "get", lambda *a, **k: _Resp())
+    r = sl.score_live("qwen3.5:2b")
+    assert r["score"] == 4 and r["downloads"] == 250_000
+
+
+def test_scores_live_echec_non_bloquant(monkeypatch):
+    from hermes_local.systeme import scores_live as sl
+
+    class _Resp:
+        status_code = 404
+        def json(self):
+            return {}
+    monkeypatch.setattr(sl.requests, "get", lambda *a, **k: _Resp())
+    assert sl.score_live("qwen3.5:2b") is None
+    assert sl.score_live("inconnu:3b") is None
+
+
+def test_renouvellement_score_live(tmp_path, monkeypatch):
+    import hermes_local.systeme.catalogue_modeles as cm
+    from hermes_local.systeme import scores_live as sl
+
+    monkeypatch.setattr(cm.Config, "CATALOGUE_FAMILLES_SUIVIES", ["qwen"])
+    monkeypatch.setattr(cm.Config, "CATALOGUE_MODELES_FICHIER", tmp_path / "cat.json")
+    monkeypatch.setattr(cm, "familles_disponibles", lambda timeout=15: ["qwen10"])
+    monkeypatch.setattr(cm, "tags_disponibles", lambda fam, timeout=15: ["2b"])
+    monkeypatch.setattr(cm, "taille_reelle", lambda nom, timeout=15: 2.0)
+    # qwen10:2b très téléchargé -> score live 5 ; qwen3.5:2b échec -> heuristique
+    monkeypatch.setattr(sl, "score_live",
+                        lambda nom, timeout=15: {"score": 5, "downloads": 2_000_000, "repo": "Qwen/Qwen10-2B"}
+                        if nom == "qwen10:2b" else None)
+    res = cm.renouveler_catalogue()
+    assert "qwen10:2b" in res["ajoutes"]
+    par_nom = {m["nom"]: m for m in cm.charger_catalogue()}
+    assert par_nom["qwen10:2b"]["qualite"] == 5
+    assert "live" in par_nom["qwen10:2b"]["source_score"]
+    # entrées curées : jamais de source_score ajouté
+    assert "source_score" not in par_nom["qwen3.5:2b"]

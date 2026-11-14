@@ -148,7 +148,7 @@ def cmd_ressources_catalogue(args) -> int:
         res = renouveler_catalogue()
         print(f"\u2713 {res['familles']} famille(s) parcourue(s), {res['verifies']} modèle(s) vérifié(s), cache : {res['fichier']}")
         if res["ajoutes"]:
-            print(f"  Ajoutés (score heuristique, à curer) : {', '.join(res['ajoutes'])}")
+            print(f"  Ajoutés (score live HF ou heuristique, à curer) : {', '.join(res['ajoutes'])}")
         if res["desactives"]:
             print(f"  Introuvables au registre (désactivés) : {', '.join(res['desactives'])}")
     elif args.actualiser:
@@ -164,7 +164,8 @@ def cmd_ressources_catalogue(args) -> int:
         return 0
     for m in modeles:
         etat = "" if m.get("actif", True) else " [introuvable au registre]"
-        print(f"  {m['nom']:<36} {m['role']:<11} ~{m.get('taille_go', '?')} Go  qualité {m.get('qualite', '?')}/5{etat}")
+        src = f" ({m['source_score']})" if m.get("source_score") else ""
+        print(f"  {m['nom']:<36} {m['role']:<11} ~{m.get('taille_go', '?')} Go  qualité {m.get('qualite', '?')}/5{src}{etat}")
     print("\nActualiser (réseau explicite) : cli.py ressources catalogue --actualiser")
     return 0
 
