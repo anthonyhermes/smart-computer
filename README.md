@@ -79,7 +79,7 @@ Le système utilise une **chaîne de fallback intelligente** :
 #### Lanceur tout-en-un (recommandé)
 
 Un seul exécutable télécharge tout ce qui est nécessaire — agent **Hermes** (Nous), **uv**,
-**Ollama** + modèles (`qwen3.5:2b`, `bge-m3`), venv Python 3.12 + dépendances,
+**Ollama** + modèles (`bge-m3` et le modèle de génération adapté à la machine — profil léger/standard/confort, voir `cli.py ressources modele`), venv Python 3.12 + dépendances,
 dossiers espace pro/privé — puis vous accompagne **pas à pas** pour renseigner les clés API
 dans `~/.hermes/.env` (saisie masquée, fichier en `chmod 600`, valeurs jamais affichées) :
 

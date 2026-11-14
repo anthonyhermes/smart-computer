@@ -164,6 +164,8 @@ class Config:
     # Modèle de génération suggéré sur machine légère (à installer si besoin :
     # ollama pull <modele>) quand le profil est "léger" ou la RAM libre faible
     MODELE_GENERATION_LEGER = os.environ.get("HERMES_MODELE_GENERATION_LEGER", "qwen2.5:1.5b-instruct-q4_K_M")
+    # Modèle de génération conseillé sur machine "confort" (32 Go+ / 8 coeurs+)
+    MODELE_GENERATION_CONFORT = os.environ.get("HERMES_MODELE_GENERATION_CONFORT", "qwen3.5:9b")
     # Sous ce seuil de RAM libre (Go), on bascule sur le modèle léger et on
     # réduit la prévisualisation OCR
     RAM_LIBRE_MIN_GO = float(os.environ.get("HERMES_RAM_LIBRE_MIN_GO", "4"))

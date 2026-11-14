@@ -259,7 +259,38 @@ def choisir_modele(prefere: Optional[str] = None, snap: Optional[Dict[str, Any]]
     libre = ram_libre_go(snap)
     if profil_machine(snap) == "leger" or (libre is not None and libre < Config.RAM_LIBRE_MIN_GO):
         return Config.MODELE_GENERATION_LEGER
-    return prefere or Config.DEFAULT_MODELS["generation"]
+    conseille = modele_conseille(snap=snap)
+    return prefere or conseille["modele"]
+
+
+def modele_conseille(snap: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    """Modèle de génération conseillé selon le profil machine (léger/standard/confort).
+
+    Mapping : profil -> modèle (surchargeable par env) :
+      - leger    -> Config.MODELE_GENERATION_LEGER   (HERMES_MODELE_GENERATION_LEGER)
+      - standard -> Config.DEFAULT_MODELS[generation] (défaut du projet)
+      - confort  -> Config.MODELE_GENERATION_CONFORT (HERMES_MODELE_GENERATION_CONFORT)
+
+    Utilisé par `choisir_modele()` (`chat --model auto`), `recommandations()`
+    et l'installateur (`setup_hermes.sh` télécharge le modèle conseillé plutôt
+    qu'une valeur figée).
+    """
+    snap = snap if snap is not None else snapshot()
+    profil = profil_machine(snap)
+    if profil == "leger":
+        modele, cle_env = Config.MODELE_GENERATION_LEGER, "HERMES_MODELE_GENERATION_LEGER"
+    elif profil == "confort":
+        modele, cle_env = Config.MODELE_GENERATION_CONFORT, "HERMES_MODELE_GENERATION_CONFORT"
+    else:
+        modele, cle_env = Config.DEFAULT_MODELS["generation"], "HERMES_MODELE_GENERATION (défaut du projet)"
+    return {
+        "profil": profil,
+        "modele": modele,
+        "cle_env": cle_env,
+        "ram_totale_go": ram_totale_go(snap),
+        "coeurs": (snap.get("cpu") or {}).get("coeurs") or 1,
+        "commande": f"ollama pull {modele}",
+    }
 
 
 def recommandations(snap: Any = _MESURE_REELLE) -> Dict[str, Any]:

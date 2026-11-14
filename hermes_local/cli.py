@@ -77,6 +77,32 @@ def cmd_ressources(args) -> int:
     return 0
 
 
+def cmd_ressources_modele(args) -> int:
+    """Modèle de génération conseillé pour CETTE machine (profil mesuré + Ollama)."""
+    from hermes_local.core.ia_local import OllamaClient
+    from hermes_local.systeme.ressources import modele_conseille
+    mc = modele_conseille()
+    print(f"Profil machine : {mc['profil']} ({mc['ram_totale_go']} Go de RAM, {mc['coeurs']} coeur(s))")
+    print(f"Modèle de génération conseillé : {mc['modele']}")
+    if args.json:
+        mc["installe"] = None
+        client = OllamaClient()
+        if client.is_available():
+            mc["installe"] = mc["modele"] in client.list_models()
+        _print_json(mc)
+        return 0
+    print(f"  Installation : {mc['commande']}")
+    print(f"  Surcharge    : export {mc['cle_env']}=<modele>")
+    client = OllamaClient()
+    if not client.is_available():
+        print("  Ollama injoignable : statut d'installation inconnu (démarrer Ollama puis revoir).")
+    elif mc["modele"] in client.list_models():
+        print("  \u2713 Déjà installé localement")
+    else:
+        print("  \u2717 Pas encore installé localement")
+    return 0
+
+
 def cmd_ressources_surveiller(args) -> int:
     """Planifie la surveillance horaire des ressources dans le scheduler (jobs
     JSON, exécution in-process au `scheduler run` — aucun script écrit)."""
@@ -1756,6 +1782,9 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--json", action="store_true")
     p.set_defaults(func=cmd_ressources)
     r_sub = p.add_subparsers(title="surveillance")
+    p_mod = r_sub.add_parser("modele", help="Modèle de génération conseillé pour cette machine (profil, commande, statut Ollama)")
+    p_mod.add_argument("--json", action="store_true")
+    p_mod.set_defaults(func=cmd_ressources_modele)
     p_surv = r_sub.add_parser("surveiller", help="Planifier la surveillance récurrente des ressources (saturation permanente -> notification modèle léger)")
     p_surv.add_argument("--frequence", choices=["horaire", "quotidien", "hebdomadaire"], default="horaire")
     p_surv.add_argument("--db")

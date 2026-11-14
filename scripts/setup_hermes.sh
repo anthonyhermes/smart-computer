@@ -552,6 +552,19 @@ step_models() {
         say "Téléchargement des modèles ignoré."
         return 0
     fi
+    # Modèle de génération adapté à CETTE machine (profil léger/standard/confort,
+    # surchargeable via HERMES_MODELE_GENERATION_*) ; repli sur MODEL_GEN figé.
+    # (stdlib uniquement : python3 suffit, le venv projet n'existe pas encore à cette étape)
+    _py=""
+    if [ -n "${VENV_PY:-}" ] && [ -x "$VENV_PY" ]; then _py="$VENV_PY"
+    elif command -v python3 >/dev/null 2>&1; then _py="python3"; fi
+    if [ -n "$_py" ]; then
+        _gen=$("$_py" -c "from hermes_local.systeme.ressources import modele_conseille; print(modele_conseille()['modele'])" 2>/dev/null || true)
+        if [ -n "$_gen" ]; then
+            say "Modèle de génération conseillé pour cette machine : $_gen"
+            MODEL_GEN="$_gen"
+        fi
+    fi
     _models="$MODEL_GEN $MODEL_EMB"
     if [ "$WITH_VISION" -eq 1 ]; then _models="$_models $MODEL_VISION"; fi
     if ! ollama_up; then

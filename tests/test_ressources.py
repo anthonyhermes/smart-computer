@@ -86,13 +86,13 @@ def test_choisir_modele_ram_libre_faible():
 def test_choisir_modele_confort():
     s = _snap(ram_go=64, coeurs=16, libre_go=32)
     assert choisir_modele(prefere="mon-modele", snap=s) == "mon-modele"
-    assert choisir_modele(snap=s) == Config.DEFAULT_MODELS["generation"]
+    assert choisir_modele(snap=s) == Config.MODELE_GENERATION_CONFORT
 
 
 def test_recommandations_structure():
     rec = recommandations(_snap(ram_go=64, coeurs=16, libre_go=32))
     assert rec["profil"] == "confort"
-    assert rec["modele_generation"] == Config.DEFAULT_MODELS["generation"]
+    assert rec["modele_generation"] == Config.MODELE_GENERATION_CONFORT
     assert rec["ocr_apercu_max_pages"] == Config.OCR_PREVIEW_MAX_PAGES
     assert rec["workers_max"] == 8
     assert rec["ram_totale_go"] == 64.0
@@ -216,3 +216,19 @@ def test_scheduler_frequence_horaire(tmp_path):
     assert sched.run_due(now=now + timedelta(minutes=30)) == []
     # après une heure : contrôle exécuté (aucune notification si pas saturé)
     assert sched.run_due(now=now + timedelta(hours=1, minutes=1)) == []
+
+
+def test_modele_conseille_par_profil():
+    from hermes_local.systeme.ressources import modele_conseille
+    mc = modele_conseille(snap=_snap(ram_go=8, coeurs=2))
+    assert mc["profil"] == "leger" and mc["modele"] == Config.MODELE_GENERATION_LEGER
+    mc = modele_conseille(snap=_snap(ram_go=16, coeurs=4))
+    assert mc["profil"] == "standard" and mc["modele"] == Config.DEFAULT_MODELS["generation"]
+    mc = modele_conseille(snap=_snap(ram_go=32, coeurs=8))
+    assert mc["profil"] == "confort" and mc["modele"] == Config.MODELE_GENERATION_CONFORT
+    assert mc["commande"] == f"ollama pull {Config.MODELE_GENERATION_CONFORT}"
+
+
+def test_choisir_modele_confort_defaut():
+    s = _snap(ram_go=64, coeurs=16, libre_go=32)
+    assert choisir_modele(snap=s) == Config.MODELE_GENERATION_CONFORT
