@@ -18,10 +18,15 @@ Exposition CLI : `python cli.py ressources [--json]` et section "machine" dans
 `choisir_modele()`.
 """
 
+import json
 import os
 import platform
 import shutil
-from typing import Any, Dict, Optional
+import time
+from pathlib import Path
+from typing import Any, Dict, List, Optional
+
+_MESURE_REELLE = object()  # sentinelle : snap non fourni -> mesure réelle
 
 from hermes_local.core.config import Config
 
@@ -176,6 +181,73 @@ def profil_machine(snap: Optional[Dict[str, Any]] = None) -> str:
     return "standard" if coeurs >= Config.PROFIL_STANDARD_CPU else "leger"
 
 
+def _sature(snap: Dict[str, Any]) -> bool:
+    """Saturation instantanée : profil "léger" ou RAM libre sous le seuil.
+
+    Même règle que `choisir_modele()` pour rester cohérent.
+    """
+    libre = ram_libre_go(snap)
+    return profil_machine(snap) == "leger" or (libre is not None and libre < Config.RAM_LIBRE_MIN_GO)
+
+
+def _lire_histoire(chemin: Path) -> List[Dict[str, Any]]:
+    try:
+        with open(chemin, "r", encoding="utf-8") as f:
+            data = json.load(f)
+        entrees = data.get("entrees", []) if isinstance(data, dict) else []
+        return [e for e in entrees if isinstance(e, dict) and "sature" in e]
+    except (OSError, ValueError):
+        return []
+
+
+def _ecrire_histoire(chemin: Path, entrees: List[Dict[str, Any]]) -> None:
+    try:
+        chemin.parent.mkdir(parents=True, exist_ok=True)
+        with open(chemin, "w", encoding="utf-8") as f:
+            json.dump({"entrees": entrees[-Config.SATURATION_HISTOIRE_MAX:]}, f)
+    except OSError:
+        pass
+
+
+def saturation_persistante(
+    snap: Any = _MESURE_REELLE,
+    chemin: Optional[Path] = None,
+    enregistrer: Optional[bool] = None,
+) -> Dict[str, Any]:
+    """Saturation maintenue : historise les contrôles et compte les saturations consécutives.
+
+    Un contrôle est "saturé" si le profil est léger ou la RAM libre sous
+    `Config.RAM_LIBRE_MIN_GO`. La saturation est "permanente" quand les
+    `Config.SATURATION_CONSECUTIFS_MIN` derniers contrôles enregistrés sont
+    tous saturés. Par défaut, seules les mesures réelles (sans `snap` fourni)
+    sont historisées, pour ne pas polluer l'historique avec des snapshots
+    fictifs (tests) ; passer `enregistrer=True/False` pour forcer.
+    """
+    mesure_reelle = snap is _MESURE_REELLE
+    snap = snapshot() if mesure_reelle else snap
+    cible = Path(chemin) if chemin is not None else Config.SATURATION_HISTOIRE_FICHIER
+    if enregistrer is None:
+        enregistrer = mesure_reelle
+    sature = _sature(snap)
+    entrees = _lire_histoire(cible)
+    if enregistrer:
+        entrees.append({"ts": time.time(), "sature": sature})
+        entrees = entrees[-Config.SATURATION_HISTOIRE_MAX:]
+        _ecrire_histoire(cible, entrees)
+    consecutifs = 0
+    for e in reversed(entrees):
+        if e.get("sature"):
+            consecutifs += 1
+        else:
+            break
+    return {
+        "sature": sature,
+        "consecutifs": consecutifs,
+        "seuil_consecutifs": Config.SATURATION_CONSECUTIFS_MIN,
+        "permanente": sature and consecutifs >= Config.SATURATION_CONSECUTIFS_MIN,
+    }
+
+
 def choisir_modele(prefere: Optional[str] = None, snap: Optional[Dict[str, Any]] = None) -> str:
     """Modèle de génération adapté à la machine.
 
@@ -190,9 +262,14 @@ def choisir_modele(prefere: Optional[str] = None, snap: Optional[Dict[str, Any]]
     return prefere or Config.DEFAULT_MODELS["generation"]
 
 
-def recommandations(snap: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
-    """Recommandations d'utilisation déduites des ressources mesurées."""
-    snap = snap if snap is not None else snapshot()
+def recommandations(snap: Any = _MESURE_REELLE) -> Dict[str, Any]:
+    """Recommandations d'utilisation déduites des ressources mesurées.
+
+    Avec un `snap` fourni (tests), la saturation est évaluée sans toucher
+    l'historique ; sans `snap` (mesure réelle), le contrôle est historisé.
+    """
+    mesure_reelle = snap is _MESURE_REELLE
+    snap = snapshot() if mesure_reelle else snap
     profil = profil_machine(snap)
     coeurs = (snap.get("cpu") or {}).get("coeurs") or 1
     libre = ram_libre_go(snap)
@@ -222,6 +299,25 @@ def recommandations(snap: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     if psutil is None:
         conseils.append("psutil non installé : métriques CPU/RAM partielles (uv pip install psutil pour des mesures complètes).")
 
+    if mesure_reelle:
+        saturation = saturation_persistante()
+    else:
+        sature = profil == "leger" or (libre is not None and libre < Config.RAM_LIBRE_MIN_GO)
+        saturation = {
+            "sature": sature,
+            "consecutifs": 0,
+            "seuil_consecutifs": Config.SATURATION_CONSECUTIFS_MIN,
+            "permanente": False,
+        }
+    if saturation["permanente"]:
+        leger = Config.MODELE_GENERATION_LEGER
+        conseils.append(
+            f"Saturation permanente ({saturation['consecutifs']} contrôles consécutifs saturés) : "
+            f"passer durablement sur le modèle léger {leger} — ollama pull {leger} si absent, "
+            f"puis export HERMES_MODELE_GENERATION_LEGER={leger} (ou `chat --model auto`, "
+            "qui bascule automatiquement)."
+        )
+
     return {
         "profil": profil,
         "cpu": snap.get("cpu"),
@@ -232,5 +328,6 @@ def recommandations(snap: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
         "ocr_apercu_max_pages": ocr_max_pages,
         "workers_max": max(1, coeurs // 2),
         "psutil": psutil is not None,
+        "saturation": saturation,
         "conseils": conseils,
     }

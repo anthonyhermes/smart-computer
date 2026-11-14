@@ -117,3 +117,55 @@ def test_recommandations_disque_plein():
 def test_ram_info_retourne_dict_ou_none():
     ram = ressources.ram_info()
     assert ram is None or {"total_octets", "disponible_octets"} <= set(ram)
+
+
+def test_saturation_persistante_apres_controles_consecutifs(tmp_path):
+    from hermes_local.systeme.ressources import saturation_persistante
+
+    histo = tmp_path / "saturation.json"
+    sature = _snap(ram_go=16, coeurs=4, libre_go=1.0)
+    for _ in range(Config.SATURATION_CONSECUTIFS_MIN):
+        r = saturation_persistante(snap=sature, chemin=histo, enregistrer=True)
+    assert r["sature"] is True
+    assert r["consecutifs"] == Config.SATURATION_CONSECUTIFS_MIN
+    assert r["permanente"] is True
+
+
+def test_saturation_interrompue_non_permanente(tmp_path):
+    from hermes_local.systeme.ressources import saturation_persistante
+
+    histo = tmp_path / "saturation.json"
+    sature = _snap(ram_go=16, coeurs=4, libre_go=1.0)
+    ok = _snap(ram_go=32, coeurs=8, libre_go=16)
+    for _ in range(Config.SATURATION_CONSECUTIFS_MIN - 1):
+        saturation_persistante(snap=sature, chemin=histo, enregistrer=True)
+    r = saturation_persistante(snap=ok, chemin=histo, enregistrer=True)
+    assert r["sature"] is False
+    assert r["consecutifs"] == 0
+    assert r["permanente"] is False
+
+
+def test_saturation_snap_fictif_sans_enregistrement(tmp_path):
+    from hermes_local.systeme.ressources import saturation_persistante
+
+    histo = tmp_path / "saturation.json"
+    sature = _snap(ram_go=16, coeurs=4, libre_go=1.0)
+    r = saturation_persistante(snap=sature, chemin=histo)
+    assert r["permanente"] is False
+    assert not histo.exists()
+
+
+def test_recommandations_propose_modele_leger_si_saturation_permanente(tmp_path, monkeypatch):
+    monkeypatch.setattr(Config, "SATURATION_HISTOIRE_FICHIER", tmp_path / "saturation.json")
+    sature = _snap(ram_go=16, coeurs=4, libre_go=1.0)
+    monkeypatch.setattr(ressources, "snapshot", lambda: sature)
+    rec = None
+    for _ in range(Config.SATURATION_CONSECUTIFS_MIN):
+        rec = recommandations()
+    assert rec["saturation"]["permanente"] is True
+    assert any("Saturation permanente" in c and Config.MODELE_GENERATION_LEGER in c for c in rec["conseils"])
+
+
+def test_recommandations_inclut_saturation():
+    rec = recommandations(_snap(ram_go=32, coeurs=8, libre_go=16))
+    assert {"sature", "consecutifs", "permanente"} <= set(rec["saturation"])

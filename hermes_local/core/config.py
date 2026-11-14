@@ -167,6 +167,15 @@ class Config:
     # Sous ce seuil de RAM libre (Go), on bascule sur le modèle léger et on
     # réduit la prévisualisation OCR
     RAM_LIBRE_MIN_GO = float(os.environ.get("HERMES_RAM_LIBRE_MIN_GO", "4"))
+    # Surveillance de la saturation : historique des contrôles (json) et
+    # nombre de contrôles consécutifs saturés au-delà duquel la saturation
+    # est considérée comme permanente (proposition de modèle plus léger)
+    SATURATION_HISTOIRE_FICHIER = Path(os.environ.get(
+        "HERMES_SATURATION_HISTOIRE",
+        str(BASE_DIR / "ressources_saturation.json"),
+    ))
+    SATURATION_HISTOIRE_MAX = int(os.environ.get("HERMES_SATURATION_HISTOIRE_MAX", "20"))
+    SATURATION_CONSECUTIFS_MIN = int(os.environ.get("HERMES_SATURATION_CONSECUTIFS_MIN", "5"))
     
     # ========================================================================
     # OCR (PDF scannés / images -> texte, 100 % local)
