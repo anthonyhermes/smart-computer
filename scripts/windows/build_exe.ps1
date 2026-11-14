@@ -4,11 +4,13 @@
     Construit setup_hermes.exe à partir de setup_hermes.ps1 (module ps2exe, PSGallery).
 
 .DESCRIPTION
-    Installe le module ps2exe si absent (scope CurrentUser), puis compile le
-    lanceur PowerShell en exécutable console. L'exe généré embarque
-    setup_hermes.ps1 : il est autonome (hors d'un clone du dépôt, il clone le dépôt
-    public dans %LOCALAPPDATA%\hermes-local\smart-computer) et appelle dans tous les
-    cas setup_hermes.sh via le sh.exe de Git for Windows.
+    Installe le module ps2exe si absent (scope CurrentUser), puis compile le lanceur
+    PowerShell en exécutable console. L'exe embarque setup_hermes.ps1 AVEC une archive
+    zip du dépôt (git archive HEAD, injectée à la place du placeholder
+    __HERMES_REPO_ARCHIVE_B64__) : il est donc autonome — hors d'un clone du dépôt, il
+    extrait cette archive dans %LOCALAPPDATA%\hermes-local\smart-computer puis lance
+    scripts/setup_hermes.sh via le sh.exe de Git for Windows (le dépôt étant privé,
+    aucun clone anonyme n'est possible).
 
 .EXAMPLE
     powershell -ExecutionPolicy Bypass -File .\scripts\windows\build_exe.ps1
@@ -17,6 +19,7 @@
 $ErrorActionPreference = 'Stop'
 
 $scriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
+$repoDir = Split-Path -Parent $scriptDir
 
 if (-not (Get-Module -ListAvailable -Name ps2exe)) {
     Write-Host "Installation du module ps2exe (CurrentUser)..."
@@ -26,7 +29,25 @@ Import-Module ps2exe
 
 $inFile  = Join-Path $scriptDir 'setup_hermes.ps1'
 $outFile = Join-Path $scriptDir 'setup_hermes.exe'
-Invoke-PS2EXE -InputFile $inFile -OutputFile $outFile
 
-Write-Host "Exécutable généré : $outFile"
+# Archive zip du dépôt embarquée dans l'exe.
+$archiveZip = Join-Path $env:TEMP ("hermes-repo-" + [guid]::NewGuid().ToString('N') + '.zip')
+git -C $repoDir archive --format=zip -o $archiveZip HEAD
+if ($LASTEXITCODE -ne 0) { throw "git archive a échoué dans $repoDir" }
+$b64 = [Convert]::ToBase64String([System.IO.File]::ReadAllBytes($archiveZip))
+
+$src = Get-Content -Raw -LiteralPath $inFile
+if ($src -notmatch '__HERMES_REPO_ARCHIVE_B64__') { throw "Placeholder __HERMES_REPO_ARCHIVE_B64__ absent de setup_hermes.ps1" }
+$src = $src -replace '__HERMES_REPO_ARCHIVE_B64__', $b64
+$tmpPs1 = Join-Path $env:TEMP ("setup_hermes-" + [guid]::NewGuid().ToString('N') + '.ps1')
+[System.IO.File]::WriteAllText($tmpPs1, $src)
+
+try {
+    Invoke-PS2EXE -InputFile $tmpPs1 -OutputFile $outFile
+} finally {
+    Remove-Item -LiteralPath $archiveZip, $tmpPs1 -Force -ErrorAction SilentlyContinue
+}
+
+$mo = [math]::Round((Get-Item -LiteralPath $outFile).Length / 1MB, 1)
+Write-Host "Exécutable généré : $outFile ($mo Mo, archive du dépôt embarquée)"
 Write-Host "Double-cliquez dessus ou lancez : .\setup_hermes.exe --help"

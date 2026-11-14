@@ -7,12 +7,15 @@
     Deux modes :
     - Mode dépôt : si scripts/setup_hermes.sh existe à côté du lanceur (dossier du dépôt
       cloné), il est exécuté tel quel.
-    - Mode autonome : sinon, le dépôt public est cloné (--depth 1) dans HERMES_SETUP_DIR
-      (défaut %LOCALAPPDATA%\hermes-local\smart-computer) — ou mis à jour s'il y est déjà —
-      puis c'est le scripts/setup_hermes.sh de ce clone qui est exécuté. L'exécutable
-      compilé par ps2exe (build_exe.ps1) embarque ce script : il fonctionne donc depuis
-      n'importe quel dossier, par simple double-clic.
-    Dans les deux cas, l'exécution passe par le sh.exe de Git for Windows et tous les
+    - Mode autonome : sinon, l'archive zip du dépôt embarquée dans l'exe (placeholder
+      __HERMES_REPO_ARCHIVE_B64__, remplacée au build par build_exe.ps1 via git archive)
+      est extraite dans HERMES_SETUP_DIR (défaut %LOCALAPPDATA%\hermes-local\smart-computer),
+      puis c'est le scripts/setup_hermes.sh extrait qui est exécuté. Aucun accès réseau
+      n'est nécessaire pour le code lui-même (le dépôt étant privé, pas de clone anonyme).
+      Si le script est lancé brut (.ps1, sans archive embarquée), c'est un clone git du
+      dépôt qui est utilisé à la place (HERMES_REPO_URL / HERMES_BRANCH) — réservé aux
+      collaborateurs ayant accès au dépôt.
+    Dans tous les cas, l'exécution passe par le sh.exe de Git for Windows et tous les
     arguments sont transmis (ex. --dry-run, --skip-keys, -y).
     Une seule source de vérité pour l'installation : scripts/setup_hermes.sh (POSIX).
 
@@ -29,6 +32,9 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 
+# Remplacé au build (build_exe.ps1) par l'archive zip du dépôt en base64.
+$RepoArchiveB64 = '__HERMES_REPO_ARCHIVE_B64__'
+
 # Chemin du lanceur : .ps1 (MyCommand.Path) ou exe ps2exe (le process courant est l'exe,
 # MyCommand.Path y est vide).
 $selfPath = $MyInvocation.MyCommand.Path
@@ -37,9 +43,8 @@ $scriptDir = Split-Path -Parent $selfPath
 
 function Invoke-Native {
     # Commande native avec EAP=Continue localement : en PowerShell 5.1, un stderr natif
-    # avec $ErrorActionPreference='Stop' provoquerait un arrêt fatal (ex. git clone
-    # écrit "Cloning into ..." sur stderr). Le code de retour reste lisible via
-    # $LASTEXITCODE après l'appel.
+    # avec $ErrorActionPreference='Stop' provoquerait un arrêt fatal (ex. git écrit
+    # "Cloning into ..." sur stderr). Le code de retour reste lisible via $LASTEXITCODE.
     param([string]$Exe, [string[]]$Arguments)
     $ErrorActionPreference = 'Continue'
     & $Exe @Arguments
@@ -66,27 +71,42 @@ if (-not $sh) {
 
 $shScript = Join-Path (Split-Path -Parent $scriptDir) 'setup_hermes.sh'
 if (-not (Test-Path -LiteralPath $shScript)) {
-    # Mode autonome : cloner (ou mettre à jour) le dépôt public.
-    $repoUrl  = if ($env:HERMES_REPO_URL)  { $env:HERMES_REPO_URL }  else { 'https://github.com/anthonyhermes/smart-computer.git' }
-    $branch   = if ($env:HERMES_BRANCH)    { $env:HERMES_BRANCH }    else { 'main' }
+    # Mode autonome : obtenir le dépôt dans HERMES_SETUP_DIR.
     $setupDir = if ($env:HERMES_SETUP_DIR) { $env:HERMES_SETUP_DIR } else { Join-Path $env:LOCALAPPDATA 'hermes-local\smart-computer' }
-    $git = Find-InGitInstall 'cmd\git.exe'
-    if (-not $git) { $git = Find-InGitInstall 'bin\git.exe' }
-    if (-not $git) {
-        Write-Error "git.exe introuvable (requis en mode autonome). Installez Git for Windows : https://git-scm.com/download/win"
-        exit 1
-    }
-    if (Test-Path -LiteralPath (Join-Path $setupDir '.git')) {
-        Write-Host "Mise à jour du dépôt existant : $setupDir"
-        Invoke-Native $git @('-C', $setupDir, 'fetch', '--depth', '1', 'origin', $branch)
-        Invoke-Native $git @('-C', $setupDir, 'reset', '--hard', 'FETCH_HEAD')
-        if ($LASTEXITCODE -ne 0) { Write-Error "Échec de la mise à jour du dépôt dans $setupDir"; exit 1 }
+    if ($RepoArchiveB64 -and ($RepoArchiveB64 -ne '__HERMES_REPO_ARCHIVE_B64__')) {
+        # Archive embarquée dans l'exe : extraire puis copier (écrase les fichiers du dépôt,
+        # conserve le reste : .venv, etc.).
+        Write-Host "Extraction du dépôt embarqué dans $setupDir ..."
+        Add-Type -AssemblyName System.IO.Compression.FileSystem
+        $zip = Join-Path $env:TEMP ("hermes-repo-" + [guid]::NewGuid().ToString('N') + '.zip')
+        $extract = Join-Path $env:TEMP ("hermes-repo-" + [guid]::NewGuid().ToString('N'))
+        [System.IO.File]::WriteAllBytes($zip, [Convert]::FromBase64String($RepoArchiveB64))
+        [System.IO.Compression.ZipFile]::ExtractToDirectory($zip, $extract)
+        New-Item -ItemType Directory -Force -Path $setupDir | Out-Null
+        Copy-Item -Path (Join-Path $extract '*') -Destination $setupDir -Recurse -Force
+        Remove-Item -LiteralPath $zip, $extract -Recurse -Force
     } else {
-        Write-Host "Clonage de $repoUrl (branche $branch) dans $setupDir ..."
-        $parent = Split-Path -Parent $setupDir
-        if ($parent) { New-Item -ItemType Directory -Force -Path $parent | Out-Null }
-        Invoke-Native $git @('clone', '--depth', '1', '--branch', $branch, $repoUrl, $setupDir)
-        if ($LASTEXITCODE -ne 0) { Write-Error "git clone a échoué ($repoUrl -> $setupDir)"; exit 1 }
+        # .ps1 lancé brut (pas d'archive embarquée) : clone git (accès dépôt requis).
+        $repoUrl = if ($env:HERMES_REPO_URL) { $env:HERMES_REPO_URL } else { 'https://github.com/anthonyhermes/smart-computer.git' }
+        $branch  = if ($env:HERMES_BRANCH)  { $env:HERMES_BRANCH }  else { 'main' }
+        $git = Find-InGitInstall 'cmd\git.exe'
+        if (-not $git) { $git = Find-InGitInstall 'bin\git.exe' }
+        if (-not $git) {
+            Write-Error "git.exe introuvable. Installez Git for Windows : https://git-scm.com/download/win"
+            exit 1
+        }
+        if (Test-Path -LiteralPath (Join-Path $setupDir '.git')) {
+            Write-Host "Mise à jour du dépôt existant : $setupDir"
+            Invoke-Native $git @('-C', $setupDir, 'fetch', '--depth', '1', 'origin', $branch)
+            Invoke-Native $git @('-C', $setupDir, 'reset', '--hard', 'FETCH_HEAD')
+            if ($LASTEXITCODE -ne 0) { Write-Error "Échec de la mise à jour du dépôt dans $setupDir"; exit 1 }
+        } else {
+            Write-Host "Clonage de $repoUrl (branche $branch) dans $setupDir ..."
+            $parent = Split-Path -Parent $setupDir
+            if ($parent) { New-Item -ItemType Directory -Force -Path $parent | Out-Null }
+            Invoke-Native $git @('clone', '--depth', '1', '--branch', $branch, $repoUrl, $setupDir)
+            if ($LASTEXITCODE -ne 0) { Write-Error "git clone a échoué ($repoUrl -> $setupDir)"; exit 1 }
+        }
     }
     $shScript = Join-Path $setupDir 'scripts\setup_hermes.sh'
 }

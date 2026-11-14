@@ -153,11 +153,13 @@ de Git for Windows : **une seule source de vérité** (le script POSIX).
 
 Deux modes :
 - **Depuis le dépôt cloné** : placé dans `scripts/windows/`, l'exe lance le `scripts/setup_hermes.sh` du dépôt.
-- **Autonome** (double-clic depuis n'importe où) : sans dépôt à côté, l'exe clone le dépôt public
-  (`--depth 1`, branche `main`) dans `%LOCALAPPDATA%/hermes-local/smart-computer` — ou le met à jour
-  s'il y est déjà — puis lance l'installation depuis ce clone.
-  Variables d'environnement surchargeables : `HERMES_REPO_URL`, `HERMES_BRANCH`, `HERMES_SETUP_DIR`.
-  Prérequis dans les deux cas : **Git for Windows** (fournit `sh.exe` et `git.exe`).
+- **Autonome** (double-clic depuis n'importe où) : l'exe embarque une **archive zip du dépôt**
+  (générée au build par `build_exe.ps1` via `git archive`) et l'extrait dans
+  `%LOCALAPPDATA%/hermes-local/smart-computer` (surchargeable : `HERMES_SETUP_DIR`), puis lance
+  l'installation depuis là — aucun accès réseau requis pour le code lui-même (le dépôt étant privé).
+  Si le `.ps1` est lancé brut (hors exe), c'est un clone git qui est utilisé à la place
+  (`HERMES_REPO_URL`, `HERMES_BRANCH` — réservé aux collaborateurs ayant accès au dépôt).
+  Prérequis dans les deux cas : **Git for Windows** (fournit `sh.exe`).
 
 #### Ce que le lanceur installe réellement (au-delà des téléchargements)
 
