@@ -19,17 +19,14 @@
     arguments sont transmis (ex. --dry-run, --skip-keys, -y).
     Une seule source de vérité pour l'installation : scripts/setup_hermes.sh (POSIX).
 
-.PARAMETER LauncherArgs
-    Arguments transmis tels quels à setup_hermes.sh.
-
 .EXAMPLE
     .\setup_hermes.exe --dry-run
     .\setup_hermes.exe --skip-keys -y
+
+.NOTES
+    Pas de bloc param() : $args conserve les arguments bruts (un param avec
+    ValueFromRemainingArguments ferait perdre un tiret : --help deviendrait -help).
 #>
-param(
-    [Parameter(ValueFromRemainingArguments = $true)]
-    [string[]]$LauncherArgs
-)
 $ErrorActionPreference = 'Stop'
 
 # Remplacé au build (build_exe.ps1) par l'archive zip du dépôt en base64.
@@ -130,7 +127,7 @@ if (-not (Test-Path -LiteralPath $shScript)) {
 # peut empêcher sh de trouver le script ; en -c, bash reçoit le chemin tel quel et les
 # arguments (--help, --dry-run, ...) ne sont pas altérés.
 $msysScript = Convert-ToMsysPath $shScript
-$quotedArgs = @($LauncherArgs | ForEach-Object { "'" + ($_ -replace "'", "'\''") + "'" })
+$quotedArgs = @($args | ForEach-Object { "'" + ($_ -replace "'", "'\''") + "'" })
 $cmdLine = "exec '$msysScript'" + $(if ($quotedArgs.Count -gt 0) { ' ' + ($quotedArgs -join ' ') } else { '' })
 Invoke-Native $sh @('-c', $cmdLine)
 exit $LASTEXITCODE
