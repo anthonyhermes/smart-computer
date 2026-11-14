@@ -78,6 +78,12 @@ def cmd_ressources(args) -> int:
         print("  GPU   : non détecté (CPU seul)")
     print(f"  Modèle de génération conseillé : {rec['modele_generation']}")
     print(f"  Aperçu OCR max : {rec['ocr_apercu_max_pages']} page(s), workers max : {rec['workers_max']}")
+    bench = rec.get("bench") or {}
+    if bench.get("date"):
+        perime = " — PÉRIMÉ, relancer `cli.py ressources bench`" if bench.get("perime") else ""
+        print(f"  Bench : cache du {bench['date']} ({bench['age_jours']} j){perime}")
+    else:
+        print("  Bench : aucun cache (lancer `cli.py ressources bench` pour affiner la sélection)")
     for c in rec["conseils"]:
         print(f"  - {c}")
     return 0
@@ -86,8 +92,27 @@ def cmd_ressources(args) -> int:
 def cmd_ressources_modele(args) -> int:
     """Modèle de génération conseillé pour CETTE machine (profil mesuré + Ollama)."""
     from hermes_local.core.ia_local import OllamaClient
-    from hermes_local.systeme.ressources import modele_conseille
+    from hermes_local.systeme.ressources import modele_conseille, modele_pour_tache
+    if getattr(args, "tache", None):
+        res = modele_pour_tache(args.tache)
+        if args.json:
+            _print_json(res)
+            return 0
+        print(f"Tâche '{res['tache']}' -> modèle : {res['modele']}")
+        print(f"  ({res['raison']})")
+        print(f"  Installation : ollama pull {res['modele']}")
+        return 0
     mc = modele_conseille()
+    if getattr(args, "draft", False):
+        from hermes_local.systeme.catalogue_modeles import draft_pour
+        mc["draft"] = draft_pour(mc["modele"])
+    if args.json:
+        mc["installe"] = None
+        client = OllamaClient()
+        if client.is_available():
+            mc["installe"] = mc["modele"] in client.list_models()
+        _print_json(mc)
+        return 0
     print(f"Profil machine : {mc['profil']} ({mc['ram_totale_go']} Go de RAM, {mc['coeurs']} coeur(s))")
     gpu = mc.get("gpu") or {}
     if gpu.get("type") not in (None, "cpu"):
@@ -96,15 +121,16 @@ def cmd_ressources_modele(args) -> int:
     print(f"Modèle de génération conseillé : {mc['modele']} (source : {mc['source']})")
     if mc.get("catalogue"):
         print(f"  Catalogue    : {mc['catalogue']['raison']}")
-    if args.json:
-        mc["installe"] = None
-        client = OllamaClient()
-        if client.is_available():
-            mc["installe"] = mc["modele"] in client.list_models()
-        _print_json(mc)
-        return 0
     print(f"  Installation : {mc['commande']}")
     print(f"  Surcharge    : export {mc['cle_env']}=<modele>")
+    d = mc.get("draft")
+    if getattr(args, "draft", False):
+        if d:
+            print(f"  Draft (décodage spéculatif) : {d['draft']}")
+            print(f"  Modelfile :\n{d['modelfile']}")
+            print(f"  Commande  : {d['commande']}  (puis utiliser le modèle '{d['nom']}')")
+        else:
+            print("  Draft : aucun modèle draft connu pour ce modèle (voir Config.DRAFT_MODELS)")
     client = OllamaClient()
     if not client.is_available():
         print("  Ollama injoignable : statut d'installation inconnu (démarrer Ollama puis revoir).")
@@ -116,9 +142,18 @@ def cmd_ressources_modele(args) -> int:
 
 
 def cmd_ressources_bench(args) -> int:
-    """Benchmark local réel des modèles installés (tok/s, chargement, RAM)."""
-    from hermes_local.systeme.benchmark import bench_catalogue
-    res = bench_catalogue()
+    """Benchmark local réel des modèles installés (tok/s médian, chargement, RAM)."""
+    from hermes_local.core.config import Config
+    from hermes_local.systeme.benchmark import bench_catalogue, infos_bench
+    if getattr(args, "si_perime", False):
+        infos = infos_bench()
+        if not infos["perime"]:
+            if args.json:
+                _print_json(infos)
+            else:
+                print(f"Cache de benchmark frais ({infos['date']}, {infos['age_jours']} j) — rien à faire.")
+            return 0
+    res = bench_catalogue(runs=getattr(args, "runs", None))
     if res.get("erreur"):
         print(f"Erreur : {res['erreur']}", file=sys.stderr)
         return 1
@@ -129,10 +164,12 @@ def cmd_ressources_bench(args) -> int:
         print("Aucun modèle de génération installé à benchmarker "
               "(installer d'abord : voir `cli.py ressources modele`).")
         return 0
-    print(f"Benchmark local ({res['date']}) — prompt de référence, température 0 :")
+    print(f"Benchmark local ({res['date']}) — prompt de référence, température 0, "
+          f"médiane de {Config.BENCH_RUNS} runs :")
     for nom, r in sorted(res["resultats"].items(), key=lambda x: -x[1]["tok_s"]):
         ram = f", {r['ram_go']} Go en RAM" if r.get("ram_go") else ""
-        print(f"  {nom:<36} {r['tok_s']:>6} tok/s  (chargement {r['chargement_s']} s{ram})")
+        runs = f", {r['runs']} runs" if r.get("runs") else ""
+        print(f"  {nom:<36} {r['tok_s']:>6} tok/s  (chargement {r['chargement_s']} s{runs}{ram})")
     if res["ignores"]:
         print(f"  Ignorés (pas installés/échec) : {', '.join(res['ignores'])}")
     print("\nLes résultats alimentent la sélection (`cli.py ressources modele`) : "
@@ -269,8 +306,12 @@ def cmd_chat(args) -> int:
     messages.append({"role": "user", "content": args.message})
 
     if args.model == "auto":
-        from hermes_local.systeme.ressources import choisir_modele
+        from hermes_local.systeme.ressources import choisir_modele, saturation_persistante
         args.model = choisir_modele()
+        try:
+            saturation_persistante()  # mesure réelle historisée (saturation permanente)
+        except Exception:
+            pass
         print(f"[modèle auto : {args.model}]", file=sys.stderr)
 
     response, source = ia_manager.chat(
@@ -1837,6 +1878,7 @@ def cmd_relecture(args) -> int:
 
 
 def build_parser() -> argparse.ArgumentParser:
+    from hermes_local.core.config import Config
     parser = argparse.ArgumentParser(
         prog="hermes",
         description="Hermes Local - CLI unifiée (IA locale, connaissance, tâches, chiffrement)"
@@ -1852,9 +1894,15 @@ def build_parser() -> argparse.ArgumentParser:
     r_sub = p.add_subparsers(title="surveillance")
     p_mod = r_sub.add_parser("modele", help="Modèle de génération conseillé pour cette machine (profil, commande, statut Ollama)")
     p_mod.add_argument("--json", action="store_true")
+    p_mod.add_argument("--tache", help="Routage par tâche (ex. resume, ner, classification) : modèle léger si machine modeste")
+    p_mod.add_argument("--draft", action="store_true",
+                       help="Affiche aussi le modèle draft (décodage spéculatif, Modelfile DRAFT) pour le modèle conseillé")
     p_mod.set_defaults(func=cmd_ressources_modele)
-    p_bench = r_sub.add_parser("bench", help="Benchmark local réel des modèles installés (tok/s, chargement, RAM) — alimente la sélection")
+    p_bench = r_sub.add_parser("bench", help="Benchmark local réel de TOUS les modèles de génération installés (tok/s médian, chargement, RAM) — alimente la sélection")
     p_bench.add_argument("--json", action="store_true")
+    p_bench.add_argument("--runs", type=int, help=f"Nombre de runs par modèle (défaut : {Config.BENCH_RUNS})")
+    p_bench.add_argument("--si-perime", action="store_true",
+                         help=f"N'exécute que si le cache a plus de {Config.BENCH_MAX_AGE_JOURS} j (défaut) ou est absent")
     p_bench.set_defaults(func=cmd_ressources_bench)
     p_cat = r_sub.add_parser("catalogue", help="Catalogue vivant des modèles ; --actualiser vérifie le registre, --renouveler découvre aussi les nouveautés (réseau explicite)")
     p_cat.add_argument("--actualiser", action="store_true")

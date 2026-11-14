@@ -142,12 +142,60 @@ def disque_info(chemin: Optional[str] = None) -> Dict[str, Any]:
     }
 
 
+def _gpu_vulkan() -> Optional[Dict[str, Any]]:
+    """GPU via `vulkaninfo --summary` (iGPU Intel/AMD, etc.) — best-effort.
+
+    La VRAM n'est pas fiablement exposée ici : vram_go=None (le budget RAM
+    reste appliqué).
+    """
+    try:
+        out = subprocess.run(["vulkaninfo", "--summary"],
+                             capture_output=True, text=True, timeout=10)
+        if out.returncode == 0:
+            import re as _re
+            m = _re.search(r"deviceName\s*=\s*(.+)", out.stdout)
+            if m and m.group(1).strip():
+                return {"type": "vulkan", "vram_go": None,
+                        "detail": f"Vulkan : {m.group(1).strip()}"}
+    except (OSError, subprocess.TimeoutExpired):
+        pass
+    return None
+
+
+def _gpu_windows_cim() -> Optional[Dict[str, Any]]:
+    """GPU Windows via CIM (Win32_VideoController) — iGPU, VRAM = AdapterRAM."""
+    if os.name != "nt":
+        return None
+    try:
+        out = subprocess.run(
+            ["powershell", "-NoProfile", "-Command",
+             "Get-CimInstance Win32_VideoController | Select-Object Name,AdapterRAM "
+             "| ConvertTo-Json"],
+            capture_output=True, text=True, timeout=20)
+        if out.returncode == 0 and out.stdout.strip():
+            data = json.loads(out.stdout)
+            if isinstance(data, dict):
+                data = [data]
+            cartes = [c for c in data if isinstance(c, dict) and c.get("Name")]
+            if cartes:
+                carte = max(cartes, key=lambda c: c.get("AdapterRAM") or 0)
+                nom = str(carte.get("Name") or "GPU")
+                vram = round((carte.get("AdapterRAM") or 0) / 1e9, 1) or None
+                type_ = "intel_igpu" if "intel" in nom.lower() else "windows_gpu"
+                return {"type": type_, "vram_go": vram, "detail": f"Windows CIM : {nom}"}
+    except (OSError, subprocess.TimeoutExpired, ValueError):
+        pass
+    return None
+
+
 def gpu_info() -> Dict[str, Any]:
     """Détection GPU/VRAM (best-effort, stdlib uniquement).
 
     - NVIDIA : `nvidia-smi --query-gpu=memory.total` (VRAM dédiée, Mo)
     - AMD ROCm : `rocm-smi --showmeminfo vram` (octets)
     - Apple Silicon : mémoire unifiée (VRAM = RAM, accélération Metal auto)
+    - Vulkan : `vulkaninfo --summary` (iGPU Intel/AMD..., VRAM inconnue)
+    - Windows : CIM `Win32_VideoController` (VRAM = AdapterRAM)
     - sinon : CPU seul ("type": "cpu", vram_go None)
 
     Retourne {"type", "vram_go", "detail"}. HERMES_VRAM_GO (Go) force la
@@ -186,6 +234,12 @@ def gpu_info() -> Dict[str, Any]:
         totale = _go(ram.get("total_octets"))
         return {"type": "apple_unifiee", "vram_go": totale,
                 "detail": "Apple Silicon, mémoire unifiée (Metal)"}
+    v = _gpu_vulkan()
+    if v:
+        return v
+    w = _gpu_windows_cim()
+    if w:
+        return w
     return {"type": "cpu", "vram_go": None, "detail": "Pas de GPU détecté"}
 
 
@@ -277,19 +331,56 @@ def basculer_modele_leger(host: Optional[str] = None) -> Dict[str, Any]:
         return {"action": None,
                 "message": f"Ollama injoignable — bascule reportée (ollama pull {leger} à relancer)."}
     if leger in client.list_models():
-        return {"action": "deja_installe",
-                "message": f"{leger} déjà installé : bascule automatique effective (chat --model auto)."}
+        msg = f"{leger} déjà installé : bascule automatique effective (chat --model auto)."
+        if Config.AUTO_PILOTE_CONFIG:
+            ecrite = ecrire_recommandation_config(leger)
+            if ecrite:
+                msg += f" Recommandation écrite dans {ecrite}."
+        return {"action": "deja_installe", "message": msg}
     try:
         r = requests.post(f"{client.host}/api/pull",
                           json={"name": leger, "stream": False}, timeout=600)
         if r.status_code == 200 and r.json().get("status") in ("success", None):
-            return {"action": "installe",
-                    "message": f"{leger} téléchargé : bascule automatique effective (chat --model auto)."}
+            msg = f"{leger} téléchargé : bascule automatique effective (chat --model auto)."
+            if Config.AUTO_PILOTE_CONFIG:
+                ecrite = ecrire_recommandation_config(leger)
+                if ecrite:
+                    msg += f" Recommandation écrite dans {ecrite}."
+            return {"action": "installe", "message": msg}
         return {"action": None,
                 "message": f"Échec du téléchargement de {leger} ({r.status_code}) — ollama pull {leger} manuellement."}
     except Exception as e:
         return {"action": None,
                 "message": f"Échec du téléchargement de {leger} ({e}) — ollama pull {leger} manuellement."}
+
+
+def ecrire_recommandation_config(modele: str, chemin: Optional[Path] = None) -> Optional[Path]:
+    """Écrit la recommandation de modèle léger dans config_local.py (opt-in).
+
+    Cible par défaut `Config.BASE_DIR / "config_local.py"` (créé par
+    l'installateur, chmod 600) : met à jour la ligne
+    `Config.MODELE_GENERATION_LEGER = "..."` de façon idempotente. Ne crée
+    jamais le fichier s'il est absent. Retourne le chemin écrit, ou None.
+    """
+    cible = Path(chemin) if chemin is not None else Config.BASE_DIR / "config_local.py"
+    if not cible.exists():
+        return None
+    ligne = f'Config.MODELE_GENERATION_LEGER = "{modele}"'
+    try:
+        lignes = cible.read_text(encoding="utf-8").splitlines()
+        lignes = [l for l in lignes if not l.startswith("Config.MODELE_GENERATION_LEGER")]
+        lignes.append("")
+        lignes.append("# Auto-pilote Hermes Local (HERMES_AUTO_PILOTE=1 + HERMES_AUTO_PILOTE_CONFIG=1)")
+        lignes.append(ligne)
+        cible.write_text("\n".join(lignes) + "\n", encoding="utf-8")
+        if os.name == "posix":
+            try:
+                os.chmod(cible, 0o600)
+            except OSError:
+                pass
+        return cible
+    except OSError:
+        return None
 
 
 def saturation_persistante(
@@ -329,6 +420,36 @@ def saturation_persistante(
         "seuil_consecutifs": Config.SATURATION_CONSECUTIFS_MIN,
         "permanente": sature and consecutifs >= Config.SATURATION_CONSECUTIFS_MIN,
     }
+
+
+# Tâches simples routées vers le modèle léger quand la machine est modeste
+TACHES_LEGERES = {
+    "classification", "ner", "extraction", "resume", "titre",
+    "recherche", "traduction", "reformulation", "faq",
+}
+
+
+def modele_pour_tache(tache: str, snap: Any = _MESURE_REELLE) -> Dict[str, Any]:
+    """Modèle conseillé pour une tâche donnée (routage léger / lourd).
+
+    Les tâches simples (classification, NER, résumé, recherche...) passent
+    par le modèle léger quand la machine est modeste (profil "léger" ou RAM
+    libre < 2 x RAM_LIBRE_MIN_GO) : le plus gros modèle reste disponible pour
+    les tâches exigeantes via `choisir_modele()` / `chat --model auto`.
+    """
+    mesure_reelle = snap is _MESURE_REELLE
+    snap = snapshot() if mesure_reelle else snap
+    tache = (tache or "").strip().lower()
+    profil = profil_machine(snap)
+    libre = ram_libre_go(snap)
+    modeste = profil == "leger" or (libre is not None and libre < 2 * Config.RAM_LIBRE_MIN_GO)
+    if tache in TACHES_LEGERES and modeste:
+        return {"tache": tache, "modele": Config.MODELE_GENERATION_LEGER,
+                "raison": f"tâche légère + machine modeste (profil {profil}, "
+                          f"{libre} Go libres) -> modèle léger"}
+    return {"tache": tache, "modele": choisir_modele(snap=snap),
+            "raison": f"tâche standard/exigeante -> meilleur modèle pour la machine "
+                      f"(profil {profil})"}
 
 
 def choisir_modele(prefere: Optional[str] = None, snap: Optional[Dict[str, Any]] = None) -> str:
@@ -462,7 +583,7 @@ def recommandations(snap: Any = _MESURE_REELLE) -> Dict[str, Any]:
         )
 
     gpu = snap.get("gpu") if isinstance(snap.get("gpu"), dict) else gpu_info()
-    if gpu.get("type") == "nvidia" or gpu.get("type") == "amd":
+    if gpu.get("vram_go") and gpu.get("type") not in ("cpu", "apple_unifiee"):
         conseils.append(
             f"GPU détecté ({gpu.get('detail')}, {gpu.get('vram_go')} Go de VRAM) : "
             "budget VRAM pris en compte pour le choix du modèle (offload complet "
@@ -472,6 +593,23 @@ def recommandations(snap: Any = _MESURE_REELLE) -> Dict[str, Any]:
         conseils.append(
             "Apple Silicon (mémoire unifiée) : accélération Metal automatique, "
             "budget RAM inchangé (VRAM partagée)."
+        )
+    elif gpu.get("type") in ("vulkan", "intel_igpu", "windows_gpu"):
+        conseils.append(
+            f"GPU détecté ({gpu.get('detail')}) : accélération possible ; VRAM non "
+            "mesurée par cette sonde, le budget RAM reste appliqué."
+        )
+    try:
+        from hermes_local.systeme.benchmark import infos_bench
+        bench = infos_bench()
+    except Exception:
+        bench = None
+    if bench is not None and bench["perime"]:
+        age_txt = (f" ({bench['age_jours']} j > {bench['max_age_jours']} j)"
+                   if bench["age_jours"] is not None else " (absent)")
+        conseils.append(
+            f"Cache de benchmark périmé{age_txt} : relancer `cli.py ressources bench` "
+            "pour affiner la sélection (à qualité égale, le plus rapide MESURÉ gagne)."
         )
     return {
         "profil": profil,
@@ -484,6 +622,7 @@ def recommandations(snap: Any = _MESURE_REELLE) -> Dict[str, Any]:
         "ocr_apercu_max_pages": ocr_max_pages,
         "workers_max": max(1, coeurs // 2),
         "psutil": psutil is not None,
+        "bench": bench,
         "saturation": saturation,
         "conseils": conseils,
     }
