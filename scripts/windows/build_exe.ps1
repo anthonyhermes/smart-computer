@@ -37,8 +37,12 @@ if ($LASTEXITCODE -ne 0) { throw "git archive a échoué dans $repoDir" }
 $b64 = [Convert]::ToBase64String([System.IO.File]::ReadAllBytes($archiveZip))
 
 $src = Get-Content -Raw -LiteralPath $inFile
-if ($src -notmatch '__HERMES_REPO_ARCHIVE_B64__') { throw "Placeholder __HERMES_REPO_ARCHIVE_B64__ absent de setup_hermes.ps1" }
-$src = $src -replace '__HERMES_REPO_ARCHIVE_B64__', $b64
+# Remplacement littéral (String.Replace, pas -replace regex) et UNIQUEMENT sur la ligne
+# d'affectation : la comparaison "-ne '__HERMES_REPO_ARCHIVE_B64__'" de setup_hermes.ps1
+# doit rester intacte pour détecter la présence de l'archive embarquée.
+$marker = "`$RepoArchiveB64 = '__HERMES_REPO_ARCHIVE_B64__'"
+if (-not $src.Contains($marker)) { throw "Ligne `$RepoArchiveB64 = '__HERMES_REPO_ARCHIVE_B64__' absente de setup_hermes.ps1" }
+$src = $src.Replace($marker, "`$RepoArchiveB64 = '$b64'")
 $tmpPs1 = Join-Path $env:TEMP ("setup_hermes-" + [guid]::NewGuid().ToString('N') + '.ps1')
 [System.IO.File]::WriteAllText($tmpPs1, $src)
 
