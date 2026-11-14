@@ -74,6 +74,14 @@ jobs:
           Write-Host "--- contenu de $env:HERMES_SETUP_DIR ---"
           Get-ChildItem $env:HERMES_SETUP_DIR -Recurse -ErrorAction SilentlyContinue | Select-Object -First 40 | ForEach-Object { Write-Host $_.FullName }
           Write-Host "---------------------------------------"
+          Write-Host "--- scripts extrait ---"
+          Get-ChildItem (Join-Path $env:HERMES_SETUP_DIR 'scripts') -ErrorAction SilentlyContinue | ForEach-Object { Write-Host $_.Name }
+          $shdbg = 'C:\Program Files\Git\bin\sh.exe'
+          $log2 = Join-Path $env:TEMP 'smoke-sh-manuel.txt'
+          cmd /c "`"$shdbg`" $env:HERMES_SETUP_DIR\scripts\setup_hermes.sh --help" > $log2 2>&1
+          Write-Host "--- sh manuel sur le script extrait (exit=$LASTEXITCODE) ---"
+          Write-Host (Get-Content $log2 -Raw -ErrorAction SilentlyContinue)
+          Write-Host "------------------------------------"
           if ($code -ne 0) { throw "Mode autonome --help a echoue (code $code)" }
           if ($out -match 'ERROR|Exception:') { throw "Erreur dans la sortie autonome" }
           if ($out -notmatch 'Usage') { throw "Sortie autonome inattendue" }
