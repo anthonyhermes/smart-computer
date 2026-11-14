@@ -266,10 +266,15 @@ def choisir_modele(prefere: Optional[str] = None, snap: Optional[Dict[str, Any]]
 def modele_conseille(snap: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     """Modèle de génération conseillé selon le profil machine (léger/standard/confort).
 
-    Mapping : profil -> modèle (surchargeable par env) :
-      - leger    -> Config.MODELE_GENERATION_LEGER   (HERMES_MODELE_GENERATION_LEGER)
-      - standard -> Config.DEFAULT_MODELS[generation] (défaut du projet)
-      - confort  -> Config.MODELE_GENERATION_CONFORT (HERMES_MODELE_GENERATION_CONFORT)
+    Ordre de priorité :
+    1. Surcharge explicite par env selon le profil mesuré :
+       - leger    -> HERMES_MODELE_GENERATION_LEGER
+       - confort  -> HERMES_MODELE_GENERATION_CONFORT
+       (si la variable est définie, elle gagne)
+    2. Catalogue vivant (catalogue_modeles.meilleur_modele) : meilleur candidat
+       qui rentre dans le budget RAM, trié par qualité puis légèreté —
+       rafraîchissable via `cli.py ressources catalogue --actualiser`.
+    3. Repli statique : MODELE_GENERATION_LEGER / _CONFORT / défaut du projet.
 
     Utilisé par `choisir_modele()` (`chat --model auto`), `recommandations()`
     et l'installateur (`setup_hermes.sh` télécharge le modèle conseillé plutôt
@@ -277,20 +282,42 @@ def modele_conseille(snap: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     """
     snap = snap if snap is not None else snapshot()
     profil = profil_machine(snap)
-    if profil == "leger":
-        modele, cle_env = Config.MODELE_GENERATION_LEGER, "HERMES_MODELE_GENERATION_LEGER"
-    elif profil == "confort":
-        modele, cle_env = Config.MODELE_GENERATION_CONFORT, "HERMES_MODELE_GENERATION_CONFORT"
+    cle_env = {
+        "leger": "HERMES_MODELE_GENERATION_LEGER",
+        "confort": "HERMES_MODELE_GENERATION_CONFORT",
+    }.get(profil)
+    if cle_env and os.environ.get(cle_env):
+        modele = os.environ[cle_env]
+        source = "surcharge env"
+        catalogue: Optional[Dict[str, Any]] = None
     else:
-        modele, cle_env = Config.DEFAULT_MODELS["generation"], "HERMES_MODELE_GENERATION (défaut du projet)"
-    return {
+        catalogue = None
+        try:
+            from hermes_local.systeme.catalogue_modeles import meilleur_modele
+            catalogue = meilleur_modele(snap=snap)
+        except Exception:
+            catalogue = None
+        if catalogue and catalogue.get("nom"):
+            modele = catalogue["nom"]
+            source = "catalogue vivant"
+        elif profil == "leger":
+            modele, source = Config.MODELE_GENERATION_LEGER, "repli config"
+        elif profil == "confort":
+            modele, source = Config.MODELE_GENERATION_CONFORT, "repli config"
+        else:
+            modele, source = Config.DEFAULT_MODELS["generation"], "repli config"
+    resultat = {
         "profil": profil,
         "modele": modele,
-        "cle_env": cle_env,
+        "cle_env": cle_env or "HERMES_MODELE_GENERATION_LEGER/_CONFORT",
         "ram_totale_go": ram_totale_go(snap),
         "coeurs": (snap.get("cpu") or {}).get("coeurs") or 1,
         "commande": f"ollama pull {modele}",
+        "source": source,
     }
+    if catalogue:
+        resultat["catalogue"] = catalogue
+    return resultat
 
 
 def recommandations(snap: Any = _MESURE_REELLE) -> Dict[str, Any]:

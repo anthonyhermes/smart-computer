@@ -83,7 +83,9 @@ def cmd_ressources_modele(args) -> int:
     from hermes_local.systeme.ressources import modele_conseille
     mc = modele_conseille()
     print(f"Profil machine : {mc['profil']} ({mc['ram_totale_go']} Go de RAM, {mc['coeurs']} coeur(s))")
-    print(f"Modèle de génération conseillé : {mc['modele']}")
+    print(f"Modèle de génération conseillé : {mc['modele']} (source : {mc['source']})")
+    if mc.get("catalogue"):
+        print(f"  Catalogue    : {mc['catalogue']['raison']}")
     if args.json:
         mc["installe"] = None
         client = OllamaClient()
@@ -101,6 +103,27 @@ def cmd_ressources_modele(args) -> int:
     else:
         print("  \u2717 Pas encore installé localement")
     return 0
+
+
+def cmd_ressources_catalogue(args) -> int:
+    """Catalogue vivant des modèles ; --actualiser vérifie le registre Ollama (réseau explicite)."""
+    from hermes_local.systeme.catalogue_modeles import actualiser_catalogue, charger_catalogue
+    if args.actualiser:
+        print("Vérification des modèles du catalogue contre le registre Ollama (réseau)...")
+        res = actualiser_catalogue()
+        print(f"\u2713 {res['verifies']} modèle(s) vérifié(s), cache : {res['fichier']}")
+        if res["absents"]:
+            print(f"  Introuvables au registre (désactivés) : {', '.join(res['absents'])}")
+    modeles = charger_catalogue()
+    if args.json:
+        _print_json({"modeles": modeles})
+        return 0
+    for m in modeles:
+        etat = "" if m.get("actif", True) else " [introuvable au registre]"
+        print(f"  {m['nom']:<36} {m['role']:<11} ~{m.get('taille_go', '?')} Go  qualité {m.get('qualite', '?')}/5{etat}")
+    print("\nActualiser (réseau explicite) : cli.py ressources catalogue --actualiser")
+    return 0
+
 
 
 def cmd_ressources_surveiller(args) -> int:
@@ -1785,6 +1808,10 @@ def build_parser() -> argparse.ArgumentParser:
     p_mod = r_sub.add_parser("modele", help="Modèle de génération conseillé pour cette machine (profil, commande, statut Ollama)")
     p_mod.add_argument("--json", action="store_true")
     p_mod.set_defaults(func=cmd_ressources_modele)
+    p_cat = r_sub.add_parser("catalogue", help="Catalogue vivant des modèles ; --actualiser vérifie le registre Ollama (réseau explicite)")
+    p_cat.add_argument("--actualiser", action="store_true")
+    p_cat.add_argument("--json", action="store_true")
+    p_cat.set_defaults(func=cmd_ressources_catalogue)
     p_surv = r_sub.add_parser("surveiller", help="Planifier la surveillance récurrente des ressources (saturation permanente -> notification modèle léger)")
     p_surv.add_argument("--frequence", choices=["horaire", "quotidien", "hebdomadaire"], default="horaire")
     p_surv.add_argument("--db")

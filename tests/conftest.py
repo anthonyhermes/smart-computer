@@ -11,6 +11,7 @@ _TMP = Path(tempfile.mkdtemp(prefix="hermes_test_"))
 os.environ["CACHE_DIR"] = str(_TMP / "cache")
 os.environ["BASE_DIR"] = str(_TMP / "base")
 os.environ["HERMES_SATURATION_HISTOIRE"] = str(_TMP / "base" / "ressources_saturation.json")
+os.environ["HERMES_CATALOGUE_MODELES"] = str(_TMP / "base" / "catalogue_modeles.json")
 os.environ.pop("HERMES_MASTER_KEY", None)
 os.environ.pop("MISTRAL_API_KEY", None)
 

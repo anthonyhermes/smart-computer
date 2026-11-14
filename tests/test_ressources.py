@@ -219,16 +219,73 @@ def test_scheduler_frequence_horaire(tmp_path):
 
 
 def test_modele_conseille_par_profil():
+    """Le catalogue vivant drive la proposition (env non défini)."""
     from hermes_local.systeme.ressources import modele_conseille
     mc = modele_conseille(snap=_snap(ram_go=8, coeurs=2))
-    assert mc["profil"] == "leger" and mc["modele"] == Config.MODELE_GENERATION_LEGER
+    assert mc["profil"] == "leger" and mc["source"] == "catalogue vivant"
+    # budget min(0.75*8, 0.4*8) = 3.2 Go -> qwen3.5:2b (qualité 3, 2.7 Go)
+    assert mc["modele"] == "qwen3.5:2b"
     mc = modele_conseille(snap=_snap(ram_go=16, coeurs=4))
-    assert mc["profil"] == "standard" and mc["modele"] == Config.DEFAULT_MODELS["generation"]
+    assert mc["profil"] == "standard"
+    # budget min(12, 6.4) = 6.4 Go -> qwen3.5:4b (qualité 4, 3.7 Go)
+    assert mc["modele"] == "qwen3.5:4b"
     mc = modele_conseille(snap=_snap(ram_go=32, coeurs=8))
-    assert mc["profil"] == "confort" and mc["modele"] == Config.MODELE_GENERATION_CONFORT
+    assert mc["profil"] == "confort"
+    # budget min(24, 12.8) = 12.8 Go -> qwen3.5:9b (qualité 5, 6.6 Go, plus léger que mistral 24b à qualité égale)
+    assert mc["modele"] == Config.MODELE_GENERATION_CONFORT
     assert mc["commande"] == f"ollama pull {Config.MODELE_GENERATION_CONFORT}"
+
+
+def test_modele_conseille_surcharge_env(monkeypatch):
+    from hermes_local.systeme.ressources import modele_conseille
+    monkeypatch.setenv("HERMES_MODELE_GENERATION_LEGER", "mon-modele-leger")
+    mc = modele_conseille(snap=_snap(ram_go=8, coeurs=2))
+    assert mc["modele"] == "mon-modele-leger" and mc["source"] == "surcharge env"
+
+
+def test_modele_conseille_repli_catalogue_vide(tmp_path, monkeypatch):
+    from hermes_local.systeme import ressources as res_mod
+    from hermes_local.systeme.ressources import modele_conseille
+    monkeypatch.setattr(res_mod.Config, "CATALOGUE_MODELES_FICHIER", tmp_path / "inexistant.json")
+    monkeypatch.setattr("hermes_local.systeme.catalogue_modeles.charger_catalogue", lambda chemin=None: [])
+    mc = modele_conseille(snap=_snap(ram_go=16, coeurs=4))
+    assert mc["source"] == "repli config" and mc["modele"] == Config.DEFAULT_MODELS["generation"]
 
 
 def test_choisir_modele_confort_defaut():
     s = _snap(ram_go=64, coeurs=16, libre_go=32)
     assert choisir_modele(snap=s) == Config.MODELE_GENERATION_CONFORT
+
+def test_catalogue_meilleur_modele_budget_et_tri():
+    from hermes_local.systeme.catalogue_modeles import meilleur_modele
+    # budget serré : seuls les petits modèles passent, la qualité décide
+    r = meilleur_modele(snap=_snap(ram_go=4, coeurs=2, libre_go=4))
+    assert r["nom"] == "qwen3.5:0.8b"
+    # à qualité égale, le plus léger gagne (réactivité)
+    cat = [
+        {"nom": "lourd:7b", "role": "generation", "taille_go": 5.0, "qualite": 3, "actif": True},
+        {"nom": "reactif:3b", "role": "generation", "taille_go": 2.0, "qualite": 3, "actif": True},
+    ]
+    import hermes_local.systeme.catalogue_modeles as cm
+    import hermes_local.systeme.ressources as res_mod
+    orig = cm.charger_catalogue
+    cm.charger_catalogue = lambda chemin=None: cat
+    try:
+        r = meilleur_modele(snap=_snap(ram_go=16, coeurs=4, libre_go=16))
+        assert r["nom"] == "reactif:3b"
+    finally:
+        cm.charger_catalogue = orig
+
+
+def test_catalogue_actualiser_absents(tmp_path, monkeypatch):
+    import hermes_local.systeme.catalogue_modeles as cm
+    monkeypatch.setattr(cm.Config, "CATALOGUE_MODELES_FICHIER", tmp_path / "cat.json")
+    monkeypatch.setattr(cm, "taille_reelle", lambda nom, timeout=15: 2.5 if nom == "qwen3.5:2b" else None)
+    res = cm.actualiser_catalogue()
+    assert res["verifies"] >= 1 and "qwen3.5:2b" not in res["absents"]
+    assert "bge-m3" in res["absents"]
+    # le cache local est écrit et relu, les absents sont désactivés
+    modeles = cm.charger_catalogue()
+    par_nom = {m["nom"]: m for m in modeles}
+    assert par_nom["qwen3.5:2b"]["actif"] is True and par_nom["qwen3.5:2b"]["taille_go"] == 2.5
+    assert par_nom["bge-m3"]["actif"] is False

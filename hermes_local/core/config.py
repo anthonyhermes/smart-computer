@@ -179,6 +179,13 @@ class Config:
     SATURATION_HISTOIRE_MAX = int(os.environ.get("HERMES_SATURATION_HISTOIRE_MAX", "20"))
     SATURATION_CONSECUTIFS_MIN = int(os.environ.get("HERMES_SATURATION_CONSECUTIFS_MIN", "5"))
     
+    # Catalogue vivant des modèles Ollama (catalogue_modeles.py) : cache local
+    # actualisé via `cli.py ressources catalogue --actualiser` (registre Ollama)
+    CATALOGUE_MODELES_FICHIER = Path(os.environ.get(
+        "HERMES_CATALOGUE_MODELES",
+        str(BASE_DIR / "catalogue_modeles.json"),
+    ))
+    
     # ========================================================================
     # OCR (PDF scannés / images -> texte, 100 % local)
     # ========================================================================
