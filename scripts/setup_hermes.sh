@@ -559,17 +559,18 @@ step_models() {
     if [ -n "${VENV_PY:-}" ] && [ -x "$VENV_PY" ]; then _py="$VENV_PY"
     elif command -v python3 >/dev/null 2>&1; then _py="python3"; fi
     if [ -n "$_py" ]; then
-        # Actualisation du catalogue vivant (best-effort : l'installateur est déjà
-        # une opération réseau explicite ; en cas d'échec -> catalogue embarqué)
+        # Renouvellement du catalogue vivant selon l'offre Ollama (best-effort :
+        # l'installateur est déjà une opération réseau explicite ; en cas d'échec
+        # -> catalogue embarqué)
         if "$_py" -c "import requests" >/dev/null 2>&1; then
-            _cat=$("$_py" -c "from hermes_local.systeme.catalogue_modeles import actualiser_catalogue; r = actualiser_catalogue(); print('Catalogue actualisé : %d modèle(s) vérifié(s) au registre Ollama%s' % (r['verifies'], ' — introuvables : ' + ', '.join(r['absents']) if r['absents'] else ''))" 2>/dev/null || true)
+            _cat=$("$_py" -c "from hermes_local.systeme.catalogue_modeles import renouveler_catalogue; r = renouveler_catalogue(); print('Catalogue renouvelé : %d famille(s) parcourue(s), %d modèle(s) vérifié(s)%s%s' % (r['familles'], r['verifies'], ' — ajoutés : ' + ', '.join(r['ajoutes']) if r['ajoutes'] else '', ' — introuvables : ' + ', '.join(r['desactives']) if r['desactives'] else ''))" 2>/dev/null || true)
             if [ -n "$_cat" ]; then
                 say "$_cat"
             else
-                say "Catalogue non actualisé (réseau indisponible) — utilisation du catalogue embarqué."
+                say "Catalogue non renouvelé (réseau indisponible) — utilisation du catalogue embarqué."
             fi
         else
-            say "requests indisponible : catalogue embarqué utilisé sans actualisation."
+            say "requests indisponible : catalogue embarqué utilisé sans renouvellement."
         fi
         _gen=$("$_py" -c "from hermes_local.systeme.ressources import modele_conseille; print(modele_conseille()['modele'])" 2>/dev/null || true)
         if [ -n "$_gen" ]; then

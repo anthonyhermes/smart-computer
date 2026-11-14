@@ -290,3 +290,64 @@ def test_catalogue_actualiser_absents(tmp_path, monkeypatch):
     par_nom = {m["nom"]: m for m in modeles}
     assert par_nom["qwen3.5:2b"]["actif"] is True and par_nom["qwen3.5:2b"]["taille_go"] == 2.5
     assert par_nom["bge-m3"]["actif"] is False
+
+
+def test_catalogue_renouvellement_decouverte(tmp_path, monkeypatch):
+    import hermes_local.systeme.catalogue_modeles as cm
+
+    monkeypatch.setattr(cm.Config, "CATALOGUE_FAMILLES_SUIVIES", ["qwen"])
+    monkeypatch.setattr(cm.Config, "CATALOGUE_MODELES_FICHIER", tmp_path / "cat.json")
+    # bibliothèque : qwen10 existe désormais, qwen3.5 toujours
+    monkeypatch.setattr(cm, "familles_disponibles",
+                       lambda timeout=15: ["qwen3.5", "qwen10", "codeqwen", "bge-m3"])
+    # tags : qwen10 expose 2b/4b ; codeqwen (préfixe non suivi) ignoré
+    monkeypatch.setattr(cm, "tags_disponibles",
+                        lambda fam, timeout=15: {"qwen10": ["2b", "4b", "4b-q8_0", "latest"],
+                                                 "qwen3.5": ["2b"], "codeqwen": ["7b"],
+                                                 "bge-m3": ["latest"]}[fam])
+    tailles = {"qwen10:2b": 2.0, "qwen10:4b": 4.0, "qwen3.5:2b": 2.68,
+               "qwen2.5:1.5b-instruct-q4_K_M": 0.99, "glm-ocr": 2.66, "bge-m3": 1.16}
+    # les autres modèles (absents de tailles) -> introuvables au registre
+    monkeypatch.setattr(cm, "taille_reelle", lambda nom, timeout=15: tailles.get(nom))
+    res = cm.renouveler_catalogue()
+    assert "qwen10:2b" in res["ajoutes"] and "qwen10:4b" in res["ajoutes"]
+    assert not any(a.startswith("codeqwen") for a in res["ajoutes"])
+    assert not any(a.startswith("bge-m3:") for a in res["ajoutes"])
+    # score heuristique par taille : 2b -> 2, 4b -> 3
+    par_nom = {m["nom"]: m for m in cm.charger_catalogue()}
+    assert par_nom["qwen10:2b"]["qualite"] == 2 and par_nom["qwen10:2b"]["source"] == "decouverte"
+    assert par_nom["qwen10:4b"]["qualite"] == 3
+    # disparus désactivés, existants conservés avec score curé
+    assert par_nom["qwen3.5:2b"]["qualite"] == 3 and par_nom["qwen3.5:2b"]["actif"] is True
+    introuvables = [n for n, m in par_nom.items() if m["actif"] is False]
+    assert any("mistral" in n for n in introuvables)
+
+
+def test_catalogue_suit_famille():
+    from hermes_local.systeme.catalogue_modeles import _suit_famille
+    prefixes = ["qwen", "mistral"]
+    assert _suit_famille("qwen", prefixes)
+    assert _suit_famille("qwen3.5", prefixes)
+    assert _suit_famille("qwen10", prefixes)
+    assert not _suit_famille("codeqwen", prefixes)
+    assert not _suit_famille("mistral-nemo", prefixes)  # suffixe pas un chiffre
+
+
+def test_catalogue_renouvellement_exclusions_et_taille(tmp_path, monkeypatch):
+    import hermes_local.systeme.catalogue_modeles as cm
+
+    monkeypatch.setattr(cm.Config, "CATALOGUE_FAMILLES_SUIVIES", ["qwen", "llama"])
+    monkeypatch.setattr(cm.Config, "CATALOGUE_TAILLE_MAX_GO", 20.0)
+    monkeypatch.setattr(cm.Config, "CATALOGUE_MODELES_FICHIER", tmp_path / "cat.json")
+    monkeypatch.setattr(cm, "familles_disponibles",
+                        lambda timeout=15: ["qwen10", "qwen10-coder", "qwen10-vl", "llama2-uncensored"])
+    monkeypatch.setattr(cm, "tags_disponibles",
+                        lambda fam, timeout=15: {"qwen10": ["2b", "100b"],
+                                                 "qwen10-coder": ["7b"],
+                                                 "qwen10-vl": ["8b"],
+                                                 "llama2-uncensored": ["7b"]}[fam])
+    tailles = {"qwen10:2b": 2.0, "qwen10:100b": 60.0, "qwen10-coder:7b": 4.0,
+               "qwen10-vl:8b": 5.0, "llama2-uncensored:7b": 4.0}
+    monkeypatch.setattr(cm, "taille_reelle", lambda nom, timeout=15: tailles.get(nom))
+    res = cm.renouveler_catalogue()
+    assert res["ajoutes"] == ["qwen10:2b"]  # coder/vl exclus, 100b trop gros

@@ -106,10 +106,19 @@ def cmd_ressources_modele(args) -> int:
 
 
 def cmd_ressources_catalogue(args) -> int:
-    """Catalogue vivant des modèles ; --actualiser vérifie le registre Ollama (réseau explicite)."""
-    from hermes_local.systeme.catalogue_modeles import actualiser_catalogue, charger_catalogue
-    if args.actualiser:
+    """Catalogue vivant des modèles ; --actualiser/--renouveler = réseau explicite."""
+    from hermes_local.systeme.catalogue_modeles import charger_catalogue, renouveler_catalogue
+    if args.renouveler:
+        print("Renouvellement selon l'offre Ollama (registre + bibliothèque, réseau)...")
+        res = renouveler_catalogue()
+        print(f"\u2713 {res['familles']} famille(s) parcourue(s), {res['verifies']} modèle(s) vérifié(s), cache : {res['fichier']}")
+        if res["ajoutes"]:
+            print(f"  Ajoutés (score heuristique, à curer) : {', '.join(res['ajoutes'])}")
+        if res["desactives"]:
+            print(f"  Introuvables au registre (désactivés) : {', '.join(res['desactives'])}")
+    elif args.actualiser:
         print("Vérification des modèles du catalogue contre le registre Ollama (réseau)...")
+        from hermes_local.systeme.catalogue_modeles import actualiser_catalogue
         res = actualiser_catalogue()
         print(f"\u2713 {res['verifies']} modèle(s) vérifié(s), cache : {res['fichier']}")
         if res["absents"]:
@@ -1808,8 +1817,9 @@ def build_parser() -> argparse.ArgumentParser:
     p_mod = r_sub.add_parser("modele", help="Modèle de génération conseillé pour cette machine (profil, commande, statut Ollama)")
     p_mod.add_argument("--json", action="store_true")
     p_mod.set_defaults(func=cmd_ressources_modele)
-    p_cat = r_sub.add_parser("catalogue", help="Catalogue vivant des modèles ; --actualiser vérifie le registre Ollama (réseau explicite)")
+    p_cat = r_sub.add_parser("catalogue", help="Catalogue vivant des modèles ; --actualiser vérifie le registre, --renouveler découvre aussi les nouveautés (réseau explicite)")
     p_cat.add_argument("--actualiser", action="store_true")
+    p_cat.add_argument("--renouveler", action="store_true")
     p_cat.add_argument("--json", action="store_true")
     p_cat.set_defaults(func=cmd_ressources_catalogue)
     p_surv = r_sub.add_parser("surveiller", help="Planifier la surveillance récurrente des ressources (saturation permanente -> notification modèle léger)")

@@ -185,6 +185,18 @@ class Config:
         "HERMES_CATALOGUE_MODELES",
         str(BASE_DIR / "catalogue_modeles.json"),
     ))
+    # Familles dont les nouvelles versions sont découvertes automatiquement
+    # au renouvellement du catalogue (préfixes : 'qwen' couvre qwen3, qwen3.5,
+    # qwen10... ; liste CSV surchargeable via HERMES_CATALOGUE_FAMILLES)
+    CATALOGUE_FAMILLES_SUIVIES = [
+        f.strip() for f in os.environ.get(
+            "HERMES_CATALOGUE_FAMILLES",
+            "qwen, mistral, llama, gemma, phi, deepseek, gpt-oss, glm",
+        ).split(",") if f.strip()
+    ]
+    # Taille maximale (Go) des modèles ajoutés par la découverte automatique :
+    # au-delà, inutile pour une machine personnelle (671b, 480b... exclus)
+    CATALOGUE_TAILLE_MAX_GO = float(os.environ.get("HERMES_CATALOGUE_TAILLE_MAX", "20"))
     
     # ========================================================================
     # OCR (PDF scannés / images -> texte, 100 % local)

@@ -26,6 +26,7 @@ Compatibilité : Python 3.12+. Dépendances : requests (déjà requis).
 
 import json
 import logging
+import re
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
@@ -36,6 +37,12 @@ from hermes_local.core.config import Config
 logger = logging.getLogger(__name__)
 
 REGISTRE_OLLAMA = "https://registry.ollama.ai/v2/library"
+BIBLIOTHEQUE_OLLAMA = "https://ollama.com/library"
+_TAGS_BASE = re.compile(r"\d+(?:\.\d+)?b")
+# Familles spécialisées exclues de la DÉCOUVERTE (le catalogue curé peut les
+# contenir manuellement) : coder, math, vision, embedding, etc.
+_FAMILLES_EXCLUES = re.compile(
+    r"(?:-|\d)(coder|math|vl|vision|embed|embedding|reasoning|tool|chatqa|gradient|chinese|uncensored)$")
 
 # Catalogue par défaut (embarqué). Champs par entrée :
 #   nom          : tag Ollama (library:tag)
@@ -158,6 +165,169 @@ def actualiser_catalogue(chemin: Optional[Path] = None,
             m["actif"] = True
     cible = sauvegarder_catalogue(modeles, chemin)
     return {"fichier": str(cible), "verifies": len(modeles), "absents": absents}
+
+
+def _qualite_heuristique(tag: str) -> int:
+    """Score de qualité heuristique (1-5) pour un tag découvert, par taille.
+
+    Les entrées curées du catalogue gardent leur score ; celui-ci ne sert
+    qu'aux nouveautés, en attendant curation humaine.
+    """
+    m = re.fullmatch(r"(\d+(?:\.\d+)?)b", tag)
+    if not m:
+        return 1
+    p = float(m.group(1))
+    if p <= 1:
+        return 1
+    if p <= 2:
+        return 2
+    if p <= 4:
+        return 3
+    if p <= 9:
+        return 4
+    return 5
+
+
+def _famille(nom: str) -> str:
+    return nom.rsplit(":", 1)[0] if ":" in nom else nom
+
+
+def _suit_famille(famille: str, prefixes: List[str]) -> bool:
+    """Famille suivie : égale à un préfixe, ou préfixe + suffixe commençant par un
+    chiffre (ex. 'qwen' couvre 'qwen3', 'qwen3.5', 'qwen10', pas 'codeqwen').
+    """
+    for p in prefixes:
+        if famille == p or (famille.startswith(p) and famille[len(p):len(p) + 1].isdigit()):
+            return True
+    return False
+
+
+def _version_famille(famille: str, prefixe: str) -> Optional[tuple]:
+    """Version numérique d'une famille après un préfixe ('qwen3.5'/'qwen' -> (3, 5)).
+
+    Retourne None si la suite du préfixe n'est pas une version numérique
+    (ex. 'mistral-nemo', 'glm-ocr').
+    """
+    if not famille.startswith(prefixe):
+        return None
+    m = re.match(r"[\d.]+", famille[len(prefixe):])
+    if not m:
+        return None
+    try:
+        return tuple(int(x) for x in m.group(0).strip(".").split("."))
+    except ValueError:
+        return None
+
+
+def familles_disponibles(timeout: int = 15) -> List[str]:
+    """Familles visibles sur la bibliothèque ollama.com/library (réseau explicite)."""
+    r = requests.get(BIBLIOTHEQUE_OLLAMA, timeout=timeout)
+    r.raise_for_status()
+    return sorted(set(re.findall(r'href="/library/([a-z0-9\-._]+)"', r.text)))
+
+
+def tags_disponibles(famille: str, timeout: int = 15) -> List[str]:
+    """Tags d'une famille sur ollama.com/library/<famille>/tags (réseau explicite)."""
+    r = requests.get(f"{BIBLIOTHEQUE_OLLAMA}/{famille}/tags", timeout=timeout)
+    r.raise_for_status()
+    return sorted(set(re.findall(
+        rf'href="/library/{re.escape(famille)}:([a-z0-9\-._]+)"', r.text)))
+
+
+def renouveler_catalogue(chemin: Optional[Path] = None,
+                         timeout: int = 15) -> Dict[str, Any]:
+    """Renouvelle le catalogue selon l'OFFRE Ollama (réseau explicite).
+
+    1. Vérifie les entrées existantes (comme `actualiser_catalogue`) :
+       tailles réelles, disparus désactivés.
+    2. Découvre les nouvelles versions des familles suivies
+       (`Config.CATALOGUE_FAMILLES_SUIVIES` — le préfixe 'qwen' couvrira
+       'qwen10' demain) via la bibliothèque ollama.com et les pages de tags ;
+       les nouveaux tags de taille (ex. '14b') sont ajoutés avec leur taille
+       réelle au registre et un score heuristique en attendant curation.
+
+    Retourne {fichier, familles, verifies, ajoutes, desactives}.
+    """
+    modeles = charger_catalogue(chemin)
+    familles_catalogue = {_famille(m["nom"]) for m in modeles}
+
+    desactives: List[str] = []
+    for m in modeles:
+        t = taille_reelle(m["nom"], timeout=timeout)
+        if t is None:
+            m["actif"] = False
+            desactives.append(m["nom"])
+        else:
+            m["taille_go"] = t
+            m["actif"] = True
+
+    prefixes = [p.strip() for p in Config.CATALOGUE_FAMILLES_SUIVIES if p.strip()]
+    try:
+        page = familles_disponibles(timeout=timeout)
+    except Exception as e:
+        logger.warning("Bibliothèque Ollama indisponible : %s", e)
+        page = []
+    # Découverte : familles générationnelles suivies, hors familles
+    # spécialisées (coder/math/vision/...) ; seules les familles AUSSI RÉCENTES
+    # ou plus récentes que la plus récente du catalogue sont découvertes
+    # (les vieilles générations déjà couvertes ne s'accumulent pas) ; les
+    # familles déjà au catalogue (curées) gardent leurs nouveaux tags
+    versions_max: Dict[str, tuple] = {}
+    for fam in familles_catalogue:
+        for p in prefixes:
+            v = _version_famille(fam, p)
+            if v is not None:
+                if p not in versions_max or v > versions_max[p]:
+                    versions_max[p] = v
+    suivies = set()
+    for f in page:
+        if not _suit_famille(f, prefixes) or _FAMILLES_EXCLUES.search(f):
+            continue
+        p_famille = next((p for p in prefixes
+                          if f == p or (f.startswith(p) and f[len(p):len(p) + 1].isdigit())), None)
+        v = _version_famille(f, p_famille) if p_famille else None
+        v_max = versions_max.get(p_famille) if p_famille else None
+        # sans version lisible : conservée si le préfixe n'a pas de version
+        # connue au catalogue (ex. 'mistral'), sinon considérée plus ancienne
+        if v is None:
+            v = (0,)
+        if v_max is None or v >= v_max:
+            suivies.add(f)
+    cibles = sorted(familles_catalogue | suivies)
+
+    existants = {m["nom"] for m in modeles}
+    ajoutes: List[str] = []
+    for fam in cibles:
+        try:
+            tags = tags_disponibles(fam, timeout=timeout)
+        except Exception as e:
+            logger.warning("Tags de %s indisponibles : %s", fam, e)
+            continue
+        for tag in tags:
+            if not _TAGS_BASE.fullmatch(tag):
+                continue
+            nom = f"{fam}:{tag}"
+            if nom in existants:
+                continue
+            t = taille_reelle(nom, timeout=timeout)
+            if t is None or t > Config.CATALOGUE_TAILLE_MAX_GO:
+                continue
+            modeles.append({
+                "nom": nom, "role": "generation", "taille_go": t,
+                "qualite": _qualite_heuristique(tag), "contexte": 32768,
+                "actif": True, "source": "decouverte",
+            })
+            existants.add(nom)
+            ajoutes.append(nom)
+
+    cible_fichier = sauvegarder_catalogue(modeles, chemin)
+    return {
+        "fichier": str(cible_fichier),
+        "familles": len(cibles),
+        "verifies": len(modeles) - len(ajoutes),
+        "ajoutes": ajoutes,
+        "desactives": desactives,
+    }
 
 
 def meilleur_modele(snap: Optional[Dict[str, Any]] = None,
