@@ -12,38 +12,41 @@
 - ✅ **Organisation pro/privé** : Tâches, notes et documents structurés via une CLI unifiée
 - ✅ **Chiffrement local** : Protéger les fichiers sensibles (Fernet/AES) sans quitter la machine
 
-## 🏗️ Architecture
+## 🗺️ Architecture
 
-```
-┌─────────────────────────────────────────────────────────────┐
-│                        HERMES (NOUS)                          │
-│                  (Interface Utilisateur)                      │
-└─────────────────────────────────────────────────────────────┘
-                                 │
-                                 ▼
-┌─────────────────────────────────────────────────────────────┐
-│                    HERMES LOCAL BRIDGE                        │
-│  ┌─────────────┐    ┌─────────────┐    ┌───────────────────┐ │
-│  │  Gestion    │    │  Exécution  │    │    Fallback       │ │
-│  │  des tâches │───▶│   Locale    │───▶│    vers API       │ │
-│  └─────────────┘    └─────────────┘    └───────────────────┘ │
-└─────────────────────────────────────────────────────────────┘
-                                 │
-         ┌───────────────────────┼───────────────────────┐
-         ▼                       ▼                       ▼
-┌───────────────┐    ┌───────────────┐    ┌─────────────────┐
-│   Cache       │    │   Ollama      │    │   API Mistral   │
-│   SQLite      │    │   (Local)     │    │   (Externe)     │
-└───────────────┘    └───────────────┘    └─────────────────┘
-         │                       │                       │
-         ▼                       ▼                       ▼
-┌─────────────────────────────────────────────────────────────┐
-│                    BASE DE CONNAISSANCES                     │
-│  ┌─────────────┐    ┌─────────────┐    ┌───────────────────┐ │
-│  │  ChromaDB   │    │  Embeddings │    │   Documents       │ │
-│  │  (Vecteurs) │    │   (bge-m3)  │    │   indexés        │ │
-│  └─────────────┘    └─────────────┘    └───────────────────┘ │
-└─────────────────────────────────────────────────────────────┘
+```mermaid
+flowchart TD
+    HERMES["🧠 HERMES (NOUS)<br/>interface conversationnelle"]
+
+    subgraph BRIDGE["HERMES LOCAL BRIDGE — points d'entrée"]
+        CLI["💻 CLI unifiée<br/>python cli.py ..."]
+        API["🔌 API loopback<br/>cli.py serve : 127.0.0.1 + token, écriture désactivée"]
+        ADDIN["📎 Complément Office<br/>volet Word / Excel / PowerPoint 2019"]
+    end
+
+    subgraph ESPACES["Espaces pro / privé — données locales (~/.hermes_local)"]
+        PRO["💼 Espace pro<br/>documents triés (ingest), projets, contacts, KB pro"]
+        PRIVE["🔒 Espace privé<br/>tâches, agenda, notes, finances, habitudes, journal chiffré,<br/>mémoire long terme, sessions, veille, scheduler, skills"]
+    end
+
+    subgraph MOTEUR["Moteur IA — chaîne de fallback"]
+        CACHE["💾 Cache SQLite (SHA-256)"]
+        OLLAMA["🦙 Ollama local<br/>génération, traduction, embeddings bge-m3, vision"]
+        MISTRAL["☁️ API Mistral<br/>opt-in explicite, dernier recours"]
+        CACHE --> OLLAMA --> MISTRAL
+    end
+
+    subgraph STOCK["Stockage — connaissances et sécurité"]
+        KB["📚 Base de connaissances RAG<br/>ChromaDB ou vector store SQLite"]
+        SEC["🛡️ Chiffrement Fernet/AES, vault, backup chiffré,<br/>sandbox de code, détection PII (privacy)"]
+    end
+
+    HERMES --> BRIDGE
+    BRIDGE --> ESPACES
+    BRIDGE --> MOTEUR
+    ESPACES --> KB
+    MOTEUR --> KB
+    ESPACES --- SEC
 ```
 
 ## 📦 Stratégie de Fallback
@@ -341,8 +344,14 @@ smart-computer/
 │   │   ├── voix.py             # STT (whisper local) / TTS (espeak-ng, piper) si installés
 │   │   └── office_addin.py     # Complément Office (volet Word/Excel/PowerPoint 2019) : manifeste + assist() + /addin/*
 │   └── systeme/
-│       └── ressources.py       # Ressources machine (CPU, RAM, disque) : profil léger/standard/confort,
-│                               # modèle conseillé, limites OCR — `cli.py ressources`, `chat --model auto`
+│       ├── ressources.py         # Ressources machine (CPU, RAM, disque, GPU/VRAM) : profil
+│       │                         #   léger/standard/confort, modèle conseillé, limites OCR —
+│       │                         #   `cli.py ressources`, `chat --model auto`, surveillance saturation
+│       ├── catalogue_modeles.py  # Catalogue vivant des modèles Ollama : meilleur modèle selon le
+│       │                         #   budget RAM — `cli.py ressources catalogue`
+│       ├── benchmark.py          # Benchmark réel (tok/s médian) de tous les modèles installés —
+│       │                         #   `cli.py ressources bench`
+│       └── scores_live.py        # Score live des modèles découverts (validation communautaire HF)
 └── tests/                  # Tests unitaires (pytest) + smoke_test.py (CI)
 ```
 
@@ -1050,8 +1059,6 @@ Module d'intégration avec Hermes.
 - `hermes_custom()` : Fonction pour Hermes (tâche custom)
 - `@hermes_task` : Décorateur pour tâches Hermes
 
-## 🤝 Contribution
-
 ### `hermes_local/knowledge/knowledge_base.py`
 
 Base de connaissances RAG locale.
@@ -1083,12 +1090,52 @@ Chiffrement local (Fernet/AES via `cryptography`).
 
 ### `cli.py`
 
-CLI unifiée : `status`, `ressources`, `chat`, `translate`, `analyse`, `kb` (add/search/ask/stats/list/rm/dedup/clear), `hermes_local/espaces/taches` (add/list/done/rm/extract/export/stats), `notes`, `encrypt`, `decrypt`.
+CLI unifiée : 46 sous-commandes — `status`, `ressources`, `init`, `espaces`, `classer`, `chat`, `translate`, `analyse`, `kb`, `taches`, `notes`, `encrypt`/`decrypt`/`grep-enc`/`decrypt-dir`/`encrypt-dir`, `serve`, `addin`, `search`, `memoire`, `sessions`, `scheduler`, `skills`, `run-code`, `web`, `agenda`, `projets`, `contacts`, `ner`, `vision`, `diff`, `gen`, `mail`, `vault`, `backup`, `finances`, `habitudes`, `journal`, `veille`, `voix`, `import`, `dashboard`, `relecture`, `ingest`, `privacy`, `scan`.
 
 ```bash
 python cli.py --help
 python cli.py kb --help
 ```
+
+### Autres modules du package
+
+- `core/config.py` : configuration centralisée (chemins des espaces pro/privé, API locale, profils machine, clé maître)
+- `knowledge/ingestion.py` : tri des documents (entrée unique `tri/input/`, règles + IA 100 % locale, verrouillage des sensibles)
+- `knowledge/scan.py` : scan du disque en lecture seule (catalogue des fichiers utiles)
+- `knowledge/recherche.py` : recherche globale unifiée (kb, mémoire, tâches, notes, agenda, contacts, projets)
+- `knowledge/ner.py` : extraction d'entités (regex dates/montants/emails + IA locale)
+- `knowledge/vision.py` : vision locale (modèle Ollama, ex. glm-ocr)
+- `knowledge/diff_docs.py` : comparaison de deux documents (+ résumé IA des changements)
+- `knowledge/relecture.py` : correction/relecture de textes 100 % locale
+- `knowledge/generation_docs.py` : templates de documents + export PDF
+- `knowledge/mails.py` : lecture/résumé de mails locaux (.eml, mbox)
+- `knowledge/imports.py` : import local Obsidian/Notion/Todoist/CSV
+- `espaces/espaces.py` : arborescence des espaces pro/privé + collections KB séparées (`cli.py init` / `espaces`)
+- `espaces/agenda.py` : agenda JSON + export/import iCalendar (.ics)
+- `espaces/projets.py` : projets pro (kanban, jalons, budget)
+- `espaces/contacts.py` : contacts (CRM léger, espace pro)
+- `espaces/finances.py` : finances personnelles (transactions, budget mensuel, CSV)
+- `espaces/habitudes.py` : suivi d'habitudes (streaks) + journal chiffré `.enc`
+- `espaces/memoire.py` : mémoire long terme (JSON + RAG dédié), injectée via `chat --memoire`
+- `espaces/sessions.py` : sessions de conversation persistantes (`chat --session`)
+- `espaces/veille.py` : veille internet par sujets + RSS + signets (réseau sur appel explicite uniquement)
+- `espaces/scheduler.py` : planificateur local (rappels, récurrences, échéances)
+- `espaces/skills.py` : registre de skills appelables (écriture contrôlée)
+- `espaces/dashboard.py` : métriques d'usage locales + rapport hebdomadaire
+- `securite/privacy.py` : détection PII (masquage) + classification confidentiel
+- `securite/vault.py` : coffre-fort de mots de passe (chiffré au repos)
+- `securite/backup.py` : sauvegarde chiffrée de `~/.hermes_local` + restauration
+- `securite/sandbox.py` : exécution de code Python en sandbox locale (réseau bloqué)
+- `interfaces/server.py` : API HTTP loopback sécurisée (127.0.0.1 + token) + mini UI web
+- `interfaces/web.py` : fetch/résumé de pages web (réseau uniquement sur appel explicite)
+- `interfaces/voix.py` : STT (whisper) / TTS (espeak-ng, piper) si installés
+- `interfaces/office_addin.py` : complément Office (manifeste + assist() + `/addin/*`)
+- `systeme/ressources.py` : ressources machine (CPU/RAM/disque/GPU) + profil et modèle conseillé
+- `systeme/catalogue_modeles.py` : catalogue vivant des modèles Ollama + choix selon le budget RAM
+- `systeme/benchmark.py` : benchmark réel (tok/s) de tous les modèles installés
+- `systeme/scores_live.py` : score live des modèles découverts via la communauté Hugging Face
+
+## 🧑‍💻 Contribution
 
 Les contributions sont les bienvenues ! Voici comment contribuer :
 
