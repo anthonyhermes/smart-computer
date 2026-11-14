@@ -50,16 +50,6 @@ function Invoke-Native {
     & $Exe @Arguments
 }
 
-function Convert-ToMsysPath {
-    # Convertit C:\... en /c/... pour sh.exe, sans dépendre de la conversion MSYS
-    # (désactivable selon l'environnement, ex. MSYS_NO_PATHCONV).
-    param([string]$Path)
-    if ($Path -match '^([A-Za-z]):[\\/](.*)$') {
-        return '/' + $Matches[1].ToLower() + '/' + ($Matches[2] -replace '\\', '/')
-    }
-    return $Path
-}
-
 function Find-InGitInstall {
     param([string]$Relative)
     $roots = @($env:ProgramFiles, ${env:ProgramFiles(x86)})
@@ -126,5 +116,5 @@ if (-not (Test-Path -LiteralPath $shScript)) {
     exit 1
 }
 
-Invoke-Native $sh (@((Convert-ToMsysPath $shScript)) + @($LauncherArgs))
+Invoke-Native $sh (@($shScript) + @($LauncherArgs))
 exit $LASTEXITCODE
