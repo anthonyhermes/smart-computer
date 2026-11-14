@@ -144,6 +144,10 @@ powershell -ExecutionPolicy Bypass -File .\scripts\windows\build_exe.ps1   # ins
 .\scripts\windows\setup_hermes.exe --help
 ```
 
+> Prêt à l'emploi : `setup_hermes.exe` est aussi compilé automatiquement par le workflow
+> `build-installer-exe` (à chaque tag `v*`, avec son SHA-256) et téléchargeable dans les
+> [Releases GitHub](https://github.com/anthonyhermes/smart-computer/releases).
+
 L'`.exe` généré embarque `scripts/windows/setup_hermes.ps1` et délègue à `scripts/setup_hermes.sh` via le `sh.exe`
 de Git for Windows : **une seule source de vérité** (le script POSIX), et l'exécutable doit
 rester dans le dossier du dépôt, dans `scripts/windows`, à côté de `setup_hermes.ps1`.

@@ -1,0 +1,67 @@
+name: build-installer-exe
+
+# Compile scripts/windows/setup_hermes.exe (ps2exe) sur un runner Windows :
+# - manuellement (workflow_dispatch, ex. depuis une branche de travail)
+# - automatiquement sur chaque tag v* -> publie aussi une Release GitHub
+# L'exe reste livrable en artifact de run dans tous les cas.
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write  # necessaire a action-gh-release sur les tags
+
+concurrency:
+  group: build-installer-exe-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  exe-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Compiler setup_hermes.exe (ps2exe via build_exe.ps1)
+        shell: pwsh
+        run: powershell -ExecutionPolicy Bypass -File .\scripts\windows\build_exe.ps1
+
+      - name: Verifier l'executable (PE Windows MZ + SHA-256)
+        shell: pwsh
+        run: |
+          $exe = Join-Path $pwd 'scripts/windows/setup_hermes.exe'
+          if (-not (Test-Path -LiteralPath $exe)) { throw "setup_hermes.exe introuvable apres build" }
+          $head = [System.IO.File]::ReadAllBytes($exe)[0..1]
+          if ($head[0] -ne 0x4D -or $head[1] -ne 0x5A) { throw "Header 'MZ' absent : le fichier n'est pas un executable PE Windows" }
+          $hash = (Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash.ToLower()
+          "$hash  setup_hermes.exe" | Out-File -LiteralPath "$exe.sha256" -Encoding ascii
+          $mo = [math]::Round((Get-Item -LiteralPath $exe).Length / 1MB, 1)
+          Write-Host "setup_hermes.exe OK : $mo Mo, SHA-256=$hash"
+
+      - name: Artifact setup_hermes.exe
+        uses: actions/upload-artifact@v4
+        with:
+          name: setup_hermes.exe
+          path: |
+            scripts/windows/setup_hermes.exe
+            scripts/windows/setup_hermes.exe.sha256
+            scripts/windows/setup_hermes.ps1
+          retention-days: 30
+
+      - name: Release GitHub (tags v* uniquement)
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name }}
+          name: ${{ github.ref_name }} - installateur Windows
+          body: |
+            `setup_hermes.exe` pour Windows 11, compilé automatiquement depuis `${{ github.ref }}`.
+
+            - Double-clic possible, ou `.\setup_hermes.exe --help`
+            - L'exe embarque `scripts/windows/setup_hermes.ps1` et délègue à `scripts/setup_hermes.sh` via le `sh.exe` de Git for Windows : garder l'exe dans le dossier du dépôt, dans `scripts/windows`.
+            - SHA-256 fournie dans `setup_hermes.exe.sha256`.
+          files: |
+            scripts/windows/setup_hermes.exe
+            scripts/windows/setup_hermes.exe.sha256
