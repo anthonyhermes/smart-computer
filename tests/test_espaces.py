@@ -76,6 +76,30 @@ def test_creer_structure_idempotent_et_arborescence(tmp_path, monkeypatch):
     assert not (tmp_path / "vide").exists()  # ...rien n'est créé en dry-run
 
 
+def test_arborescence_destinations_triees_en_vert(tmp_path, monkeypatch):
+    """Destinations du tri avec fichiers triés/ingérés -> ligne verte (couleur forcée)."""
+    import hermes_local.espaces.espaces as espaces
+    monkeypatch.setattr(Config, "BASE_DIR", tmp_path)
+    espaces.creer_structure()
+    (tmp_path / "espace_pro" / "documents" / "contrats" / "c.txt").write_text("x", encoding="utf-8")
+    (tmp_path / "tri" / "input" / "attente.txt").write_text("y", encoding="utf-8")
+
+    sans = espaces.arborescence(couleur=False)
+    assert "\033[" not in sans
+    assert "fichiers triés et ingérés" not in sans  # pas de légende sans couleur
+
+    arbre = espaces.arborescence(couleur=True)
+    vert, reset = "\033[32m", "\033[0m"
+    ligne_triee = next(l for l in arbre.splitlines() if "documents/contrats/" in l)
+    assert ligne_triee.startswith(vert) and ligne_triee.endswith(reset)
+    assert "(1 fichier(s))" in ligne_triee
+    ligne_input = next(l for l in arbre.splitlines() if "tri/input/" in l)
+    assert vert not in ligne_input  # entrée du tri : fichiers en attente, pas en vert
+    ligne_vide = next(l for l in arbre.splitlines() if "documents/clients/" in l)
+    assert vert not in ligne_vide  # destination vide : pas en vert
+    assert any("fichiers triés et ingérés" in l for l in arbre.splitlines())  # légende
+
+
 def test_ingestion_route_les_collections_par_espace(tmp_path, monkeypatch):
     import hermes_local.knowledge.ingestion as ingestion
     import hermes_local.knowledge.knowledge_base as knowledge_base
