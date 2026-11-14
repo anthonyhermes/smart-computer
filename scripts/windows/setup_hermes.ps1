@@ -50,6 +50,15 @@ function Invoke-Native {
     & $Exe @Arguments
 }
 
+function Convert-ToMsysPath {
+    # C:\foo\bar -> /c/foo/bar pour sh.exe (MSYS comprend nativement /c/...).
+    param([string]$Path)
+    if ($Path -match '^([A-Za-z]):[\\/](.*)$') {
+        return '/' + $Matches[1].ToLower() + '/' + ($Matches[2] -replace '\\', '/')
+    }
+    return $Path
+}
+
 function Find-InGitInstall {
     param([string]$Relative)
     $roots = @($env:ProgramFiles, ${env:ProgramFiles(x86)})
@@ -116,5 +125,12 @@ if (-not (Test-Path -LiteralPath $shScript)) {
     exit 1
 }
 
-Invoke-Native $sh (@($shScript) + @($LauncherArgs))
+# Appel via `sh -c` avec le chemin du script en POSIX : la conversion de chemins MSYS
+# sur la ligne de commande est imprévisible (MSYS_NO_PATHCONV, guillemets de pwsh) et
+# peut empêcher sh de trouver le script ; en -c, bash reçoit le chemin tel quel et les
+# arguments (--help, --dry-run, ...) ne sont pas altérés.
+$msysScript = Convert-ToMsysPath $shScript
+$quotedArgs = @($LauncherArgs | ForEach-Object { "'" + ($_ -replace "'", "'\''") + "'" })
+$cmdLine = "exec '$msysScript'" + $(if ($quotedArgs.Count -gt 0) { ' ' + ($quotedArgs -join ' ') } else { '' })
+Invoke-Native $sh @('-c', $cmdLine)
 exit $LASTEXITCODE
