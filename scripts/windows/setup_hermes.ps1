@@ -127,7 +127,13 @@ if (-not (Test-Path -LiteralPath $shScript)) {
 # peut empêcher sh de trouver le script ; en -c, bash reçoit le chemin tel quel et les
 # arguments (--help, --dry-run, ...) ne sont pas altérés.
 $msysScript = Convert-ToMsysPath $shScript
-$quotedArgs = @($args | ForEach-Object { "'" + ($_ -replace "'", "'\''") + "'" })
+# Le host ps2exe normalise les doubles tirets en simples (--help -> -help) : on restaure
+# -- pour toute option longue reçue en -xxx (sauf -h et -y qui sont bien des tirets simples).
+$fixedArgs = @($args | ForEach-Object {
+    if ($_ -match '^-[^-].+' -and $_ -notmatch '^-h$|^-y$') { '-' + $_ } else { $_ }
+})
+Write-Host ("[lanceur] args reçus: " + ($args -join ' | ') + " -> transmis: " + ($fixedArgs -join ' | '))
+$quotedArgs = @($fixedArgs | ForEach-Object { "'" + ($_ -replace "'", "'\''") + "'" })
 $cmdLine = "exec '$msysScript'" + $(if ($quotedArgs.Count -gt 0) { ' ' + ($quotedArgs -join ' ') } else { '' })
 Invoke-Native $sh @('-c', $cmdLine)
 exit $LASTEXITCODE
