@@ -29,16 +29,18 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 
-$scriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
+# Chemin du lanceur : .ps1 (MyCommand.Path) ou exe ps2exe (le process courant est l'exe,
+# MyCommand.Path y est vide).
+$selfPath = $MyInvocation.MyCommand.Path
+if (-not $selfPath) { $selfPath = [System.Diagnostics.Process]::GetCurrentProcess().MainModule.FileName }
+$scriptDir = Split-Path -Parent $selfPath
 
 function Find-InGitInstall {
     param([string]$Relative)
-    $candidates = @(
-        (Join-Path $env:ProgramFiles "Git\$Relative"),
-        (Join-Path ${env:ProgramFiles(x86)} "Git\$Relative"),
-        (Join-Path $env:LOCALAPPDATA "Programs\Git\$Relative")
-    )
-    $found = $candidates | Where-Object { $_ -and (Test-Path -LiteralPath $_) } | Select-Object -First 1
+    $roots = @($env:ProgramFiles, ${env:ProgramFiles(x86)})
+    if ($env:LOCALAPPDATA) { $roots += (Join-Path $env:LOCALAPPDATA 'Programs') }
+    $candidates = foreach ($root in ($roots | Where-Object { $_ })) { Join-Path $root "Git\$Relative" }
+    $found = $candidates | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
     if ($found) { return $found }
     $cmd = Get-Command (Split-Path -Leaf $Relative) -ErrorAction SilentlyContinue
     if ($cmd) { return $cmd.Source }
