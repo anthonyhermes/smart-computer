@@ -35,6 +35,16 @@ $selfPath = $MyInvocation.MyCommand.Path
 if (-not $selfPath) { $selfPath = [System.Diagnostics.Process]::GetCurrentProcess().MainModule.FileName }
 $scriptDir = Split-Path -Parent $selfPath
 
+function Invoke-Native {
+    # Commande native avec EAP=Continue localement : en PowerShell 5.1, un stderr natif
+    # avec $ErrorActionPreference='Stop' provoquerait un arrêt fatal (ex. git clone
+    # écrit "Cloning into ..." sur stderr). Le code de retour reste lisible via
+    # $LASTEXITCODE après l'appel.
+    param([string]$Exe, [string[]]$Arguments)
+    $ErrorActionPreference = 'Continue'
+    & $Exe @Arguments
+}
+
 function Find-InGitInstall {
     param([string]$Relative)
     $roots = @($env:ProgramFiles, ${env:ProgramFiles(x86)})
@@ -68,14 +78,14 @@ if (-not (Test-Path -LiteralPath $shScript)) {
     }
     if (Test-Path -LiteralPath (Join-Path $setupDir '.git')) {
         Write-Host "Mise à jour du dépôt existant : $setupDir"
-        & $git -C $setupDir fetch --depth 1 origin $branch
-        & $git -C $setupDir reset --hard FETCH_HEAD
+        Invoke-Native $git @('-C', $setupDir, 'fetch', '--depth', '1', 'origin', $branch)
+        Invoke-Native $git @('-C', $setupDir, 'reset', '--hard', 'FETCH_HEAD')
         if ($LASTEXITCODE -ne 0) { Write-Error "Échec de la mise à jour du dépôt dans $setupDir"; exit 1 }
     } else {
         Write-Host "Clonage de $repoUrl (branche $branch) dans $setupDir ..."
         $parent = Split-Path -Parent $setupDir
         if ($parent) { New-Item -ItemType Directory -Force -Path $parent | Out-Null }
-        & $git clone --depth 1 --branch $branch $repoUrl $setupDir
+        Invoke-Native $git @('clone', '--depth', '1', '--branch', $branch, $repoUrl, $setupDir)
         if ($LASTEXITCODE -ne 0) { Write-Error "git clone a échoué ($repoUrl -> $setupDir)"; exit 1 }
     }
     $shScript = Join-Path $setupDir 'scripts\setup_hermes.sh'
@@ -86,5 +96,5 @@ if (-not (Test-Path -LiteralPath $shScript)) {
     exit 1
 }
 
-& $sh $shScript @LauncherArgs
+Invoke-Native $sh (@($shScript) + @($LauncherArgs))
 exit $LASTEXITCODE
