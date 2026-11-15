@@ -9,8 +9,8 @@
     zip du dépôt (git archive HEAD, injectée à la place du placeholder
     __HERMES_REPO_ARCHIVE_B64__) : il est donc autonome — hors d'un clone du dépôt, il
     extrait cette archive dans %LOCALAPPDATA%\hermes-local\smart-computer puis lance
-    scripts/setup_hermes.sh via le sh.exe de Git for Windows (le dépôt étant privé,
-    aucun clone anonyme n'est possible).
+    scripts/setup_hermes.sh via un sh.exe (Git for Windows si présent, sinon PortableGit
+    téléchargé/extrait automatiquement — aucun prérequis, aucun droit admin).
 
 .EXAMPLE
     powershell -ExecutionPolicy Bypass -File .\scripts\windows\build_exe.ps1

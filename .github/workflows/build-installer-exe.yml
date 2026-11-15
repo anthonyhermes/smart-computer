@@ -56,13 +56,14 @@ jobs:
           if ($out -notmatch 'Usage') { throw "Sortie --help inattendue" }
           Write-Host "Mode depot OK"
 
-      - name: Smoke test autonome (exe hors depot, archive embarquee)
+      - name: Smoke test autonome sans Git (PortableGit auto, archive embarquee)
         shell: pwsh
         run: |
           $tmp = Join-Path $env:TEMP 'hermes-exe-smoke'
           New-Item -ItemType Directory -Force -Path $tmp | Out-Null
           Copy-Item .\scripts\windows\setup_hermes.exe (Join-Path $tmp 'setup_hermes.exe') -Force
-          $env:HERMES_SETUP_DIR = 'C:\hermes-exe-smoke-clone'
+          $env:HERMES_SETUP_DIR = 'C:\hermes-exe-smoke\smart-computer'
+          $env:HERMES_FORCE_PORTABLE_GIT = '1'  # simule une machine sans Git for Windows
           $log = Join-Path $env:TEMP 'smoke-autonome.txt'
           cmd /c "`"$(Join-Path $tmp 'setup_hermes.exe')`" --help" > $log 2>&1
           $code = $LASTEXITCODE
@@ -96,7 +97,7 @@ jobs:
           body: |
             `setup_hermes.exe` pour Windows 11, compilé automatiquement depuis `${{ github.ref }}`.
 
-            - Autonome : double-clic depuis n'importe quel dossier. L'exe embarque une archive zip du dépôt (générée au build) et l'extrait dans `%LOCALAPPDATA%\hermes-local\smart-computer` (surchargeable : `HERMES_SETUP_DIR`), puis lance `scripts/setup_hermes.sh` via le `sh.exe` de Git for Windows. Aucun accès réseau requis pour le code lui-même.
+            - Autonome, aucun prérequis : double-clic depuis n'importe quel dossier. L'exe embarque une archive zip du dépôt (générée au build) et l'extrait dans `%LOCALAPPDATA%\hermes-local\smart-computer` (surchargeable : `HERMES_SETUP_DIR`), puis lance `scripts/setup_hermes.sh` via un `sh.exe` — celui de Git for Windows s'il est présent, sinon **PortableGit est téléchargé et extrait automatiquement** dans `%LOCALAPPDATA%\hermes-local\PortableGit` (aucun droit admin requis). Aucun accès réseau requis pour le code lui-même.
             - Depuis un clone du dépôt, placez l'exe dans `scripts/windows` pour utiliser le dépôt local.
             - SHA-256 fournie dans `setup_hermes.exe.sha256`.
           files: |

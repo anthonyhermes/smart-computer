@@ -1,10 +1,10 @@
 #Requires -Version 5.1
 <#
 .SYNOPSIS
-    Lanceur Windows de l'installation Hermes Local — autonome ou adossé au dépôt.
+    Lanceur Windows de l'installation Hermes Local — autonome, aucun prérequis.
 
 .DESCRIPTION
-    Deux modes :
+    Deux modes pour le dépôt :
     - Mode dépôt : si scripts/setup_hermes.sh existe à côté du lanceur (dossier du dépôt
       cloné), il est exécuté tel quel.
     - Mode autonome : sinon, l'archive zip du dépôt embarquée dans l'exe (placeholder
@@ -15,8 +15,13 @@
       Si le script est lancé brut (.ps1, sans archive embarquée), c'est un clone git du
       dépôt qui est utilisé à la place (HERMES_REPO_URL / HERMES_BRANCH) — réservé aux
       collaborateurs ayant accès au dépôt.
-    Dans tous les cas, l'exécution passe par le sh.exe de Git for Windows et tous les
-    arguments sont transmis (ex. --dry-run, --skip-keys, -y).
+
+    Shell POSIX : sh.exe de Git for Windows s'il est présent ; sinon PortableGit est
+    téléchargé (dernière release git-for-windows) et extrait automatiquement dans
+    <HERMES_SETUP_DIR parent>\PortableGit — aucun droit administrateur requis, et git.exe
+    est ajouté au PATH pour le script. HERMES_FORCE_PORTABLE_GIT=1 force ce chemin (tests).
+
+    Tous les arguments sont transmis à setup_hermes.sh (ex. --dry-run, --skip-keys, -y).
     Une seule source de vérité pour l'installation : scripts/setup_hermes.sh (POSIX).
 
 .EXAMPLE
@@ -26,6 +31,8 @@
 .NOTES
     Pas de bloc param() : $args conserve les arguments bruts (un param avec
     ValueFromRemainingArguments ferait perdre un tiret : --help deviendrait -help).
+    Le host ps2exe normalise --xxx en -xxx et ajoute un élément non-string à $args :
+    on restaure les doubles tirets et on ne garde que les chaînes.
 #>
 $ErrorActionPreference = 'Stop'
 
@@ -68,17 +75,55 @@ function Find-InGitInstall {
     return $null
 }
 
-$sh = Find-InGitInstall 'bin\sh.exe'
-if (-not $sh) { $sh = Find-InGitInstall 'usr\bin\sh.exe' }
-if (-not $sh) {
-    Write-Error "Git Bash (sh.exe) introuvable. Installez Git for Windows : https://git-scm.com/download/win"
-    exit 1
+function Use-PortableGit {
+    # Extrait PortableGit (dernier release git-for-windows) dans $PgRoot\PortableGit,
+    # le met dans le PATH (git.exe compris) et retourne le chemin de son sh.exe.
+    param([string]$PgRoot)
+    $pgDir = Join-Path $PgRoot 'PortableGit'
+    $inner = Get-ChildItem -LiteralPath $pgDir -Directory -ErrorAction SilentlyContinue | Select-Object -First 1
+    if ($inner -and (Test-Path -LiteralPath (Join-Path $inner.FullName 'bin\sh.exe'))) {
+        $env:PATH = "$($inner.FullName)\cmd;$($inner.FullName)\bin;$($inner.FullName)\usr\bin;$env:PATH"
+        return (Join-Path $inner.FullName 'bin\sh.exe')
+    }
+    Write-Host "Git for Windows (sh.exe) introuvable : téléchargement de PortableGit dans $pgDir ..."
+    $headers = @{ 'User-Agent' = 'hermes-local-setup' }
+    $rel = Invoke-RestMethod -Uri 'https://api.github.com/repos/git-for-windows/git/releases/latest' -Headers $headers
+    $asset = @($rel.assets | Where-Object { $_.name -match '^PortableGit-.*64-bit\.zip$' } | Select-Object -First 1)
+    if (-not $asset) { throw "Asset PortableGit 64-bit introuvable dans la release $($rel.tag_name)" }
+    Write-Host "Téléchargement de $($asset.name) ($([math]::Round($asset.size / 1MB, 1)) Mo) ..."
+    $zip = Join-Path $env:TEMP ("portablegit-" + [guid]::NewGuid().ToString('N') + '.zip')
+    Invoke-WebRequest -Uri $asset.browser_download_url -OutFile $zip -Headers $headers -UseBasicParsing
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    [System.IO.Compression.ZipFile]::ExtractToDirectory($zip, $pgDir)
+    Remove-Item -LiteralPath $zip -Force
+    $inner = Get-ChildItem -LiteralPath $pgDir -Directory | Select-Object -First 1
+    $sh = Join-Path $inner.FullName 'bin\sh.exe'
+    if (-not (Test-Path -LiteralPath $sh)) { throw "sh.exe introuvable après extraction de PortableGit dans $pgDir" }
+    $env:PATH = "$($inner.FullName)\cmd;$($inner.FullName)\bin;$($inner.FullName)\usr\bin;$env:PATH"
+    Write-Host "PortableGit prêt : $($inner.FullName)"
+    return $sh
 }
+
+function Ensure-Sh {
+    # sh.exe de Git for Windows si présent, sinon PortableGit auto-extrait.
+    param([string]$PgRoot)
+    if (-not $env:HERMES_FORCE_PORTABLE_GIT) {
+        $found = Find-InGitInstall 'bin\sh.exe'
+        if (-not $found) { $found = Find-InGitInstall 'usr\bin\sh.exe' }
+        if ($found) { return $found }
+    }
+    return (Use-PortableGit $PgRoot)
+}
+
+$setupDirDefault = Join-Path $env:LOCALAPPDATA 'hermes-local\smart-computer'
+$setupDir = if ($env:HERMES_SETUP_DIR) { $env:HERMES_SETUP_DIR } else { $setupDirDefault }
+$pgRoot = Split-Path -Parent $setupDir
+
+$sh = Ensure-Sh $pgRoot
 
 $shScript = Join-Path (Split-Path -Parent $scriptDir) 'setup_hermes.sh'
 if (-not (Test-Path -LiteralPath $shScript)) {
     # Mode autonome : obtenir le dépôt dans HERMES_SETUP_DIR.
-    $setupDir = if ($env:HERMES_SETUP_DIR) { $env:HERMES_SETUP_DIR } else { Join-Path $env:LOCALAPPDATA 'hermes-local\smart-computer' }
     if ($RepoArchiveB64 -and ($RepoArchiveB64 -ne '__HERMES_REPO_ARCHIVE_B64__')) {
         # Archive embarquée dans l'exe : extraire puis copier (écrase les fichiers du dépôt,
         # conserve le reste : .venv, etc.).
@@ -97,6 +142,7 @@ if (-not (Test-Path -LiteralPath $shScript)) {
         $branch  = if ($env:HERMES_BRANCH)  { $env:HERMES_BRANCH }  else { 'main' }
         $git = Find-InGitInstall 'cmd\git.exe'
         if (-not $git) { $git = Find-InGitInstall 'bin\git.exe' }
+        if (-not $git) { $git = (Get-Command git.exe -ErrorAction SilentlyContinue).Source }
         if (-not $git) {
             Write-Error "git.exe introuvable. Installez Git for Windows : https://git-scm.com/download/win"
             exit 1
@@ -125,14 +171,14 @@ if (-not (Test-Path -LiteralPath $shScript)) {
 # Appel via `sh -c` avec le chemin du script en POSIX : la conversion de chemins MSYS
 # sur la ligne de commande est imprévisible (MSYS_NO_PATHCONV, guillemets de pwsh) et
 # peut empêcher sh de trouver le script ; en -c, bash reçoit le chemin tel quel et les
-# arguments (--help, --dry-run, ...) ne sont pas altérés.
+# arguments ne sont pas altérés.
 $msysScript = Convert-ToMsysPath $shScript
 # Le host ps2exe normalise les doubles tirets en simples (--help -> -help) : on restaure
-# -- pour toute option longue reçue en -xxx (sauf -h et -y qui sont bien des tirets simples).
+# -- pour toute option longue reçue en -xxx (sauf -h et -y, tirets simples légitimes).
 $fixedArgs = @($args | Where-Object { $_ -is [string] } | ForEach-Object {
     if ($_ -match '^-[^-].+' -and $_ -notmatch '^-h$|^-y$') { '-' + $_ } else { $_ }
 })
-Write-Host ("[lanceur] args reçus: " + ($args -join ' | ') + " -> transmis: " + ($fixedArgs -join ' | '))
+Write-Host ("[lanceur] args reçus: " + (($args | ForEach-Object { $_.ToString() }) -join ' | ') + " -> transmis: " + ($fixedArgs -join ' | '))
 $quotedArgs = @($fixedArgs | ForEach-Object { "'" + ($_ -replace "'", "'\''") + "'" })
 $cmdLine = "exec '$msysScript'" + $(if ($quotedArgs.Count -gt 0) { ' ' + ($quotedArgs -join ' ') } else { '' })
 Invoke-Native $sh @('-c', $cmdLine)
