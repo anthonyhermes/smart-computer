@@ -784,8 +784,9 @@ Python 3.12 (jamais l'interpréteur système) :
 Les scripts de examples/ (traduction_document.py, analyser_document.py,
 organisateur_notes.py...) existent, mais la CLI unifiée est la voie recommandée.
 
-## Pont Python depuis Hermes
-    from hermes_integration import hermes_chat, hermes_generate, hermes_translate, hermes_embeddings
+## Pont Python depuis Hermes (depuis la racine du dépôt)
+    from hermes_local.core.hermes_integration import bridge, TaskConfig, TaskType
+    result = bridge.execute_task(config, prompt="...")
 
 ## Chemins
 - Dépôt : clone du dépôt ; sous Windows, %LOCALAPPDATA%\hermes-local\smart-computer

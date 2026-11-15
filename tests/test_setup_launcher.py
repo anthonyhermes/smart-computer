@@ -245,6 +245,8 @@ def test_launcher_skill_genere_cli_et_windows(tmp_path):
     assert "LOCALAPPDATA" in skill               # chemins Windows du dépôt
     assert 'description: "' in skill             # frontmatter YAML valide (valeur quotée)
     assert "127.0.0.1:11434" in skill            # Ollama local
+    assert "hermes_local.core.hermes_integration" in skill  # pont Python : bon module
+    assert "from hermes_integration import" not in skill    # l'ancien module racine n'existe pas
 
 
 def test_launcher_ver_ge():
