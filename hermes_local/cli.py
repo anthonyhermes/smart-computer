@@ -1958,8 +1958,10 @@ def cmd_scan(args) -> int:
     if copie is not None:
         d["copie"] = copie
     if args.rapport:
-        Path(args.rapport).write_text(json.dumps(d, indent=2, ensure_ascii=False),
-                                      encoding="utf-8")
+        rapport_path = Path(args.rapport)
+        rapport_path.parent.mkdir(parents=True, exist_ok=True)  # crée l'arborescence cible
+        rapport_path.write_text(json.dumps(d, indent=2, ensure_ascii=False),
+                                encoding="utf-8")
     if args.json:
         _print_json(d)
         return 0
@@ -2004,6 +2006,8 @@ def cmd_scan(args) -> int:
               "(--copier-inbox pour copier vers l'inbox)")
     if chemin_catalog:
         print(f"→ catalogue sauvegardé : {chemin_catalog} (prochain scan : --nouveaux)")
+    if args.rapport:
+        print(f"→ rapport JSON : {Path(args.rapport).resolve()}")
     return 0
 
 
