@@ -39,6 +39,10 @@ $ErrorActionPreference = 'Stop'
 # Remplacé au build (build_exe.ps1) par l'archive zip du dépôt en base64.
 $RepoArchiveB64 = '__HERMES_REPO_ARCHIVE_B64__'
 
+# PortableGit utilisé si Git for Windows est absent (versions épinglées, testées en CI).
+$script:PortableGitTag = 'v2.56.1.windows.1'
+$script:PortableGitVer = '2.56.1'
+
 # Chemin du lanceur : .ps1 (MyCommand.Path) ou exe ps2exe (le process courant est l'exe,
 # MyCommand.Path y est vide).
 $selfPath = $MyInvocation.MyCommand.Path
@@ -89,25 +93,12 @@ function Use-PortableGit {
     }
     Write-Host "Git for Windows (sh.exe) introuvable : téléchargement de PortableGit dans $pgDir ..."
     $headers = @{ 'User-Agent' = 'hermes-local-setup' }
-    # Dernière release SANS l'API GitHub (rate-limitée sur certaines IP) : on suit la
-    # redirection de /releases/latest pour obtenir le tag, puis on télécharge l'asset
-    # directement (github.com redirige vers le CDN, suivi automatiquement).
-    $loc = $null
-    try {
-        $resp = Invoke-WebRequest -Uri 'https://github.com/git-for-windows/git/releases/latest' -UseBasicParsing -Method Head -MaximumRedirection 0 -Headers $headers
-        $loc = $resp.Headers['Location']
-    } catch {
-        if ($_.Exception.Response) { $loc = $_.Exception.Response.Headers['Location'] }
-    }
-    if ($loc -notmatch '/releases/tag/(v.+)$') { throw "Dernière release git-for-windows introuvable (Location: $loc)" }
-    $tag = $Matches[1]
-    if ($tag -notmatch '^v(\d+\.\d+\.\d+)') { throw "Tag inattendu : $tag" }
-    $ver = $Matches[1]
-    # Auto-extracteur 7z (les releases récentes ne fournissent plus de .zip portable) :
+    # Version épinglée de PortableGit (les assets des anciennes releases restent en ligne ;
+    # l'API GitHub est évitée car rate-limitée sur certaines IP). Auto-extracteur 7z :
     # on le lance en silencieux avec -y -o<dir>, aucune élévation requise.
-    $assetName = "PortableGit-$ver-64-bit.7z.exe"
-    $assetUrl = "https://github.com/git-for-windows/git/releases/download/$tag/$assetName"
-    Write-Host "Téléchargement de $assetName (release $tag) ..."
+    $assetName = "PortableGit-$script:PortableGitVer-64-bit.7z.exe"
+    $assetUrl = "https://github.com/git-for-windows/git/releases/download/$script:PortableGitTag/$assetName"
+    Write-Host "Téléchargement de $assetName (release $script:PortableGitTag) ..."
     $sfx = Join-Path $env:TEMP ("portablegit-" + [guid]::NewGuid().ToString('N') + '.exe')
     Invoke-WebRequest -Uri $assetUrl -OutFile $sfx -Headers $headers -UseBasicParsing
     New-Item -ItemType Directory -Force -Path $pgDir | Out-Null
