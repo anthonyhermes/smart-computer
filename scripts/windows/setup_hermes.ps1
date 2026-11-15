@@ -108,8 +108,9 @@ function Use-PortableGit {
     if ($sfxSize -lt 1MB) { throw "Téléchargement incomplet de PortableGit ($sfxSize octets) : $assetUrl" }
     Write-Host "Téléchargé : $([math]::Round($sfxSize / 1MB, 1)) Mo"
     New-Item -ItemType Directory -Force -Path $pgDir | Out-Null
-    Invoke-Native $sfx @('-y', "-o$pgDir")
-    if ($LASTEXITCODE -ne 0) { throw "Extraction de PortableGit a échoué (code $LASTEXITCODE)" }
+    Write-Host "Extraction de PortableGit vers $pgDir ..."
+    $p = Start-Process -FilePath $sfx -ArgumentList @('-y', "-o$pgDir") -Wait -PassThru -NoNewWindow
+    if ($p.ExitCode -ne 0) { throw "Extraction de PortableGit a échoué (code $($p.ExitCode))" }
     Remove-Item -LiteralPath $sfx -Force
     $inner = Get-ChildItem -LiteralPath $pgDir -Directory | Select-Object -First 1
     $sh = Join-Path $inner.FullName 'bin\sh.exe'
