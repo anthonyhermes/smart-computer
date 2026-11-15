@@ -17,9 +17,10 @@
       collaborateurs ayant accès au dépôt.
 
     Shell POSIX : sh.exe de Git for Windows s'il est présent ; sinon PortableGit est
-    téléchargé (dernière release git-for-windows) et extrait automatiquement dans
-    <HERMES_SETUP_DIR parent>\PortableGit — aucun droit administrateur requis, et git.exe
-    est ajouté au PATH pour le script. HERMES_FORCE_PORTABLE_GIT=1 force ce chemin (tests).
+    téléchargé (version épinglable ci-dessous) et extrait automatiquement dans
+    <parent de HERMES_SETUP_DIR>\PortableGit — aucun droit administrateur requis, et
+    git.exe est ajouté au PATH pour le script. HERMES_FORCE_PORTABLE_GIT=1 force ce
+    chemin (tests).
 
     Tous les arguments sont transmis à setup_hermes.sh (ex. --dry-run, --skip-keys, -y).
     Une seule source de vérité pour l'installation : scripts/setup_hermes.sh (POSIX).
@@ -39,7 +40,8 @@ $ErrorActionPreference = 'Stop'
 # Remplacé au build (build_exe.ps1) par l'archive zip du dépôt en base64.
 $RepoArchiveB64 = '__HERMES_REPO_ARCHIVE_B64__'
 
-# PortableGit utilisé si Git for Windows est absent (versions épinglées, testées en CI).
+# PortableGit utilisé si Git for Windows est absent (version épinglée, testée en CI ;
+# les assets des anciennes releases restent en ligne sur github.com).
 $script:PortableGitTag = 'v2.56.1.windows.1'
 $script:PortableGitVer = '2.56.1'
 
@@ -52,11 +54,11 @@ $scriptDir = Split-Path -Parent $selfPath
 function Invoke-Native {
     # Commande native avec EAP=Continue localement : en PowerShell 5.1, un stderr natif
     # avec $ErrorActionPreference='Stop' provoquerait un arrêt fatal (ex. git écrit
-    # "Cloning into ..." sur stderr). Le code de retour reste lisible via $LASTEXITCODE.
+    # "Cloning into ..." sur stderr). Le code de retour est propagé via $global:LASTEXITCODE
+    # (une variable modifiée dans une fonction reste locale sinon).
     param([string]$Exe, [string[]]$Arguments)
     $ErrorActionPreference = 'Continue'
     & $Exe @Arguments
-    # $LASTEXITCODE modifié dans une fonction reste local : on le propage explicitement.
     $global:LASTEXITCODE = $LASTEXITCODE
 }
 
@@ -81,20 +83,42 @@ function Find-InGitInstall {
     return $null
 }
 
+function Find-PortableSh {
+    # sh.exe dans un PortableGit extrait : à la racine de $pgDir (le sfx 7z extrait le
+    # contenu sans dossier racine) ou dans un sous-dossier (archive zip).
+    param([string]$PgDir)
+    $candidates = @(
+        (Join-Path $PgDir 'bin\sh.exe'),
+        (Join-Path $PgDir 'usr\bin\sh.exe')
+    )
+    $found = $candidates | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
+    if ($found) { return $found }
+    $inner = Get-ChildItem -LiteralPath $PgDir -Directory -ErrorAction SilentlyContinue | Select-Object -First 1
+    if ($inner) {
+        foreach ($rel in @('bin\sh.exe', 'usr\bin\sh.exe')) {
+            $c = Join-Path $inner.FullName $rel
+            if (Test-Path -LiteralPath $c) { return $c }
+        }
+    }
+    return $null
+}
+
+function Add-PortableGitToPath {
+    param([string]$Sh)
+    $gitRoot = Split-Path -Parent (Split-Path -Parent $Sh)  # <root>\bin\sh.exe -> <root>
+    $env:PATH = "$gitRoot\cmd;$gitRoot\bin;$gitRoot\usr\bin;$env:PATH"
+}
+
 function Use-PortableGit {
-    # Extrait PortableGit (dernier release git-for-windows) dans $PgRoot\PortableGit,
-    # le met dans le PATH (git.exe compris) et retourne le chemin de son sh.exe.
+    # Télécharge et extrait PortableGit dans $PgRoot\PortableGit, met git au PATH,
+    # retourne le chemin de son sh.exe. Réutilise l'extraction existante si présente.
     param([string]$PgRoot)
     $pgDir = Join-Path $PgRoot 'PortableGit'
-    $inner = Get-ChildItem -LiteralPath $pgDir -Directory -ErrorAction SilentlyContinue | Select-Object -First 1
-    if ($inner -and (Test-Path -LiteralPath (Join-Path $inner.FullName 'bin\sh.exe'))) {
-        $env:PATH = "$($inner.FullName)\cmd;$($inner.FullName)\bin;$($inner.FullName)\usr\bin;$env:PATH"
-        return (Join-Path $inner.FullName 'bin\sh.exe')
-    }
+    $cached = Find-PortableSh $pgDir
+    if ($cached) { Add-PortableGitToPath $cached; return $cached }
     Write-Host "Git for Windows (sh.exe) introuvable : téléchargement de PortableGit dans $pgDir ..."
-    # Version épinglée de PortableGit (les assets des anciennes releases restent en ligne ;
-    # l'API GitHub est évitée car rate-limitée sur certaines IP). Auto-extracteur 7z :
-    # on le lance en silencieux avec -y -o<dir>, aucune élévation requise.
+    # Auto-extracteur 7z (les releases récentes ne fournissent plus de .zip portable) :
+    # lancé en silencieux avec -y -o<dir>, aucune élévation requise.
     $assetName = "PortableGit-$script:PortableGitVer-64-bit.7z.exe"
     $assetUrl = "https://github.com/git-for-windows/git/releases/download/$script:PortableGitTag/$assetName"
     Write-Host "Téléchargement de $assetName (release $script:PortableGitTag) ..."
@@ -112,18 +136,15 @@ function Use-PortableGit {
     $logSfx = Join-Path $env:TEMP 'portablegit-extract.log'
     cmd /c "`"$sfx`" -y `"-o$pgDir`" > `"$logSfx`" 2>&1"
     if ($LASTEXITCODE -ne 0) { throw "Extraction de PortableGit a échoué (code $LASTEXITCODE)" }
-    Write-Host (Get-Content -LiteralPath $logSfx -Raw -ErrorAction SilentlyContinue)
     Remove-Item -LiteralPath $sfx -Force
-    $inner = Get-ChildItem -LiteralPath $pgDir -Directory -ErrorAction SilentlyContinue | Select-Object -First 1
-    if (-not $inner) {
+    $sh = Find-PortableSh $pgDir
+    if (-not $sh) {
         Write-Host "Contenu de $pgDir après extraction :"
         Get-ChildItem -LiteralPath $pgDir -Force -ErrorAction SilentlyContinue | ForEach-Object { Write-Host ("  " + $_.Name) }
         throw "sh.exe introuvable après extraction de PortableGit dans $pgDir"
     }
-    $sh = Join-Path $inner.FullName 'bin\sh.exe'
-    if (-not (Test-Path -LiteralPath $sh)) { throw "sh.exe introuvable dans $($inner.FullName)" }
-    $env:PATH = "$($inner.FullName)\cmd;$($inner.FullName)\bin;$($inner.FullName)\usr\bin;$env:PATH"
-    Write-Host "PortableGit prêt : $($inner.FullName)"
+    Add-PortableGitToPath $sh
+    Write-Host "PortableGit prêt : $sh"
     return $sh
 }
 
