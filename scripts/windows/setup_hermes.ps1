@@ -109,12 +109,19 @@ function Use-PortableGit {
     Write-Host "Téléchargé : $([math]::Round($sfxSize / 1MB, 1)) Mo"
     New-Item -ItemType Directory -Force -Path $pgDir | Out-Null
     Write-Host "Extraction de PortableGit vers $pgDir ..."
-    $p = Start-Process -FilePath $sfx -ArgumentList @('-y', "-o$pgDir") -Wait -PassThru -NoNewWindow
-    if ($p.ExitCode -ne 0) { throw "Extraction de PortableGit a échoué (code $($p.ExitCode))" }
+    $logSfx = Join-Path $env:TEMP 'portablegit-extract.log'
+    cmd /c "`"$sfx`" -y `"-o$pgDir`" > `"$logSfx`" 2>&1"
+    if ($LASTEXITCODE -ne 0) { throw "Extraction de PortableGit a échoué (code $LASTEXITCODE)" }
+    Write-Host (Get-Content -LiteralPath $logSfx -Raw -ErrorAction SilentlyContinue)
     Remove-Item -LiteralPath $sfx -Force
-    $inner = Get-ChildItem -LiteralPath $pgDir -Directory | Select-Object -First 1
+    $inner = Get-ChildItem -LiteralPath $pgDir -Directory -ErrorAction SilentlyContinue | Select-Object -First 1
+    if (-not $inner) {
+        Write-Host "Contenu de $pgDir après extraction :"
+        Get-ChildItem -LiteralPath $pgDir -Force -ErrorAction SilentlyContinue | ForEach-Object { Write-Host ("  " + $_.Name) }
+        throw "sh.exe introuvable après extraction de PortableGit dans $pgDir"
+    }
     $sh = Join-Path $inner.FullName 'bin\sh.exe'
-    if (-not (Test-Path -LiteralPath $sh)) { throw "sh.exe introuvable après extraction de PortableGit dans $pgDir" }
+    if (-not (Test-Path -LiteralPath $sh)) { throw "sh.exe introuvable dans $($inner.FullName)" }
     $env:PATH = "$($inner.FullName)\cmd;$($inner.FullName)\bin;$($inner.FullName)\usr\bin;$env:PATH"
     Write-Host "PortableGit prêt : $($inner.FullName)"
     return $sh
