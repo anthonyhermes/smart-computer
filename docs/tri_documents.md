@@ -3,8 +3,10 @@
 Section **tri** dédiée : entrée unique `~/.hermes_local/tri/input/` (l'ancienne
 `~/.hermes_local/inbox/` est migrée automatiquement par `cli.py init` / `ingest`),
 puis tri automatique par `cli.py ingest` : extraction du contenu → classification
-(règles perso prioritaires, puis règles par défaut, puis IA 100 % locale) →
-déplacement pro/privé → indexation KB par espace → protection des sensibles.
+(règles perso prioritaires, puis règles par défaut, puis rapprochement avec les
+entités Hermes connues — contacts/projets du moteur de tri strict —, puis IA
+100 % locale) → déplacement pro/privé → indexation KB par espace → protection
+des sensibles.
 
 **Documents sensibles (fiscal, banque, paie, médical) — mode par défaut `dossier`**
 : le fichier part **en clair** dans `espace_prive/verrouille/<categorie>/` dont le
@@ -26,10 +28,15 @@ flowchart TD
 
     EXT --> RULES{"2 · RÈGLES par mots-clés et racines<br/>sur contenu + nom de fichier<br/>1. perso prioritaires : regles_classement.json<br/>2. défaut : REGLES de ingestion.py"}
     RULES -->|"meilleur score > 0"| CLS[/"espace · catégorie · sensible<br/>méthode : mots-clés"/]
-    RULES -->|"aucun match"| IA["🧠 IA locale Ollama UNIQUEMENT<br/>garde-fou 100 % local, jamais d'API externe"]
+    RULES -->|"aucun match"| ENT{"2b · RAPPROCHEMENT ENTITÉS<br/>contacts / projets connus (tri.py)<br/>mêmes seuils que le tri strict<br/>TRI_MIN_CONFIDENCE_AXE · TRI_MIN_SCORE_GAP"}
+    ENT -->|"match clair"| CLS
+    ENT -->|"doute (seuil · écart · pro/privé)"| SAS["⏸️ SAS de validation tri/attente/validation/<br/>fichier INTACT + sidecar .tri.json (candidats, scores, propositions)<br/>→ cli.py tri valider"]
+    ENT -->|"aucun candidat"| IA["🧠 IA locale Ollama UNIQUEMENT<br/>garde-fou 100 % local, jamais d'API externe"]
     IA -->|"JSON valide"| CLS
     IA -->|"échec ou texte vide"| DEF["🛡️ défaut sûr<br/>prive / autres / non sensible"]
     DEF --> CLS
+
+    SAS -.->|"tri valider (dossier EXISTANT)"| CLS
 
     CLS --> SENS{"sensible ?<br/>fiscal · banque · paie · médical<br/>ou règle perso sensible = true"}
     SENS -->|"non"| MOVE
@@ -92,6 +99,32 @@ python cli.py ingest               # tri réel : déplacer + indexer + verrouill
 python cli.py ingest --mode-sensible fichier   # mode historique : .enc par fichier, non indexé
 python cli.py kb search "..." --espace prive   # retrouve même les relevés triés en verrouille/
 ```
+
+## Rapprochement entités dans l'ingestion classique (`cli.py ingest`)
+
+Si aucune règle ne matche, l'ingestion interroge le rapprochement entités du
+moteur de tri strict (`tri.py` : contacts et projets Hermes connus) **avant**
+l'IA locale — une correspondance claire avec une entité connue est plus fiable
+qu'un classement IA. Priorité complète : **1. règles perso → 2. règles par
+défaut → 3. entités connues → 4. IA locale → 5. défaut sûr**.
+
+- **Match clair** : classement dans une catégorie existante (`projets` / `clients`),
+  aucun dossier nominatif créé, aucun fichier renommé à ce stade.
+- **Doute** (confiance sous `TRI_MIN_CONFIDENCE_AXE`, écart sous
+  `TRI_MIN_SCORE_GAP`, ou hésitation pro/privé niveau 1) : le fichier part
+  **INTACT** (nom d'origine) dans le sas `tri/attente/validation/` avec un
+  sidecar `.tri.json` au format du tri strict (`source: ingest-entites`,
+  candidats + scores + propositions). Il est donc visible par
+  `cli.py tri attente` (POURQUOI du doute) et tranché par `cli.py tri valider`
+  (indexé exactement une fois, décision journalisée dans `tri/decisions.jsonl`).
+- Les seuils et le doute pro/privé sont **les mêmes** que ceux du tri strict
+  (`Config.TRI_MIN_CONFIDENCE_AXE`, `Config.TRI_MIN_SCORE_GAP`) : une seule
+  calibration à maintenir.
+- Le scheduler `ingest_dossier` (sans `tri_strict`) en bénéficie
+  automatiquement : les correspondances ambiguës vont au sas au lieu d'un
+  classement à l'aveugle.
+- `cli.py ingest --dry-run` reste inchangé (aucun déplacement) ; l'IA locale
+  n'est plus consultée quand une entité a matché (clair ou douteux).
 
 ## Tri strict (`cli.py tri`) — aucun dossier créé ni document indexé sans validation
 
