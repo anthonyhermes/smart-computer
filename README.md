@@ -92,10 +92,14 @@ Commandes utiles :
 
 ### 1. Prérequis
 
-- **Python 3.12+** (recommandé : Python 3.12)
-- **Ollama** (pour les modèles locaux) : [https://ollama.com](https://ollama.com)
-- **Git**
-- **uv** (gestionnaire de paquets Python) : [https://github.com/astral-sh/uv](https://github.com/astral-sh/uv)
+- **Pour le lanceur `setup_hermes.exe` (recommandé) : aucun** — Windows 11 suffit. Le lanceur
+  télécharge et installe tout le reste (Hermes, uv, Ollama + modèles, venv Python 3.12) ;
+  s'il manque un shell POSIX, il extrait automatiquement PortableGit (voir section Windows).
+- **Pour une installation manuelle** (scripts seuls) :
+  - **Python 3.12+** (recommandé : Python 3.12)
+  - **Ollama** (pour les modèles locaux) : [https://ollama.com](https://ollama.com)
+  - **Git** (et Git Bash / `sh.exe` pour lancer `scripts/setup_hermes.sh` sous Windows)
+  - **uv** (gestionnaire de paquets Python) : [https://github.com/astral-sh/uv](https://github.com/astral-sh/uv)
 
 ### 2. Installation rapide
 
@@ -149,8 +153,19 @@ powershell -ExecutionPolicy Bypass -File .\scripts\windows\build_exe.ps1   # ins
 > [Releases GitHub](https://github.com/anthonyhermes/smart-computer/releases).
 
 L'`.exe` généré embarque `scripts/windows/setup_hermes.ps1` et délègue à `scripts/setup_hermes.sh` via le `sh.exe`
-de Git for Windows : **une seule source de vérité** (le script POSIX), et l'exécutable doit
-rester dans le dossier du dépôt, dans `scripts/windows`, à côté de `setup_hermes.ps1`.
+de Git for Windows : **une seule source de vérité** (le script POSIX).
+
+Deux modes :
+- **Depuis le dépôt cloné** : placé dans `scripts/windows/`, l'exe lance le `scripts/setup_hermes.sh` du dépôt.
+- **Autonome** (double-clic depuis n'importe où, **aucun prérequis**) : l'exe embarque une
+  **archive zip du dépôt** (générée au build par `build_exe.ps1` via `git archive`) et l'extrait
+  dans `%LOCALAPPDATA%/hermes-local/smart-computer` (surchargeable : `HERMES_SETUP_DIR`), puis lance
+  l'installation depuis là — aucun accès réseau requis pour le code lui-même (le dépôt étant privé).
+  Le shell POSIX (`sh.exe`) vient de **Git for Windows s'il est installé**, sinon **PortableGit est
+  téléchargé et extrait automatiquement** dans `%LOCALAPPDATA%/hermes-local/PortableGit`
+  (aucun droit administrateur requis ; `HERMES_FORCE_PORTABLE_GIT=1` force ce chemin).
+  Si le `.ps1` est lancé brut (hors exe), c'est un clone git qui est utilisé à la place
+  (`HERMES_REPO_URL`, `HERMES_BRANCH` — réservé aux collaborateurs ayant accès au dépôt).
 
 #### Ce que le lanceur installe réellement (au-delà des téléchargements)
 
