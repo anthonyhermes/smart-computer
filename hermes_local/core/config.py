@@ -117,6 +117,52 @@ class Config:
     # (contenu, OCR si scanné) puis trié automatiquement par `cli.py ingest`
     TRI_DIR = BASE_DIR / "tri"
     INGEST_DIR = TRI_DIR / "input"
+    # Sas du tri strict (hermes_local/knowledge/tri.py, `cli.py tri`) : les
+    # documents en doute (états "a_valider" / "nouvelle_categorie" / "attente")
+    # y séjournent, NON indexés, jusqu'à validation explicite. Dossier
+    # verrouillé (chmod 700) comme verrouille/ : l'analyse du sas reste
+    # 100 % locale (pas d'API externe, pas de contenu en clair dans les logs).
+    TRI_ATTENTE_DIR = TRI_DIR / "attente" / "validation"
+    # Registre SHA-256 des documents déjà indexés (dédup : un document déplacé
+    # depuis le sas est indexé exactement une seule fois, sans réveiller le
+    # détecteur de nouveaux fichiers)
+    TRI_INDEX_FILE = TRI_DIR / "indexes.json"
+    # Seuils de confiance du tri strict : en dessous de MIN_CONFIDENCE, ou si
+    # l'écart entre les deux meilleurs scores < MIN_SCORE_GAP, le document
+    # passe obligatoirement en état "a_valider" (sas attente/validation/).
+    # Le premier niveau de décision est l'ESPACE (pro vs prive) : les MÊMES
+    # seuils s'y appliquent (deux espaces avec des scores proches -> doute).
+    TRI_MIN_CONFIDENCE = float(os.environ.get("HERMES_TRI_MIN_CONFIDENCE", "0.75"))
+    TRI_MIN_SCORE_GAP = float(os.environ.get("HERMES_TRI_MIN_SCORE_GAP", "0.15"))
+    # Seuils PAR AXE (un match exact sur un contact/projet connu est plus fiable
+    # qu'un match flou sur un thème) : HERMES_TRI_MIN_CONFIDENCE_AXE='{"projet":0.6,...}'
+    # Valeurs à calibrer sur un échantillon annoté de vrais documents ; la
+    # distribution des scores est journalisée dans TRI_SCORES_FILE pour retuner.
+    TRI_MIN_CONFIDENCE_AXE = {
+        "projet": 0.60, "personne": 0.60, "theme": float(os.environ.get("HERMES_TRI_MIN_CONFIDENCE", "0.75")),
+    }
+    if os.environ.get("HERMES_TRI_MIN_CONFIDENCE_AXE"):
+        import json as _json
+        try:
+            _axe = _json.loads(os.environ["HERMES_TRI_MIN_CONFIDENCE_AXE"])
+            if isinstance(_axe, dict):
+                TRI_MIN_CONFIDENCE_AXE.update({str(k): float(v) for k, v in _axe.items()})
+        except (ValueError, TypeError):
+            pass
+    # Détection des catégories SENSIBLES découplée du seuil de confiance :
+    # haute sensibilité (rappel) — un score de 0.34 (1 mot-clé sur 3) suffit
+    # à protéger (verrouille/), indépendamment de MIN_CONFIDENCE.
+    TRI_SENSIBLE_MIN_SCORE = float(os.environ.get("HERMES_TRI_SENSIBLE_MIN_SCORE", "0.3"))
+    # Cycle de vie du sas : TTL (jours) au-delà duquel un document non validé
+    # déclenche une alerte (jamais de suppression automatique)
+    TRI_ATTENTE_TTL_JOURS = int(os.environ.get("HERMES_TRI_ATTENTE_TTL_JOURS", "30"))
+    # Stabilité du fichier avant hash (anti "hash prématuré" : fichier encore en
+    # cours d'écriture via drop/synchro cloud) — délai en secondes
+    TRI_FICHIER_STABLE_S = float(os.environ.get("HERMES_TRI_FICHIER_STABLE_S", "1.0"))
+    # Journal d'audit des décisions (règle, scores, seuils, version) + distribution
+    # des scores (calibration des seuils) — JSONL persistants sous tri/
+    TRI_DECISIONS_FILE = TRI_DIR / "decisions.jsonl"
+    TRI_SCORES_FILE = TRI_DIR / "scores.jsonl"
     # Ancienne inbox (avant la section tri/) : migrée automatiquement vers tri/input
     LEGACY_INGEST_DIR = BASE_DIR / "inbox"
     # Mode de protection des documents sensibles triés :
@@ -390,6 +436,10 @@ class Config:
         cls.BACKUP_DIR = cls.BASE_DIR / "backups"
         cls.TRI_DIR = cls.BASE_DIR / "tri"
         cls.INGEST_DIR = cls.TRI_DIR / "input"
+        cls.TRI_ATTENTE_DIR = cls.TRI_DIR / "attente" / "validation"
+        cls.TRI_INDEX_FILE = cls.TRI_DIR / "indexes.json"
+        cls.TRI_DECISIONS_FILE = cls.TRI_DIR / "decisions.jsonl"
+        cls.TRI_SCORES_FILE = cls.TRI_DIR / "scores.jsonl"
         cls.LEGACY_INGEST_DIR = cls.BASE_DIR / "inbox"
         cls.SCAN_DIR = cls.BASE_DIR / "scan"
         cls.SCAN_FILE = cls.SCAN_DIR / "scan.json"

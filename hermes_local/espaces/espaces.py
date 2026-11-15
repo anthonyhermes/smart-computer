@@ -96,7 +96,7 @@ def dossiers() -> Dict[str, List[Path]]:
     cats_prive = sorted({r["categorie"] for r in regles if r["espace"] == "prive" and not r.get("sensible")})
     cats_sensibles = categories_sensibles()
 
-    tri = [_b("tri/input")]
+    tri = [_b("tri/input"), _b("tri/attente/validation")]
     tri += [_b(f"espace_pro/documents/{c}") for c in cats_pro]
     tri += [_b(f"espace_prive/{c}") for c in cats_prive]
     tri += [_b(f"espace_prive/verrouille/{c}") for c in cats_sensibles]
@@ -154,6 +154,7 @@ def creer_structure(dry_run: bool = False) -> List[Path]:
         verrouiller_dossier(_b("espace_prive/verrouille"))
         for c in categories_sensibles():
             verrouiller_dossier(_b(f"espace_prive/verrouille/{c}"))
+        verrouiller_dossier(_b("tri/attente/validation"))
         migrer_inbox_legacy()
     return crees
 
@@ -177,9 +178,11 @@ def arborescence(couleur: Optional[bool] = None) -> str:
         return f"{_VERT}{texte}{_RESET}" if vert else texte
 
     # Section tri d\u00e9di\u00e9e en t\u00eate : entr\u00e9e unique + destinations
-    lignes.append("[tri]  (entr\u00e9e unique -> tri auto : cli.py ingest)")
+    lignes.append("[tri]  (entr\u00e9e unique -> tri auto : cli.py ingest ; tri strict : cli.py tri)")
     input_dir = _b("tri/input")
     lignes.append(f"  {input_dir.relative_to(base)}/  ({_compte(input_dir)} fichier(s) en attente)")
+    attente_dir = _b("tri/attente/validation")
+    lignes.append(f"  {attente_dir.relative_to(base)}/  ({_compte(attente_dir)} \u00e0 valider)  \U0001f512")
     from hermes_local.knowledge.ingestion import toutes_regles
     regles = toutes_regles()
     cats_pro = sorted({r["categorie"] for r in regles if r["espace"] == "pro"})
@@ -195,9 +198,9 @@ def arborescence(couleur: Optional[bool] = None) -> str:
     for groupe in ("tri", "pro", "prive", "commun"):
         lignes.append(f"[{groupe}]")
         for d in sorted(dossiers()[groupe], key=str):
-            if groupe == "tri" and d == input_dir:
+            if groupe == "tri" and d in (input_dir, attente_dir):
                 continue  # d\u00e9j\u00e0 affich\u00e9 en t\u00eate de section
-            marque = "  \U0001f512" if "verrouille" in d.parts else ""
+            marque = "  \U0001f512" if ("verrouille" in d.parts or d == _b("tri/attente/validation")) else ""
             n = _compte(d)
             ligne = f"  {d.relative_to(base)}/  ({n} fichier(s)){marque}"
             if groupe == "tri" and n > 0:
