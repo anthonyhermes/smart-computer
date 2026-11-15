@@ -1,0 +1,83 @@
+name: build-installer-unix
+
+# Compile les installateurs autonomes POSIX (Ubuntu / macOS 13+, Intel et
+# Apple Silicon) — scripts self-extracting : en-tête /bin/sh + archive tar.gz
+# du dépôt embarquée (scripts/unix/build_setup_sh.sh).
+# - manuellement (workflow_dispatch)
+# - automatiquement sur chaque tag v* -> attache les assets à la Release du tag
+# Chaque installateur est compilé ET smoke-testé sur son runner.
+# NB : l'image de runner macos-13 est retirée de GitHub Actions depuis
+# décembre 2025 ; le script POSIX reste compatible macOS 13 Ventura.
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-installer-unix-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  unix:
+    name: ${{ matrix.asset }} (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            asset: setup_hermes_ubuntu.sh
+          - os: macos-latest
+            asset: setup_hermes_macos.sh
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Syntaxe POSIX (sh -n)
+        run: |
+          sh -n scripts/unix/setup_hermes_unix_template.sh
+          sh -n scripts/unix/build_setup_sh.sh
+
+      - name: Compiler l'installateur (archive embarquee)
+        run: sh scripts/unix/build_setup_sh.sh setup_hermes_unix.sh
+
+      - name: Smoke test mode depot (--help)
+        run: |
+          out=$(sh setup_hermes_unix.sh --help); code=$?
+          printf '%s\n' "$out"
+          [ "$code" -eq 0 ] || { echo "exit=$code" >&2; exit 1; }
+          printf '%s' "$out" | grep -q 'Usage' || { echo "sortie --help inattendue" >&2; exit 1; }
+
+      - name: Smoke test autonome (extraction de l'archive embarquee)
+        env:
+          HERMES_SETUP_DIR: ${{ runner.temp }}/hermes-unix-smoke/smart-computer
+        run: |
+          mkdir -p "$RUNNER_TEMP/hermes-unix-smoke"
+          cp setup_hermes_unix.sh "$RUNNER_TEMP/hermes-unix-smoke/"
+          out=$(sh "$RUNNER_TEMP/hermes-unix-smoke/setup_hermes_unix.sh" --help); code=$?
+          printf '%s\n' "$out"
+          [ "$code" -eq 0 ] || { echo "exit=$code" >&2; exit 1; }
+          test -f "$HERMES_SETUP_DIR/scripts/setup_hermes.sh" || { echo "extraction absente" >&2; exit 1; }
+
+      - name: Renommer l'asset + SHA-256
+        run: |
+          mv setup_hermes_unix.sh "${{ matrix.asset }}"
+          if command -v sha256sum >/dev/null 2>&1; then
+            sha256sum "${{ matrix.asset }}"
+          else
+            shasum -a 256 "${{ matrix.asset }}"
+          fi
+
+      - name: Attacher l'asset a la Release (tags v* uniquement)
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
+            || gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
+                 --title "$GITHUB_REF_NAME" --notes "Installateurs autonomes Hermes Local."
+          gh release upload "$GITHUB_REF_NAME" "${{ matrix.asset }}" --repo "$GITHUB_REPOSITORY" --clobber
