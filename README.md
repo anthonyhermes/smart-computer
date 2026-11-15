@@ -130,6 +130,11 @@ chmod +x scripts/setup_hermes.sh
 ./scripts/setup_hermes.sh            # fenêtre TUI automatique si TTY
 ./scripts/setup_hermes.sh --no-progress   # logs texte seuls
 
+# Sortie propre en toutes circonstances : console Windows passée en UTF-8
+# automatiquement, étapes numérotées N/12 + barre [progression] globale en mode
+# texte, et stderr des outils (uv, ollama...) capturé/filtré — plus aucun
+# faux "ERROR:" quand la sortie est redirigée ou capturée par un agent.
+
 # Configurer aussi Hermes (provider + modèle par défaut, sans interaction) :
 ./scripts/setup_hermes.sh --hermes-provider mistral --hermes-model mistral/mistral-small
 
@@ -198,7 +203,9 @@ powershell -ExecutionPolicy Bypass -File .\scripts\windows\install.ps1
 bash scripts/install.sh
 ```
 
-> **Console Windows** : définissez `PYTHONUTF8=1` (ou utilisez Windows Terminal en UTF-8) pour un affichage correct des caractères spéciaux (`✓`, accents).
+> **Console Windows** : le lanceur passe automatiquement la console en UTF-8
+> (`chcp 65001` côté PowerShell et POSIX) pour un affichage correct des accents ;
+> `PYTHONUTF8=1` reste utile pour les scripts Python lancés individuellement.
 
 ### 3. Configuration manuelle
 

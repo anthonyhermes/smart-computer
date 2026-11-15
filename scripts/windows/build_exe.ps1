@@ -40,15 +40,20 @@ if ($LASTEXITCODE -ne 0) { throw "git archive a échoué dans $repoDir" }
 $b64 = [Convert]::ToBase64String([System.IO.File]::ReadAllBytes($archiveZip))
 Write-Host "archive zip: $((Get-Item -LiteralPath $archiveZip).Length) octets, blob base64: $($b64.Length) cars"
 
-$src = Get-Content -Raw -LiteralPath $inFile
+# Lecture explicite en UTF-8 : en PowerShell 5.1, Get-Content sans encoding suppose
+# ANSI pour un fichier UTF-8 sans BOM et les accents français du lanceur se retrouvent
+# brouillés dans l'exe ("tÃ©lÃ©chargement" au lieu de "téléchargement").
+$src = Get-Content -Raw -Encoding UTF8 -LiteralPath $inFile
 # Remplacement littéral (String.Replace, pas -replace regex) et UNIQUEMENT sur la ligne
 # d'affectation : la comparaison "-ne '__HERMES_REPO_ARCHIVE_B64__'" de setup_hermes.ps1
 # doit rester intacte pour détecter la présence de l'archive embarquée.
 $marker = "`$RepoArchiveB64 = '__HERMES_REPO_ARCHIVE_B64__'"
 if (-not $src.Contains($marker)) { throw "Ligne `$RepoArchiveB64 = '__HERMES_REPO_ARCHIVE_B64__' absente de setup_hermes.ps1" }
 $src = $src.Replace($marker, "`$RepoArchiveB64 = '$b64'")
+# Écriture en UTF-8 AVEC BOM : le compilateur (host PS 5.1) relit le .ps1 temporaire et
+# décode correctement les accents grâce au BOM.
 $tmpPs1 = Join-Path $env:TEMP ("setup_hermes-" + [guid]::NewGuid().ToString('N') + '.ps1')
-[System.IO.File]::WriteAllText($tmpPs1, $src)
+[System.IO.File]::WriteAllText($tmpPs1, $src, (New-Object System.Text.UTF8Encoding $true))
 Write-Host "ps1 embarqué: $((Get-Item -LiteralPath $tmpPs1).Length) octets"
 
 try {

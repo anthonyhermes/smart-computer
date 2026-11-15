@@ -103,6 +103,18 @@ tool_version() {
     "$1" --version 2>/dev/null | head -n 1 | grep -o '[0-9][0-9.]*' | head -n 1
 }
 
+python3_fonctionnel() {
+    # Vrai python3 : sous Windows, l'alias "python3" du Microsoft Store existe
+    # (command -v réussit) mais ne s'exécute pas et imprime une invite Store.
+    command -v python3 >/dev/null 2>&1 && python3 -c 'import sys' >/dev/null 2>&1
+}
+
+ollama_version() {
+    # Version du client Ollama : "ollama --version" émet des "Warning: ..." sur
+    # stdout quand le serveur n'est pas démarré — on n'en garde que la version.
+    ollama --version 2>/dev/null | grep -o '[0-9][0-9.]*' | head -n 1
+}
+
 resolve_latest_tags() {
     UV_TAG=$(latest_release_tag "$UV_REPO" 2>/dev/null) || UV_TAG=''
     OLLAMA_TAG=$(latest_release_tag "$OLLAMA_REPO" 2>/dev/null) || OLLAMA_TAG=''
@@ -144,13 +156,13 @@ step_versions() {
     else
         warn "  hermes   : dernière release inconnue — repli sur la branche main"
     fi
-    if command -v python3 >/dev/null 2>&1; then
+    if python3_fonctionnel; then
         check_tool_compat python3 python3 "$(tool_version python3)" "$PY_MIN"
     else
-        say "  python3  : absent — uv installera Python $PY_MIN dans le venv projet"
+        say "  python3  : absent ou stub Microsoft Store — uv installera Python $PY_MIN dans le venv projet"
     fi
     if command -v uv >/dev/null 2>&1; then check_tool_compat uv uv "$(tool_version uv)" "$UV_MIN"; fi
-    if command -v ollama >/dev/null 2>&1; then check_tool_compat ollama ollama "$(tool_version ollama)" "$OLLAMA_MIN"; fi
+    if command -v ollama >/dev/null 2>&1; then check_tool_compat ollama ollama "$(ollama_version)" "$OLLAMA_MIN"; fi
     if [ "$IS_WINDOWS" -eq 1 ]; then
         _wv=$(cmd.exe //c ver 2>/dev/null | grep -o '[0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*' | head -n 1)
         _wb=${_wv##*.}
@@ -167,15 +179,38 @@ say()  { if [ "$UI" -eq 1 ]; then printf '%s\n' "$*" >>"$UI_LOG"; LOG_LAST="$*";
 ok()   { if [ "$UI" -eq 1 ]; then printf '[OK] %s\n' "$*" >>"$UI_LOG"; LOG_LAST="[OK] $*"; else printf '%s[OK]%s %s\n' "$C_G" "$C_N" "$*"; fi; }
 warn() { if [ "$UI" -eq 1 ]; then printf '[!!] %s\n' "$*" >>"$UI_LOG"; LOG_LAST="[!!] $*"; else printf '%s[!!]%s %s\n' "$C_Y" "$C_N" "$*"; fi; }
 err()  {
-    printf '%s[ERREUR]%s %s\n' "$C_R" "$C_N" "$*" >&2
-    if [ "$UI" -eq 1 ]; then printf '[ERREUR] %s\n' "$*" >>"$UI_LOG"; LOG_LAST="[ERREUR] $*"; fi
+    # Diagnostic sur stdout (et non stderr) : les lanceurs qui capturent la sortie
+    # (exe ps2exe, agents, CI) préfixent chaque ligne stderr de "ERROR:" ; un
+    # message attendu ("Échec du téléchargement de X") ne doit pas être présenté
+    # comme une erreur système supplémentaire. Le stderr des commandes exécutées
+    # est capturé proprement par run()/pipe() ci-dessous.
+    if [ "$UI" -eq 1 ]; then printf '[ERREUR] %s\n' "$*" >>"$UI_LOG"; LOG_LAST="[ERREUR] $*"; else printf '%s[ERREUR]%s %s\n' "$C_R" "$C_N" "$*"; fi
 }
-step() {
+STEP_N=0
+STEP_TOTAL=12   # prereq, versions, uv, agent, ollama, models, venv, dirs, methodo, keys, verify, summary
+step() { # en-tête d'étape numérotée (la barre globale est affichée par run_step après l'étape)
+    STEP_N=$((STEP_N+1))
+    if [ "$UI" -eq 1 ]; then
+        printf '== Etape %s/%s : %s ==\n' "$STEP_N" "$STEP_TOTAL" "$*" >>"$UI_LOG"
+        LOG_LAST="== Etape $STEP_N/$STEP_TOTAL : $* =="
+        ui_render
+    else
+        printf '\n%s== Étape %s/%s : %s ==%s\n' "$C_B" "$STEP_N" "$STEP_TOTAL" "$*" "$C_N"
+    fi
+}
+substep() { # en-tête de sous-section, sans numéro d'étape (ex. "Clé 1/2 : ...")
     if [ "$UI" -eq 1 ]; then
         printf '== %s ==\n' "$*" >>"$UI_LOG"; LOG_LAST="== $* =="; ui_render
     else
-        printf '\n%s== %s ==%s\n' "$C_B" "$*" "$C_N"
+        printf '\n%s-- %s --%s\n' "$C_B" "$*" "$C_N"
     fi
+}
+progress_global() { # barre de progression globale, mode texte uniquement (la TUI a déjà la sienne)
+    [ "$UI" -eq 0 ] || return 0
+    [ "$STEP_N" -gt 0 ] || return 0
+    _g=$(( STEP_N * 100 / STEP_TOTAL ))
+    [ "$_g" -gt 100 ] && _g=100
+    printf '%s[progression]%s %s %s%% (%s/%s étapes)\n' "$C_B" "$C_N" "$(bar_str "$_g")" "$_g" "$STEP_N" "$STEP_TOTAL"
 }
 
 # --- Fenêtre TUI : barre de progression par tâche (ANSI, POSIX, sans dépendance) ---
@@ -218,10 +253,15 @@ ui_init() {
 ui_begin() { [ "$UI" -eq 1 ] || return 0; t_set "$1" STATE run; t_set "$1" PCT 1; ui_render; }
 ui_end()   { [ "$UI" -eq 1 ] || return 0; t_set "$1" STATE ok;  t_set "$1" PCT 100; ui_render; }
 ui_fail()  { [ "$UI" -eq 1 ] || return 0; t_set "$1" STATE fail; ui_render; }
-ui_sub()   { # ui_sub <tâche> <fait> <total> : progression intra-tâche
-    [ "$UI" -eq 1 ] || return 0
-    if [ "$3" -gt 0 ]; then t_set "$1" PCT $(( $2 * 100 / $3 )); fi
-    ui_render
+ui_sub()   { # ui_sub <tâche> <fait> <total> : progression intra-étape
+    [ "$3" -gt 0 ] 2>/dev/null || return 0
+    _sp=$(( $2 * 100 / $3 ))
+    if [ "$UI" -eq 1 ]; then
+        t_set "$1" PCT "$_sp"
+        ui_render
+    else
+        printf '  progression : %s %s%% (%s/%s)\n' "$(bar_str "$_sp")" "$_sp" "$2" "$3"
+    fi
 }
 
 ui_render() {
@@ -237,6 +277,10 @@ ui_render() {
         printf '|%s%*s|\n' "$_c" "$_pad" ''
     }
     _act=$(tail -n 1 "$UI_LOG" 2>/dev/null)
+    # Troncature byte-safe pour l'UTF-8 : couper à 40 octets peut amputer un
+    # caractère accentué (é, —) et produire une séquence invalide ; on retire
+    # les octets non imprimables de queue (LC_ALL=C => tout octet >= 0x80).
+    _act=$(printf '%.40s' "${_act:-...}" | LC_ALL=C sed 's/[^[:print:][:space:]]*$//')
     printf '%s\n' "$_bd"
     _line "  Hermes Local - installation"
     _line "  Global  $(bar_str "$_all") ${_all}%"
@@ -257,6 +301,7 @@ run_step() { # run_step <id-tâche> <fonction-étape>
     ui_begin "$_id"
     "$_fn"
     if [ "$FAILED" -gt "$_before" ]; then ui_fail "$_id"; else ui_end "$_id"; fi
+    progress_global
 }
 
 usage() {
@@ -270,6 +315,9 @@ Télécharge et installe tout ce qui est nécessaire :
   - le venv projet Python 3.12 + requirements.txt
   - les dossiers ~/.hermes_local (espace pro / espace privé)
 Puis accompagne pas à pas le renseignement des clés API dans ~/.hermes/.env.
+L'exécution se déroule en 12 étapes numérotées, chacune suivie d'une barre de
+progression globale ; en mode texte (sortie redirigée, agent, CI), les
+sous-étapes affichent aussi leur progression (modèle 1/2, etc.).
 
 Usage :
   ./scripts/setup_hermes.sh [options]
@@ -301,6 +349,30 @@ POSIX strict (sh) — fonctionne sous Linux, macOS et Git Bash/MSYS2 (Windows 11
 USAGE
 }
 
+# Sortie stderr des commandes : la plupart des outils (uv, ollama, git, winget...)
+# écrivent leur progression sur stderr. Les lanceurs qui capturent la sortie
+# préfixent alors chaque ligne de "ERROR:", y compris les barres de progression
+# normales. En mode texte, run()/pipe() capturent donc le stderr, le rejouent
+# filtré sur stdout en cas de succès (progression "pulling ..." retirée), et le
+# rejouent avec [ERREUR] en cas d'échec. Résultat : aucune fuite stderr, et le
+# code de retour est propagé tel quel.
+replay_ok() { # replay_ok <fichier> : stderr d'une commande réussie -> stdout, nettoyé
+    [ -s "$1" ] || return 0
+    tr '\r' '\n' <"$1" \
+        | grep -v '^[[:space:]]*$' \
+        | grep -v '^pulling [0-9a-f][0-9a-f]*:' \
+        | tail -n 60 \
+        | while IFS= read -r _l; do printf '  %s\n' "$_l"; done
+}
+
+replay_fail() { # replay_fail <fichier> : stderr d'une commande échouée -> stdout avec [ERREUR]
+    [ -s "$1" ] || return 0
+    tr '\r' '\n' <"$1" \
+        | grep -v '^[[:space:]]*$' \
+        | tail -n 80 \
+        | while IFS= read -r _l; do printf '%s[ERREUR]%s %s\n' "$C_R" "$C_N" "$_l"; done
+}
+
 run() {
     if [ "$DRY_RUN" -eq 1 ]; then
         if [ "$UI" -eq 1 ]; then
@@ -311,7 +383,12 @@ run() {
     elif [ "$UI" -eq 1 ]; then
         "$@" >>"$UI_LOG" 2>&1
     else
-        "$@"
+        _re=$(mktemp "${TMPDIR:-/tmp}/setup_hermes_err.XXXXXX")
+        _rc=0
+        "$@" 2>"$_re" || _rc=$?
+        if [ "$_rc" -eq 0 ]; then replay_ok "$_re"; else replay_fail "$_re"; fi
+        rm -f "$_re"
+        return "$_rc"
     fi
 }
 
@@ -325,7 +402,12 @@ pipe() {
     elif [ "$UI" -eq 1 ]; then
         sh -c "$1" >>"$UI_LOG" 2>&1
     else
-        sh -c "$1"
+        _re=$(mktemp "${TMPDIR:-/tmp}/setup_hermes_err.XXXXXX")
+        _rc=0
+        sh -c "$1" 2>"$_re" || _rc=$?
+        if [ "$_rc" -eq 0 ]; then replay_ok "$_re"; else replay_fail "$_re"; fi
+        rm -f "$_re"
+        return "$_rc"
     fi
 }
 
@@ -391,19 +473,21 @@ upsert_env() {
 }
 
 step_prereqs() {
-    step "1/8 Prérequis"
-    if command -v git >/dev/null 2>&1; then ok "git : $(git --version)"; else err "git est requis"; FAILED=1; fi
-    if command -v curl >/dev/null 2>&1; then ok "curl : $(curl --version | head -n 1)"; else err "curl est requis"; FAILED=1; fi
-    if command -v python3 >/dev/null 2>&1; then
-        ok "python3 : $(python3 --version 2>&1)"
+    step "Prérequis"
+    if command -v git >/dev/null 2>&1; then ok "git : $(git --version 2>/dev/null)"; else err "git est requis"; FAILED=1; fi
+    if command -v curl >/dev/null 2>&1; then ok "curl : $(curl --version 2>/dev/null | head -n 1)"; else err "curl est requis"; FAILED=1; fi
+    if python3_fonctionnel; then
+        ok "python3 : $(python3 --version 2>/dev/null)"
         check_tool_compat python3 python3 "$(tool_version python3)" "$PY_MIN"
+    elif command -v python3 >/dev/null 2>&1; then
+        warn "python3 est le stub Microsoft Store (alias inactif) — uv installera Python $PY_MIN dans le venv projet"
     else
         warn "python3 introuvable — uv installera Python $PY_MIN dans le venv projet"
     fi
 }
 
 step_uv() {
-    step "2/8 uv (gestionnaire de paquets Python)"
+    step "uv (gestionnaire de paquets Python)"
     export PATH="$HOME/.local/bin:$PATH"
     if command -v uv >/dev/null 2>&1; then
         ok "uv déjà installé : $(uv --version 2>/dev/null)"
@@ -440,7 +524,7 @@ step_uv() {
 }
 
 step_agent() {
-    step "3/8 Agent Hermes (Nous Research)"
+    step "Agent Hermes (Nous Research)"
     if [ "$SKIP_AGENT" -eq 1 ]; then say "Installation de l'agent ignorée (--skip-agent)."; return 0; fi
     export PATH="$HOME/.local/bin:$PATH"
     if command -v hermes >/dev/null 2>&1; then
@@ -481,7 +565,7 @@ step_agent() {
 }
 
 step_ollama() {
-    step "4/8 Ollama (moteur de modèles locaux)"
+    step "Ollama (moteur de modèles locaux)"
     if [ "$SKIP_OLLAMA" -eq 1 ]; then say "Étape Ollama ignorée (--skip-ollama)."; return 0; fi
     if [ "$IS_WINDOWS" -eq 1 ] && ! command -v ollama >/dev/null 2>&1; then
         if [ -x "$HOME/AppData/Local/Programs/Ollama/ollama.exe" ]; then
@@ -490,8 +574,8 @@ step_ollama() {
         fi
     fi
     if command -v ollama >/dev/null 2>&1; then
-        ok "Ollama déjà installé : $(ollama --version 2>/dev/null)"
-        check_tool_compat ollama ollama "$(tool_version ollama)" "$OLLAMA_MIN"
+        ok "Ollama déjà installé : $(ollama_version)"
+        check_tool_compat ollama ollama "$(ollama_version)" "$OLLAMA_MIN"
     else
         say "Installation d'Ollama..."
         if [ "$IS_WINDOWS" -eq 1 ]; then
@@ -512,9 +596,9 @@ step_ollama() {
         if [ "$DRY_RUN" -eq 1 ]; then
             ok "Ollama serait installé (dry-run)"
         elif command -v ollama >/dev/null 2>&1; then
-            ok "Ollama installé : $(ollama --version 2>/dev/null)"
+            ok "Ollama installé : $(ollama_version)"
             [ -n "$OLLAMA_TAG" ] && say "  (dernière release connue : $OLLAMA_TAG)"
-            check_tool_compat ollama ollama "$(tool_version ollama)" "$OLLAMA_MIN"
+            check_tool_compat ollama ollama "$(ollama_version)" "$OLLAMA_MIN"
         else
             err "Ollama n'a pas pu être installé automatiquement"
             FAILED=1
@@ -547,7 +631,7 @@ step_ollama() {
 }
 
 step_models() {
-    step "5/8 Téléchargement des modèles Ollama"
+    step "Téléchargement des modèles Ollama"
     if [ "$SKIP_OLLAMA" -eq 1 ] || [ "$SKIP_MODELS" -eq 1 ]; then
         say "Téléchargement des modèles ignoré."
         return 0
@@ -593,7 +677,7 @@ step_models() {
         if model_present "$_m"; then
             ok "$_m déjà présent"
         else
-            say "Téléchargement de $_m (peut être long)..."
+            say "Téléchargement de $_m ($_i/$_total — peut être long)..."
             run ollama pull "$_m" || { err "Échec du téléchargement de $_m"; FAILED=1; }
         fi
     done
@@ -612,7 +696,7 @@ step_models() {
 }
 
 step_venv() {
-    step "6/8 Environnement virtuel projet (Python 3.12, isolé de l'interpréteur Hermes)"
+    step "Environnement virtuel projet (Python 3.12, isolé de l'interpréteur Hermes)"
     if [ "$SKIP_VENV" -eq 1 ]; then say "Création du venv ignorée (--skip-venv)."; return 0; fi
     run uv venv "$VENV_DIR" --python 3.12 || { err "Échec de la création du venv $VENV_DIR"; FAILED=1; return 1; }
     ui_sub venv 1 2
@@ -651,7 +735,7 @@ step_dirs() {
 }
 
 step_methodo() {
-    step "7/8 Méthodologie & pipelines (installées dans Hermes et le dossier local)"
+    step "Méthodologie & pipelines (installées dans Hermes et le dossier local)"
     _skill_dir="$HERMES_HOME/skills/hermes-local"
     _skill_file="$_skill_dir/SKILL.md"
     if [ "$DRY_RUN" -eq 1 ]; then
@@ -717,6 +801,7 @@ CL_EOF
 }
 
 step_verify() {
+    step "Vérification (verify.sh)"
     if [ "$DRY_RUN" -eq 1 ]; then
         printf '%s[dry-run]%s exécuterait bash %s/scripts/verify.sh si demandé\n' "$C_Y" "$C_N" "$REPO_DIR"
         return 0
@@ -732,7 +817,7 @@ ask_provider_key() {
     _var="$1"; _url="$2"; _desc="$3"; _n="$4"; _total="$5"
     ENV_FILE="$HERMES_HOME/.env"
     PROJ_ENV="$REPO_DIR/.env"
-    step "Clé $_n/$_total : $_desc"
+    substep "Clé $_n/$_total : $_desc"
     say "  1. Ouvrez $_url et créez une clé API"
     say "  2. Collez-la ci-dessous (saisie masquée ; laissez vide pour passer)"
     read_secret "  $_var = "
@@ -753,7 +838,7 @@ ask_provider_key() {
 }
 
 step_keys() {
-    step "8/8 Clés API — accompagnement pas à pas dans Hermes"
+    step "Clés API — accompagnement pas à pas dans Hermes"
     if [ "$SKIP_KEYS" -eq 1 ]; then say "Étape des clés ignorée (--skip-keys)."; return 0; fi
     ENV_FILE="$HERMES_HOME/.env"
     PROJ_ENV="$REPO_DIR/.env"
@@ -880,6 +965,12 @@ main() {
 
     export PATH="$HOME/.local/bin:$PATH"
 
+    # Windows : console en page de code UTF-8 (best effort) pour que les accents
+    # s'affichent correctement au lieu du mojibake CP850 ("tÃ©lÃ©chargement"...).
+    if [ "$IS_WINDOWS" -eq 1 ] && command -v chcp.com >/dev/null 2>&1; then
+        chcp.com 65001 >/dev/null 2>&1 || :
+    fi
+
     if [ "${SETUP_HERMES_UI:-0}" = "1" ]; then
         UI=1
     elif [ "$UI_FORCE" -eq 1 ]; then
@@ -932,3 +1023,4 @@ main() {
 if [ "${0##*/}" = "setup_hermes.sh" ]; then
     main "$@"
 fi
+

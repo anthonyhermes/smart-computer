@@ -134,6 +134,46 @@ def test_launcher_no_window_when_not_tty(tmp_path):
     assert "[dry-run]" in r.stdout           # mode texte classique
 
 
+def test_launcher_plain_progress_bar(tmp_path):
+    # Mode texte (sans TTY) : étapes numérotées N/12 + barre de progression globale
+    r = _run_launcher(tmp_path, ["--dry-run", "-y", "--skip-keys"])
+    out = r.stdout + r.stderr
+    assert r.returncode == 0, out
+    assert "1/12" in out and "12/12" in out          # numérotation sur 12 étapes
+    assert "[progression]" in r.stdout                # barre globale en mode texte
+    assert "+--" not in r.stdout and "Global" not in r.stdout
+
+
+def test_launcher_run_capture_stderr_cleanly():
+    # run() capture le stderr des outils : succès -> stdout filtré (la progression
+    # "pulling ..." de ollama est retirée), aucune fuite stderr ("ERROR:" des lanceurs)
+    probe = (
+        f'. "{SCRIPT}"; UI=0; DRY_RUN=0; '
+        'run sh -c \'echo sortie-normale; echo "pulling deadbeef01: 45% 100 MB" >&2; echo " Downloaded foo" >&2\'; '
+        'echo "rc=$?"'
+    )
+    r = subprocess.run(["sh", "-c", probe], capture_output=True, text=True, timeout=30)
+    assert r.returncode == 0, r.stderr
+    assert "rc=0" in r.stdout
+    assert " Downloaded foo" in r.stdout          # info stderr rejouée sur stdout
+    assert "pulling deadbeef01" not in r.stdout   # barre de progression filtrée
+    assert r.stderr == ""                         # rien ne fuit sur stderr
+
+
+def test_launcher_run_failure_replays_stderr_as_erreur():
+    # Échec d'une commande : son stderr est rejoué avec [ERREUR] et le code de
+    # retour est propagé tel quel
+    probe = (
+        f'. "{SCRIPT}"; UI=0; DRY_RUN=0; '
+        'run sh -c \'echo boom >&2; exit 7\'; '
+        'echo "rc=$?"'
+    )
+    r = subprocess.run(["sh", "-c", probe], capture_output=True, text=True, timeout=30)
+    assert r.returncode == 0, r.stderr
+    assert "[ERREUR] boom" in r.stdout
+    assert "rc=7" in r.stdout
+
+
 def test_launcher_bar_str():
     probe = f'. "{SCRIPT}"; bar_str 0; echo; bar_str 50; echo; bar_str 100; echo; bar_str 250; echo'
     r = subprocess.run(["sh", "-c", probe], capture_output=True, text=True, timeout=30)
