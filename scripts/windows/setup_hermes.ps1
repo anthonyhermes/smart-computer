@@ -88,14 +88,17 @@ function Use-PortableGit {
     Write-Host "Git for Windows (sh.exe) introuvable : téléchargement de PortableGit dans $pgDir ..."
     $headers = @{ 'User-Agent' = 'hermes-local-setup' }
     $rel = Invoke-RestMethod -Uri 'https://api.github.com/repos/git-for-windows/git/releases/latest' -Headers $headers
-    $asset = @($rel.assets | Where-Object { $_.name -match '^PortableGit-.*64-bit\.zip$' } | Select-Object -First 1)
-    if (-not $asset) { throw "Asset PortableGit 64-bit introuvable dans la release $($rel.tag_name)" }
+    # Auto-extracteur 7z (les releases récentes ne fournissent plus de .zip portable) :
+    # on le lance en silencieux avec -y -o<dir>, aucune élévation requise.
+    $asset = @($rel.assets | Where-Object { $_.name -match '^PortableGit-.*-64-bit\.7z\.exe$' } | Select-Object -First 1)
+    if (-not $asset) { throw "Asset PortableGit 64-bit (7z.exe) introuvable dans la release $($rel.tag_name)" }
     Write-Host "Téléchargement de $($asset.name) ($([math]::Round($asset.size / 1MB, 1)) Mo) ..."
-    $zip = Join-Path $env:TEMP ("portablegit-" + [guid]::NewGuid().ToString('N') + '.zip')
-    Invoke-WebRequest -Uri $asset.browser_download_url -OutFile $zip -Headers $headers -UseBasicParsing
-    Add-Type -AssemblyName System.IO.Compression.FileSystem
-    [System.IO.Compression.ZipFile]::ExtractToDirectory($zip, $pgDir)
-    Remove-Item -LiteralPath $zip -Force
+    $sfx = Join-Path $env:TEMP ("portablegit-" + [guid]::NewGuid().ToString('N') + '.exe')
+    Invoke-WebRequest -Uri $asset.browser_download_url -OutFile $sfx -Headers $headers -UseBasicParsing
+    New-Item -ItemType Directory -Force -Path $pgDir | Out-Null
+    Invoke-Native $sfx @('-y', "-o$pgDir")
+    if ($LASTEXITCODE -ne 0) { throw "Extraction de PortableGit a échoué (code $LASTEXITCODE)" }
+    Remove-Item -LiteralPath $sfx -Force
     $inner = Get-ChildItem -LiteralPath $pgDir -Directory | Select-Object -First 1
     $sh = Join-Path $inner.FullName 'bin\sh.exe'
     if (-not (Test-Path -LiteralPath $sh)) { throw "sh.exe introuvable après extraction de PortableGit dans $pgDir" }
