@@ -9,9 +9,13 @@ automatiquement). `ingérer()` scanne chaque fichier déposé :
        OCR si PDF scanné ou image) — un fichier au nom opaque
        (ex: 3245824689.pdf) est donc classé sur son CONTENU, pas son nom
     2. CLASSIFICATION par règles (mots-clés, racines : REGLES par défaut +
-       règles perso `<BASE_DIR>/regles_classement.json`, prioritaires) + IA
-       locale en appoint si aucune règle ne matche → espace "pro" ou "prive",
-       catégorie, indicateur "sensible" (fiscal/banque/paie/médical)
+       règles perso `<BASE_DIR>/regles_classement.json`, prioritaires) puis
+       RAPPROCHEMENT ENTITÉS Hermes (contacts / projets / dossiers validés,
+       réutilise le moteur `tri.py` et ses seuils par axe) : correspondance
+       claire -> classement direct ; doute -> sas `tri/attente/validation/`
+       (validation explicite `cli.py tri valider`, jamais classé à l'aveugle) ;
+       IA locale en appoint seulement si rien ne matche → espace "pro" ou
+       "prive", catégorie, indicateur "sensible" (fiscal/banque/paie/médical)
     3. DÉPLACEMENT vers espace_pro/documents/<categorie>/,
        espace_prive/<categorie>/ ou — si sensible et mode "dossier" (défaut) —
        espace_prive/verrouille/<categorie>/
@@ -37,6 +41,7 @@ import logging
 import re
 import shutil
 from dataclasses import dataclass, field
+from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
@@ -204,10 +209,84 @@ def _classer_ia(nom: str, texte: str) -> Optional[Dict[str, Any]]:
     return None
 
 
+def _propositions_entites(candidats: List[Any]) -> List[Dict[str, Any]]:
+    """Choix proposés pour une validation entité (format tri.py : action/
+    chemin/label), triés par axe Projet > Personne puis par score."""
+    from hermes_local.knowledge import tri as tri_mod
+    props = []
+    for c in candidats[:3]:
+        ch = tri_mod._relatif(tri_mod.chemin_cible(c))
+        props.append({"action": "classer", "chemin": ch,
+                      "label": f"Classer dans le dossier existant {ch}"})
+    props.append({"action": "attente", "label": "Laisser en attente"})
+    return props
+
+
+def _rapprochement_entites(texte: str, nom: str) -> Optional[Dict[str, Any]]:
+    """
+    Rapprochement, au moment de l'ingestion classique, entre le document et les
+    ENTITÉS connues d'Hermes : contacts (ContactManager), projets
+    (ProjectManager) et dossiers Personnes/Projets déjà validés. Réutilise le
+    moteur de tri strict (`tri.py`) : mêmes candidats (`_candidats_entites`),
+    mêmes seuils par axe (TRI_MIN_CONFIDENCE_AXE) et même écart de doute
+    (TRI_MIN_SCORE_GAP), y compris le doute d'espace pro/privé.
+
+    Retourne :
+      - None : aucune entité ne correspond (on continue comme avant, IA puis
+        défaut) ;
+      - {"confiance": True, "espace", "categorie", "methode", "candidats"} :
+        correspondance claire -> classement direct ;
+      - {"confiance": False, "espace", "categorie", "methode", "candidats",
+        "propositions", "doute_espace"} : doute -> validation explicite requise
+        (le document part dans le sas du tri strict, JAMAIS classé à l'aveugle
+        par l'IA).
+    """
+    from hermes_local.knowledge import tri as tri_mod
+    candidats = tri_mod._candidats_entites(texte, nom)
+    if not candidats:
+        return None
+    candidats.sort(key=lambda c: (-c.score, tri_mod.PRIORITE_AXES.index(c.axe)))
+    best = candidats[0]
+    second = candidats[1] if len(candidats) > 1 else None
+    gap = Config.TRI_MIN_SCORE_GAP
+    seuil = float(getattr(Config, "TRI_MIN_CONFIDENCE_AXE", {}).get(best.axe,
+                                                                Config.TRI_MIN_CONFIDENCE))
+    doute: Dict[str, Any] = {"confiance": False, "espace": best.espace,
+                             "categorie": best.categorie, "sensible": False,
+                             "candidats": [c.to_dict() for c in candidats[:5]],
+                             "propositions": _propositions_entites(candidats),
+                             "doute_espace": False}
+
+    # Doute d'espace pro/privé : mêmes seuils que tri.analyser (niveau 1)
+    par_espace: Dict[str, Any] = {}
+    for c in candidats:  # triés par score décroissant -> 1er = meilleur
+        par_espace.setdefault(c.espace, c)
+    if len(par_espace) > 1:
+        vals = sorted((c.score for c in par_espace.values()), reverse=True)
+        if vals[0] - vals[1] < gap:
+            doute.update(doute_espace=True,
+                         methode=(f"doute pro/prive entités (meilleurs scores {vals[0]:.2f} "
+                                  f"vs {vals[1]:.2f}, écart < {gap})"))
+            return doute
+
+    if best.score >= seuil and (second is None or best.score - second.score >= gap):
+        return {"confiance": True, "espace": best.espace, "categorie": best.categorie,
+                "sensible": False,
+                "methode": (f"hermes-{best.source} ({best.cible}, score {best.score:.2f} "
+                            f">= seuil axe {best.axe} {seuil})"),
+                "candidats": [c.to_dict() for c in candidats[:5]]}
+    doute["methode"] = (f"doute entité ({best.source} {best.cible}, confiance {best.score:.2f} "
+                        f"< seuil {seuil} ou écart < {gap})")
+    return doute
+
+
 def classer_fichier(path, use_ia: bool = True) -> Dict[str, Any]:
     """
     Classe un fichier par son CONTENU (extrait, OCR si scanné), pas seulement son nom.
-    Retourne {espace, categorie, sensible, methode, apercu}.
+    Ordre : règles (prioritaires) > entités Hermes connues > IA locale > défaut.
+    Retourne {espace, categorie, sensible, methode, apercu} — plus
+    "validation_required" et "propositions" si le rapprochement entités bute
+    sur un doute (le document doit alors partir dans le sas du tri strict).
     """
     path = Path(path)
     texte = _texte_apercu(path)
@@ -217,6 +296,21 @@ def classer_fichier(path, use_ia: bool = True) -> Dict[str, Any]:
         return {"espace": regle["espace"], "categorie": regle["categorie"],
                 "sensible": regle["sensible"], "methode": f"{methode} (score {score})",
                 "apercu": texte[:200]}
+
+    # Rapprochement entités Hermes AVANT l'IA locale : une correspondance claire
+    # avec un contact/projet connu est plus fiable qu'un classement IA ; en cas
+    # de doute, validation explicite (sas tri/attente/validation/) plutôt qu'un
+    # classement à l'aveugle.
+    ent = _rapprochement_entites(texte, path.name)
+    if ent is not None:
+        return {"espace": ent["espace"], "categorie": ent["categorie"],
+                "sensible": False, "methode": ent["methode"],
+                "validation_required": not ent.get("confiance", False),
+                "candidats": ent.get("candidats", []),
+                "propositions": ent.get("propositions", []),
+                "doute_espace": ent.get("doute_espace", False),
+                "apercu": texte[:200]}
+
     if use_ia and texte.strip():
         res = _classer_ia(path.name, texte)
         if res:
@@ -258,6 +352,50 @@ def _destination(path: Path, espace: str, categorie: str, sensible: bool = False
     if sensible and mode != "fichier":
         return Config.PRIVE_VERROUILLE_DIR / categorie / path.name
     return Config.PRIVE_DIR / categorie / path.name
+
+
+def _vers_sas_validation(f: Path, cls: Dict[str, Any], res: ResultatTri) -> None:
+    """
+    Doute de rapprochement entités (ingestion classique) : le document part
+    INTACT (nom d'origine conservé) dans le sas `tri/attente/validation/`
+    (verrouillé chmod 700, NON indexé, aucun dossier créé), avec un sidecar
+    `.tri.json` au format du moteur strict — il est donc visible par
+    `cli.py tri attente` et tranché par `cli.py tri valider`.
+
+    Logs au hash uniquement (jamais de nom de fichier ni de contenu en clair),
+    décision journalisée dans tri/decisions.jsonl (auditabilité).
+    """
+    from hermes_local.espaces import espaces as espaces_mod
+    from hermes_local.knowledge import tri as tri_mod
+
+    attente = Path(Config.TRI_ATTENTE_DIR)
+    espaces_mod.verrouiller_dossier(attente)
+    dest = tri_mod._eviter_collision(attente / f.name)
+    shutil.move(str(f), str(dest))
+    hash_ = tri_mod.sha256_fichier(dest)
+    date, date_source = tri_mod.date_document(_texte_apercu(dest), dest)
+    candidats = cls.get("candidats", [])
+    meta = {
+        "fichier": str(dest), "nom_original": f.name, "hash": hash_,
+        "etat": tri_mod.ETAT_A_VALIDER,
+        "espace": cls.get("espace", ""), "categorie": cls.get("categorie", ""),
+        "sensible": False,
+        "methode": f"ingest rapprochement entités : {cls.get('methode', '')}",
+        "candidat": candidats[0] if candidats else None,
+        "scores": candidats[:5], "candidats": candidats[:5],
+        "seuils": tri_mod._seuils(),
+        "propositions": cls.get("propositions", []), "tags": [],
+        "doute_espace": cls.get("doute_espace", False),
+        "date": date, "date_source": date_source,
+        "ts": datetime.now().isoformat(timespec="seconds"),
+        "source": "ingest-entites",
+    }
+    (attente / (dest.name + ".tri.json")).write_text(
+        json.dumps(meta, indent=2, ensure_ascii=False), encoding="utf-8")
+    res.destination = str(dest)
+    res.methode = (f"{cls.get('methode', '')} -> sas tri/attente/validation "
+                   f"(validation requise : cli.py tri valider)")
+    tri_mod._journaliser(meta)  # audit : hash uniquement dans les logs
 
 
 def ingerer(dossier: Optional[Path] = None, dry_run: bool = False,
@@ -312,6 +450,14 @@ def ingerer(dossier: Optional[Path] = None, dry_run: bool = False,
                           methode=cls["methode"])
 
         if dry_run:
+            resultats.append(res)
+            continue
+
+        if cls.get("validation_required"):
+            # Rapprochement entités ambigu : PAS de classement à l'aveugle —
+            # le document part intact dans le sas du tri strict, sidecar avec
+            # le POURQUOI (candidats + scores), tranché par tri valider.
+            _vers_sas_validation(f, cls, res)
             resultats.append(res)
             continue
 
