@@ -89,14 +89,27 @@ function Use-PortableGit {
     }
     Write-Host "Git for Windows (sh.exe) introuvable : téléchargement de PortableGit dans $pgDir ..."
     $headers = @{ 'User-Agent' = 'hermes-local-setup' }
-    $rel = Invoke-RestMethod -Uri 'https://api.github.com/repos/git-for-windows/git/releases/latest' -Headers $headers
+    # Dernière release SANS l'API GitHub (rate-limitée sur certaines IP) : on suit la
+    # redirection de /releases/latest pour obtenir le tag, puis on télécharge l'asset
+    # directement (github.com redirige vers le CDN, suivi automatiquement).
+    $loc = $null
+    try {
+        $resp = Invoke-WebRequest -Uri 'https://github.com/git-for-windows/git/releases/latest' -UseBasicParsing -Method Head -MaximumRedirection 0 -Headers $headers
+        $loc = $resp.Headers['Location']
+    } catch {
+        if ($_.Exception.Response) { $loc = $_.Exception.Response.Headers['Location'] }
+    }
+    if ($loc -notmatch '/releases/tag/(v.+)$') { throw "Dernière release git-for-windows introuvable (Location: $loc)" }
+    $tag = $Matches[1]
+    if ($tag -notmatch '^v(\d+\.\d+\.\d+)') { throw "Tag inattendu : $tag" }
+    $ver = $Matches[1]
     # Auto-extracteur 7z (les releases récentes ne fournissent plus de .zip portable) :
     # on le lance en silencieux avec -y -o<dir>, aucune élévation requise.
-    $asset = @($rel.assets | Where-Object { $_.name -match '^PortableGit-.*-64-bit\.7z\.exe$' } | Select-Object -First 1)
-    if (-not $asset) { throw "Asset PortableGit 64-bit (7z.exe) introuvable dans la release $($rel.tag_name)" }
-    Write-Host "Téléchargement de $($asset.name) ($([math]::Round($asset.size / 1MB, 1)) Mo) ..."
+    $assetName = "PortableGit-$ver-64-bit.7z.exe"
+    $assetUrl = "https://github.com/git-for-windows/git/releases/download/$tag/$assetName"
+    Write-Host "Téléchargement de $assetName (release $tag) ..."
     $sfx = Join-Path $env:TEMP ("portablegit-" + [guid]::NewGuid().ToString('N') + '.exe')
-    Invoke-WebRequest -Uri $asset.browser_download_url -OutFile $sfx -Headers $headers -UseBasicParsing
+    Invoke-WebRequest -Uri $assetUrl -OutFile $sfx -Headers $headers -UseBasicParsing
     New-Item -ItemType Directory -Force -Path $pgDir | Out-Null
     Invoke-Native $sfx @('-y', "-o$pgDir")
     if ($LASTEXITCODE -ne 0) { throw "Extraction de PortableGit a échoué (code $LASTEXITCODE)" }
