@@ -15,12 +15,14 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - name: Supprimer les branches vibe/* des PR fusionnees
+      - name: Supprimer les branches vibe/ des PR fusionnees
         run: |
           deleted=0
+          keep="vibe/ios-testflight-fc53e2"
           while read -r b; do
             b="$(echo "$b" | xargs)"
             [ -z "$b" ] && continue
+            [ "$b" = "$keep" ] && continue
             if git ls-remote --exit-code --heads origin "$b" >/dev/null 2>&1; then
               echo "Suppression de $b"
               if git push origin --delete "$b"; then
@@ -32,32 +34,32 @@ jobs:
               echo "Deja absente: $b"
             fi
           done <<'BRANCHES'
-        vibe/acces-donnees-chiffrees-1e6c8b
-        vibe/agents-md-887ddb
-        vibe/arborescence-ressources-06e149
-        vibe/arborescence-verte-115075
-        vibe/assistant-complet-34f63e
-        vibe/build-exe-installer-23a460
-        vibe/classement-regles-perso-1e6c8b
-        vibe/doc-schema-tri-1e6c8b
-        vibe/docs-prototype-local-b32ddb
-        vibe/espaces-pro-prive-1e6c8b
-        vibe/exe-autonome-23a460
-        vibe/inbox-tri-contenu-34f63e
-        vibe/ingest-100-local-34f63e
-        vibe/local-only-garde-fou-34f63e
-        vibe/ocr-rapidocr-glm-ocr-94e650
-        vibe/office-addin-69a799
-        vibe/qwen35-2b-defaut-7333dc
-        vibe/readme-schema-archi-89c190
-        vibe/redteam-fixes-3a650e
-        vibe/scan-fichiers-utiles-c65ced
-        vibe/session-travail-chiffree-1e6c8b
-        vibe/setup-hermes-config-7a07aa
-        vibe/setup-hermes-launcher-080b57
-        vibe/setup-ui-progress-23f50c
-        vibe/translate-chunks-fuzzy-2fd3a7
-        vibe/tri-strict-9984f9
-        vibe/veille-sujets-960899
-BRANCHES
+          vibe/acces-donnees-chiffrees-1e6c8b
+          vibe/agents-md-887ddb
+          vibe/arborescence-ressources-06e149
+          vibe/arborescence-verte-115075
+          vibe/assistant-complet-34f63e
+          vibe/build-exe-installer-23a460
+          vibe/classement-regles-perso-1e6c8b
+          vibe/doc-schema-tri-1e6c8b
+          vibe/docs-prototype-local-b32ddb
+          vibe/espaces-pro-prive-1e6c8b
+          vibe/exe-autonome-23a460
+          vibe/inbox-tri-contenu-34f63e
+          vibe/ingest-100-local-34f63e
+          vibe/local-only-garde-fou-34f63e
+          vibe/ocr-rapidocr-glm-ocr-94e650
+          vibe/office-addin-69a799
+          vibe/qwen35-2b-defaut-7333dc
+          vibe/readme-schema-archi-89c190
+          vibe/redteam-fixes-3a650e
+          vibe/scan-fichiers-utiles-c65ced
+          vibe/session-travail-chiffree-1e6c8b
+          vibe/setup-hermes-config-7a07aa
+          vibe/setup-hermes-launcher-080b57
+          vibe/setup-ui-progress-23f50c
+          vibe/translate-chunks-fuzzy-2fd3a7
+          vibe/tri-strict-9984f9
+          vibe/veille-sujets-960899
+          BRANCHES
           echo "Branches supprimees: $deleted"
