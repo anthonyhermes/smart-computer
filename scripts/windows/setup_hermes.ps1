@@ -92,7 +92,6 @@ function Use-PortableGit {
         return (Join-Path $inner.FullName 'bin\sh.exe')
     }
     Write-Host "Git for Windows (sh.exe) introuvable : téléchargement de PortableGit dans $pgDir ..."
-    $headers = @{ 'User-Agent' = 'hermes-local-setup' }
     # Version épinglée de PortableGit (les assets des anciennes releases restent en ligne ;
     # l'API GitHub est évitée car rate-limitée sur certaines IP). Auto-extracteur 7z :
     # on le lance en silencieux avec -y -o<dir>, aucune élévation requise.
@@ -100,7 +99,14 @@ function Use-PortableGit {
     $assetUrl = "https://github.com/git-for-windows/git/releases/download/$script:PortableGitTag/$assetName"
     Write-Host "Téléchargement de $assetName (release $script:PortableGitTag) ..."
     $sfx = Join-Path $env:TEMP ("portablegit-" + [guid]::NewGuid().ToString('N') + '.exe')
-    Invoke-WebRequest -Uri $assetUrl -OutFile $sfx -Headers $headers -UseBasicParsing
+    # WebClient (et pas Invoke-WebRequest) : en PS 5.1, Invoke-WebRequest peut ne pas suivre
+    # la redirection 302 de github.com vers le CDN et écrire un fichier vide.
+    $wc = New-Object System.Net.WebClient
+    $wc.Headers.Add('User-Agent', 'hermes-local-setup')
+    $wc.DownloadFile($assetUrl, $sfx)
+    $sfxSize = (Get-Item -LiteralPath $sfx).Length
+    if ($sfxSize -lt 1MB) { throw "Téléchargement incomplet de PortableGit ($sfxSize octets) : $assetUrl" }
+    Write-Host "Téléchargé : $([math]::Round($sfxSize / 1MB, 1)) Mo"
     New-Item -ItemType Directory -Force -Path $pgDir | Out-Null
     Invoke-Native $sfx @('-y', "-o$pgDir")
     if ($LASTEXITCODE -ne 0) { throw "Extraction de PortableGit a échoué (code $LASTEXITCODE)" }
