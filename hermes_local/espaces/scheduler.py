@@ -185,6 +185,18 @@ class Scheduler:
             dossier = Path(params.get("dossier") or Config.INGEST_DIR)
             if not dossier.is_dir():
                 return None
+            if params.get("tri_strict") and not params.get("dossier"):
+                # Tri strict : le doute reste en attente dans le sas
+                # tri/attente/validation/ (jamais de dossier créé ni d'indexation
+                # sans validation explicite)
+                from hermes_local.knowledge.tri import trier
+                resultats = trier(dossier=dossier, chiffrer_sensibles=params.get("chiffrer", True))
+                n = len(resultats)
+                n_att = sum(1 for r in resultats if r.get("etat") != "classe")
+                return self._notifier(
+                    "Tri strict",
+                    f"{n} fichier(s) depuis {dossier} ({n_att} en attente de validation "
+                    f"dans tri/attente/validation/)")
             if not params.get("dossier"):
                 # Sans dossier précis : inbox unique + tri complet (contenu, déplacement,
                 # indexation KB, chiffrement des sensibles) via ingestion.ingérer()

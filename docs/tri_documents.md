@@ -92,3 +92,95 @@ python cli.py ingest               # tri réel : déplacer + indexer + verrouill
 python cli.py ingest --mode-sensible fichier   # mode historique : .enc par fichier, non indexé
 python cli.py kb search "..." --espace prive   # retrouve même les relevés triés en verrouille/
 ```
+
+## Tri strict (`cli.py tri`) — aucun dossier créé ni document indexé sans validation
+
+Moteur complémentaire (`hermes_local/knowledge/tri.py`) pour un tri prudent :
+Hermes (la CLI) est le **seul point d'entrée** pour créer et valider catégories
+et sous-catégories — l'IA locale ne crée jamais de dossier à partir d'un mot-clé.
+
+Priorisation : 1. règles perso (`regles_classement.json`) → 2. règles métiers par
+défaut → 3. correspondance avec un contact/projet connu → 4. **validation si
+doute** → 5. proposition de nouvelle catégorie → 6. secours `prive/autres`.
+
+- **Seuils configurables** (`Config.TRI_MIN_CONFIDENCE` = 0.75,
+  `Config.TRI_MIN_SCORE_GAP` = 0.15, surchargeables via
+  `HERMES_TRI_MIN_CONFIDENCE` / `HERMES_TRI_MIN_SCORE_GAP`) : si la meilleure
+  confiance est sous le seuil, ou si l'écart entre les deux meilleurs scores est
+  inférieur au gap, le document passe en état `a_valider`.
+- **Arbitrage** si plusieurs axes matchent : priorité stricte
+  **Projet > Personne > Thème** pour le chemin physique ; les autres axes sont
+  conservés en métadonnées (tags).
+- **Structure cible** : `espace_pro/documents/Clients/<Prenom Nom>/`,
+  `espace_pro/documents/Projets/<Nom>/`, `espace_prive/Personnes/<Nom>/<Identite|Banque_Fiscal|Sante|Paie>/`,
+  `espace_prive/Projets/<Nom>/`, et le sas **`tri/attente/validation/`**
+  (verrouillé chmod 700).
+- **Comportement strict** : en cas de doute, aucun dossier n'est ajouté, aucune
+  écriture dans un dossier non confirmé, aucune indexation — le document reste
+  dans le sas `attente/validation/` (sidecar `.tri.json`, liste « à valider » ;
+  idem pour le scheduler : `ingest_dossier` avec `{"tri_strict": true}`).
+- **Sensibles** (fiscal/banque/paie/médical) : la protection existante est
+  appliquée **dès l'analyse du sas** (verrouille/ verrouillé, ou `.enc` en mode
+  `fichier`) — jamais de séjour non protégé dans le sas ; analyse 100 % locale,
+  aucun contenu en clair dans les logs.
+- **Nommage** des fichiers cibles : `AAAA-MM-JJ_Categorie_Emetteur.ext` (date du
+  document si trouvée dans le contenu, sinon date du fichier).
+- **Dédup SHA-256** (`tri/indexes.json`) : un document validé puis déplacé depuis
+  le sas est indexé **exactement une seule fois**, sans réveiller le détecteur
+  de nouveaux fichiers.
+
+```bash
+python cli.py tri analyser doc.pdf --no-ia --json   # propositions, sans rien déplacer
+python cli.py tri traiter [--dossier DIR] [--dry-run] [--json]   # tri strict de tri/input
+python cli.py tri attente [--json]                  # liste "à valider" (sas)
+python cli.py tri valider <fichier> --dans "espace_pro/documents/Projets/Site Web"   # dossier EXISTANT
+python cli.py tri valider <fichier> --categorie "Investissements" --espace pro       # créer la catégorie Y
+python cli.py tri valider <fichier> --categorie administratif --espace prive --axe personne --nom Marie
+python cli.py tri valider <fichier> --attente       # laisser en attente
+python cli.py tri categorie add "Nom" --espace pro|prive [--axe projet|personne|theme]  # création explicite
+```
+
+États : `classe`, `a_valider`, `attente`, `nouvelle_categorie`.
+
+### Points de vigilance verrouillés (décision pro/privé, calibration, sas, hash)
+
+- **Niveau 1 explicite = l'espace pro/privé** : les MÊMES seuils de doute
+  s'appliquent à ce premier niveau (meilleurs scores pro et privé proches ->
+  `doute_espace`, état `a_valider`, propositions dans les deux espaces). Le
+  niveau 2 (Projet > Personne > Thème) ne s'applique que DANS l'espace retenu.
+- **Seuils par axe + calibration** : `Config.TRI_MIN_CONFIDENCE_AXE`
+  (`{"projet": 0.60, "personne": 0.60, "theme": 0.75}`, env
+  `HERMES_TRI_MIN_CONFIDENCE_AXE` en JSON) — un match exact sur un contact connu
+  est plus fiable qu'un match flou sur un thème. Valeurs à calibrer sur un
+  échantillon annoté de vrais documents ; la distribution des scores est
+  journalisée dans `tri/scores.jsonl` pour retuner.
+- **Sensibilité découplée du seuil de confiance** : `Config.TRI_SENSIBLE_MIN_SCORE`
+  (0.3, env `HERMES_TRI_SENSIBLE_MIN_SCORE`) — détection à haut rappel : un seul
+  mot-clé sensible suffit à protéger (verrouille/), quel que soit le score de
+  classement.
+- **Renommage uniquement au placement final** : un fichier en attente reste
+  INTACT (nom d'origine) dans le sas. Date : du document si trouvée
+  (`date_source="document"`), sinon date d'ingestion marquée
+  `date_source="ingestion"`. Collision -> suffixe `_02`, nom d'origine conservé
+  en métadonnée `nom_original`.
+- **Cycle de vie du sas** : TTL `Config.TRI_ATTENTE_TTL_JOURS` (30 j, env
+  `HERMES_TRI_ATTENTE_TTL_JOURS`) avec alerte dans `cli.py tri attente`
+  (qui affiche aussi le POURQUOI du doute : candidats + scores) ; `cli.py tri
+  purger` déplace les expirés vers `prive/autres` — jamais de suppression.
+  Logs du moteur au hash uniquement (test : aucun nom de fichier en clair).
+- **Hash** : stabilité du fichier vérifiée AVANT (anti hash prématuré :
+  `Config.TRI_FICHIER_STABLE_S`, fichier instable laissé dans l'entrée) ;
+  registre persistant `tri/indexes.json` (survit aux redémarrages) ; vrai
+  doublon = copie + suffixe + référence croisée `doublon_de`, indexé une fois.
+- **Audit + boucle de retour** : chaque décision journalisée dans
+  `tri/decisions.jsonl` (règle, scores, seuils, `version=tri-strict/1`) ;
+  `cli.py tri reclasser <fichier> --dans <dossier existant> [--regle-categorie C
+  --regle-espace pro|prive --mot-cle m ...]` reclassifie un document déjà classé
+  (registre mis à jour) et alimente `regles_classement.json`.
+
+```bash
+python cli.py tri attente [--ttl-jours N] [--json]   # pourquoi du doute + alertes TTL
+python cli.py tri purger [--ttl-jours N] [--dry-run]  # expirés -> prive/autres
+python cli.py tri reclasser <fichier> --dans "espace_pro/documents/Projets/Site Web" \
+    --regle-categorie projets --regle-espace pro --mot-cle "site web"
+```
