@@ -228,6 +228,25 @@ def test_launcher_hermes_configure_sans_flags_ne_fait_rien(tmp_path):
     assert not log.exists() or log.read_text(encoding="utf-8") == ""
 
 
+def test_launcher_skill_genere_cli_et_windows(tmp_path):
+    # Le skill méthodologie généré par le lanceur doit référencer la CLI unifiée
+    # (cli.py, voie recommandée par le README) ET les chemins Windows — pas
+    # seulement des commandes examples/ Linux.
+    probe = (
+        f'. "{SCRIPT}"; UI=0; DRY_RUN=0; '
+        f'HERMES_HOME="{tmp_path}/.hermes"; HERMES_BASE_DIR="{tmp_path}/.hermes_local"; '
+        'step_methodo'
+    )
+    r = subprocess.run(["sh", "-c", probe], capture_output=True, text=True, timeout=30)
+    assert r.returncode == 0, r.stdout + r.stderr
+    skill = (tmp_path / ".hermes" / "skills" / "hermes-local" / "SKILL.md").read_text(encoding="utf-8")
+    assert "cli.py" in skill                      # CLI unifiée documentée
+    assert "Activate.ps1" in skill                # activation du venv sous Windows
+    assert "LOCALAPPDATA" in skill               # chemins Windows du dépôt
+    assert 'description: "' in skill             # frontmatter YAML valide (valeur quotée)
+    assert "127.0.0.1:11434" in skill            # Ollama local
+
+
 def test_launcher_ver_ge():
     # On source le script sans lancer main (le garde "${0##*/}" vaut "sh" ici).
     probe = (

@@ -747,31 +747,56 @@ step_methodo() {
         cat > "$_skill_file" <<'SKILL_EOF'
 ---
 name: hermes-local
-description: Méthodologie Hermes Local — priorité au local (cache, Ollama/bge-m3, Argos), fallback API Mistral uniquement si configuré, espaces pro/privé sous ~/.hermes_local
+description: "Méthodologie Hermes Local — tout en local d'abord (cache, Ollama/bge-m3, Argos), API Mistral uniquement en dernier recours, espaces pro/privé sous ~/.hermes_local"
 ---
 
 # Hermes Local — méthodologie
 
 ## Chaîne de priorité (toujours locale d'abord)
 1. Cache SQLite (~/.hermes_local/cache)
-2. Ollama local — génération `qwen3.5:2b`, embeddings `bge-m3`
+2. Ollama local (http://127.0.0.1:11434) — génération adaptée au profil machine
+   (qwen3.5 par défaut ; modèle conseillé : `cli.py ressources modele`),
+   embeddings bge-m3
 3. Traduction hors ligne Argos Translate
 4. API Mistral UNIQUEMENT en dernier recours, si MISTRAL_API_KEY est renseignée
+   (opt-in explicite : par défaut, aucune donnée ne quitte la machine)
 
-## Pipelines du dépôt (smart-computer)
-Toujours avec le venv projet Python 3.12 (jamais l'interpréteur système) :
-    .venv/bin/activate                      # Windows : .venv\Scripts\Activate.ps1
-    python examples/professionnel/traduction_document.py --fichier doc.pdf --lang fr-en
-    python examples/professionnel/analyser_document.py --fichier rapport.pdf --sortie analyse.txt
-    python examples/prive/organisateur_notes.py --dossier ~/Notes --tout
+## Point d'entrée unique : la CLI du dépôt smart-computer
+Toutes les fonctionnalités passent par `cli.py`, TOUJOURS avec le venv projet
+Python 3.12 (jamais l'interpréteur système) :
+
+    # Linux / macOS / Git Bash :
+    cd <dépôt smart-computer> && source .venv/bin/activate
+    # Windows (PowerShell) :
+    cd $env:LOCALAPPDATA\hermes-local\smart-computer; .\.venv\Scripts\Activate.ps1
+
+    python cli.py status                                   # état services + ressources machine
+    python cli.py chat "..." [--model auto]                # génération locale (auto selon RAM libre)
+    python cli.py translate --fichier doc.pdf --lang fr-en [--local-only] [--sensible]
+    python cli.py analyse --fichier rapport.pdf --sortie analyse.md
+    python cli.py kb add|search|ask|stats ...              # base de connaissances RAG locale
+    python cli.py taches|notes|agenda|contacts|projets ... # espaces pro/privé
+    python cli.py privacy --fichier doc.pdf               # détection PII avant tout traitement
+    python cli.py encrypt|decrypt|grep-enc ...             # chiffrement local
+    python cli.py serve                                    # API loopback 127.0.0.1 (token requis)
+    python cli.py --help                                   # toutes les commandes
+
+Les scripts de examples/ (traduction_document.py, analyser_document.py,
+organisateur_notes.py...) existent, mais la CLI unifiée est la voie recommandée.
 
 ## Pont Python depuis Hermes
     from hermes_integration import hermes_chat, hermes_generate, hermes_translate, hermes_embeddings
 
+## Chemins
+- Dépôt : clone du dépôt ; sous Windows, %LOCALAPPDATA%\hermes-local\smart-computer
+- Données : ~/.hermes_local ; sous Windows, C:\Users\<user>\.hermes_local
+- Clés API : ~/.hermes/.env (chmod 600) — jamais dans config.yaml
+
 ## Espaces
 - Tri : ~/.hermes_local/tri/input (entrée unique, `cli.py ingest`)
-- Pro : ~/.hermes_local/espace_pro (documents, notes, projets)
-- Privé : ~/.hermes_local/espace_prive (notes, taches, idees, verrouille/ pour les sensibles, chmod 700)
+- Pro : ~/.hermes_local/espace_pro (documents, notes, projets, contacts, KB pro)
+- Privé : ~/.hermes_local/espace_prive (notes, taches, idees, verrouille/ pour
+  les sensibles, chiffrement `cli.py encrypt`, chmod 700)
 
 ## Secrets
 Clés API dans ~/.hermes/.env (chmod 600) — renseignées via ./scripts/setup_hermes.sh.
