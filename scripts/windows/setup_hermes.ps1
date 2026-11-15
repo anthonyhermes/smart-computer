@@ -52,6 +52,8 @@ function Invoke-Native {
     param([string]$Exe, [string[]]$Arguments)
     $ErrorActionPreference = 'Continue'
     & $Exe @Arguments
+    # $LASTEXITCODE modifié dans une fonction reste local : on le propage explicitement.
+    $global:LASTEXITCODE = $LASTEXITCODE
 }
 
 function Convert-ToMsysPath {
