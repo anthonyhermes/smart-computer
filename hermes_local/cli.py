@@ -300,7 +300,8 @@ def cmd_tri(args) -> int:
     if args.tri_cmd == "traiter":
         resultats = tri_mod.trier(
             dossier=Path(args.dossier) if args.dossier else None,
-            dry_run=args.dry_run, indexer=not args.no_index, use_ia=not args.no_ia)
+            dry_run=args.dry_run, indexer=not args.no_index, use_ia=not args.no_ia,
+            delai_stabilite=args.delai_stabilite)
         if args.json:
             for r in resultats:
                 r.pop("apercu", None)
@@ -2087,6 +2088,10 @@ def build_parser() -> argparse.ArgumentParser:
     pt.add_argument("--dry-run", action="store_true", help="Analyser et afficher sans rien déplacer")
     pt.add_argument("--no-index", action="store_true", help="Ne pas indexer dans la KB")
     pt.add_argument("--no-ia", action="store_true", help="Mots-clés uniquement")
+    pt.add_argument("--delai-stabilite", type=float, default=None,
+                    help="Délai de stabilité (s) avant hash d'un fichier — défaut "
+                         "HERMES_TRI_FICHIER_STABLE_S=1.0 ; 0 si le dossier est un drop terminé "
+                         "(économise 1 s de sommeil par fichier sur les gros lots)")
     pt.add_argument("--json", action="store_true")
     pt.set_defaults(func=cmd_tri)
     pe = t_sub.add_parser("attente", help="Lister les documents à valider (sas tri/attente/validation/) avec le pourquoi du doute (scores) et les alertes TTL")

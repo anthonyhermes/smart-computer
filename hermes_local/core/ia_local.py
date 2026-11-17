@@ -71,6 +71,10 @@ class IAConfig:
     # Taille des chunks pour la traduction de documents longs
     TRANSLATION_CHUNK_SIZE = 2000
 
+    # Sous-lot d'embeddings envoyé à Ollama /api/embed par appel batch
+    # (ajustable selon la RAM : machine légère -> 16, confort -> 32+)
+    EMBED_SUB_BATCH = 32
+
     @classmethod
     def load_from_env(cls):
         """Charge la configuration depuis les variables d'environnement"""
@@ -85,12 +89,18 @@ class IAConfig:
             cls.LOCAL_ONLY = True
         if os.environ.get("HERMES_ALLOW_API_FALLBACK"):
             cls.ALLOW_API_FALLBACK = os.environ["HERMES_ALLOW_API_FALLBACK"].lower() in ("1", "true", "yes", "on")
-        for _name in ("FUZZY_SCAN_LIMIT", "FUZZY_MAX_ENTRIES", "TRANSLATION_CHUNK_SIZE"):
+        for _name in ("FUZZY_SCAN_LIMIT", "FUZZY_MAX_ENTRIES", "TRANSLATION_CHUNK_SIZE",
+                      "EMBED_SUB_BATCH"):
             if os.environ.get(_name):
                 try:
                     setattr(cls, _name, int(os.environ[_name]))
                 except ValueError:
                     logger.warning(f"{_name}={os.environ[_name]!r} invalide : valeur par défaut conservée")
+        if os.environ.get("HERMES_EMBED_SUB_BATCH"):
+            try:
+                cls.EMBED_SUB_BATCH = int(os.environ["HERMES_EMBED_SUB_BATCH"])
+            except ValueError:
+                pass
         cls._warn_if_remote_ollama()
 
     @classmethod
@@ -222,6 +232,54 @@ class IACache:
                     "INSERT OR REPLACE INTO embeddings (hash, text, embedding, model, timestamp) "
                     "VALUES (?, ?, ?, ?, ?)",
                     (text_hash, text, json.dumps(embedding).encode("utf-8"), model, time.time()))
+
+    def get_embeddings_many(self, texts: List[str], model: str = "bge-m3") -> List[Optional[List[float]]]:
+        """Lecture batch du cache : UNE connexion SQLite pour tout le lot.
+        Retourne une liste alignée sur `texts` (None si absent du cache)."""
+        out: List[Optional[List[float]]] = [None] * len(texts)
+        if not texts:
+            return out
+        pos: Dict[str, List[int]] = {}
+        for i, t in enumerate(texts):
+            pos.setdefault(self._hash_text(t + model), []).append(i)
+        hits = 0
+        with closing(sqlite3.connect(self.db_path)) as conn:
+            cursor = conn.cursor()
+            hashes = list(pos)
+            for start in range(0, len(hashes), 500):  # limite de variables SQLite
+                chunk = hashes[start:start + 500]
+                ph = ",".join("?" * len(chunk))
+                cursor.execute(
+                    f"SELECT hash, embedding FROM embeddings WHERE hash IN ({ph})", chunk)
+                for h, raw in cursor.fetchall():
+                    try:
+                        if isinstance(raw, bytes):
+                            raw = raw.decode("utf-8")
+                        emb = json.loads(raw)
+                    except (ValueError, TypeError, UnicodeDecodeError):
+                        continue
+                    for i in pos.get(h, ()):
+                        out[i] = emb
+                        hits += 1
+            with conn:
+                cursor.execute(
+                    "INSERT INTO cache_stats (kind, hits, misses) VALUES ('embedding', ?, ?) "
+                    "ON CONFLICT(kind) DO UPDATE SET hits = hits + excluded.hits, "
+                    "misses = misses + excluded.misses",
+                    (hits, len(texts) - hits))
+        return out
+
+    def set_embeddings_many(self, pairs: List[Tuple[str, List[float]]], model: str = "bge-m3"):
+        """Écriture batch du cache : UNE connexion, UN commit pour tout le lot."""
+        if not pairs:
+            return
+        rows = [(self._hash_text(t + model), t, json.dumps(e).encode("utf-8"), model, time.time())
+                for t, e in pairs]
+        with closing(sqlite3.connect(self.db_path)) as conn:
+            with conn:
+                conn.executemany(
+                    "INSERT OR REPLACE INTO embeddings (hash, text, embedding, model, timestamp) "
+                    "VALUES (?, ?, ?, ?, ?)", rows)
 
     def get_fuzzy(self, lang_pair: str, source_text: str,
                   threshold: float = None) -> Optional[Tuple[str, float]]:
@@ -404,17 +462,37 @@ class IaManager:
 
     def embeddings_batch(self, texts: list[str], model: str = None,
                          use_cache: bool = True,
-                         sub_batch: int = 32) -> list[Optional[list[float]]]:
-        """Batch embedding via Ollama /api/embed (sub-lot 32, cache-aware).
-        Order preserved; 768-dim assert per sub-lot; retry x2; LOCAL_ONLY -> [None]*len."""
+                         sub_batch: int = None) -> list[Optional[list[float]]]:
+        """Batch embedding via Ollama /api/embed (sub-lot, cache-aware).
+        Order preserved; 768-dim assert per sub-lot; retry x2; LOCAL_ONLY -> [None]*len.
+
+        Cache VRAIMENT utilisé : les textes déjà présents dans le cache SQLite
+        ne sont PAS renvoyés à Ollama (lecture batch en une connexion), et les
+        embeddings produits sont écrits en cache (écriture batch, un commit).
+        Une ré-ingestion de documents déjà vus ne coûte alors plus aucun appel
+        réseau à Ollama."""
         model = model or IAConfig.MODELES.get("embedding", "nomic-embed-text")
+        if sub_batch is None:
+            sub_batch = getattr(IAConfig, "EMBED_SUB_BATCH", 32)
         if IAConfig.LOCAL_ONLY:
             return [None] * len(texts)
         results: list[Optional[list[float]]] = [None] * len(texts)
         for start in range(0, len(texts), sub_batch):
             chunk_idx = list(range(start, min(start + sub_batch, len(texts))))
             needed = [texts[i] for i in chunk_idx]
-            payload = {"model": model, "input": needed}
+            # 1) lecture cache batch : un seul SELECT pour tout le sous-lot
+            if use_cache:
+                cached = self.cache.get_embeddings_many(needed, model)
+                for offset, i in enumerate(chunk_idx):
+                    if cached[offset] is not None:
+                        results[i] = cached[offset]
+            missing = [(i, t) for i, t in zip(chunk_idx, needed) if results[i] is None]
+            if not missing:
+                continue  # sous-lot 100 % en cache : aucun appel Ollama
+            # 2) seuls les manquants partent à Ollama
+            miss_idx = [i for i, _ in missing]
+            miss_texts = [t for _, t in missing]
+            payload = {"model": model, "input": miss_texts}
             for attempt in range(2):
                 try:
                     response = requests.post(f"{self.ollama.host}/api/embed", json=payload, timeout=self.ollama.timeout)
@@ -423,20 +501,23 @@ class IaManager:
                         break
                     logger.error(f"Ollama batch embeddings error {response.status_code}: "
                                  f"{response.text}")
-                    oembeds = [None] * len(needed)
+                    oembeds = [None] * len(miss_texts)
                 except Exception as e:
                     logger.warning(f"Retry {attempt+1}/2 de batch {start}-"
                                    f"{start+len(chunk_idx)}: {e}")
                     time.sleep(1)
             else:
-                oembeds = [None] * len(needed)
-            for offset, i in enumerate(chunk_idx):
+                oembeds = [None] * len(miss_texts)
+            nouveaux: list[tuple[str, list[float]]] = []
+            for offset, i in enumerate(miss_idx):
                 emb = oembeds[offset] if offset < len(oembeds) else None
                 if emb is not None:
                     assert len(emb) == 768, f"dim mismatch {len(emb)} (model={model})"
                     results[i] = emb
-                else:
-                    results[i] = None
+                    nouveaux.append((miss_texts[offset], emb))
+            # 3) écriture cache batch : un seul commit pour les nouveaux
+            if use_cache and nouveaux:
+                self.cache.set_embeddings_many(nouveaux, model)
         return results
 
     # -------- génération / chat --------

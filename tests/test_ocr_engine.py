@@ -137,8 +137,9 @@ def test_texte_apercu_passe_max_pages(monkeypatch, tmp_path):
 
     vu = {}
 
-    def fake_extract(path, max_pages=None):
+    def fake_extract(path, max_pages=None, max_chars=None):
         vu["max_pages"] = max_pages
+        vu["max_chars"] = max_chars
         return "x" * 100
 
     monkeypatch.setattr(knowledge_base, "extract_text_from_file", fake_extract)
@@ -146,3 +147,4 @@ def test_texte_apercu_passe_max_pages(monkeypatch, tmp_path):
     p.write_bytes(b"%PDF-1.4")
     assert ingestion._texte_apercu(p) == "x" * 100
     assert vu["max_pages"] == Config.OCR_PREVIEW_MAX_PAGES
+    assert vu["max_chars"] == 4000  # aperçu tronqué sans lire tout le document

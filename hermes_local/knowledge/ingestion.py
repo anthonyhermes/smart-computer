@@ -151,7 +151,10 @@ def _texte_apercu(path: Path, max_chars: int = 4000) -> str:
     """
     try:
         from hermes_local.knowledge.knowledge_base import extract_text_from_file
-        return extract_text_from_file(path, max_pages=Config.OCR_PREVIEW_MAX_PAGES)[:max_chars]
+        # max_pages + max_chars : l'aperçu ne lit que les premières pages et
+        # s'arrête à max_chars caractères (early-exit, sans lire tout le PDF)
+        return extract_text_from_file(path, max_pages=Config.OCR_PREVIEW_MAX_PAGES,
+                                      max_chars=max_chars)
     except Exception as e:
         logger.info("Extraction impossible pour %s (%s)", path.name, e)
         return ""

@@ -159,6 +159,22 @@ class Config:
     # Stabilité du fichier avant hash (anti "hash prématuré" : fichier encore en
     # cours d'écriture via drop/synchro cloud) — délai en secondes
     TRI_FICHIER_STABLE_S = float(os.environ.get("HERMES_TRI_FICHIER_STABLE_S", "1.0"))
+    # Registre SHA-256 (indexes.json) : conservé en mémoire et flushé sur disque
+    # tous les N marquages (et en fin de run) — évite une réécriture complète +
+    # fsync + backup .bak à CHAQUE fichier (O(n²) en I/O, cause de ralentissements
+    # sur les gros lots)
+    TRI_INDEX_FLUSH_EVERY = int(os.environ.get("HERMES_TRI_INDEX_FLUSH_EVERY", "50"))
+    # Un seul run de tri à la fois (lock tri/.run.lock avec pid) : deux runners
+    # simultanés ont provoqué des exit 137 (OOM) documentés
+    TRI_LOCK = os.environ.get("HERMES_TRI_LOCK", "1") not in ("0", "false", "no")
+    # Garde-fou RAM pendant le tri : tous les TRI_RAM_CHECK_EVERY fichiers, si la
+    # RAM libre passe sous TRI_RAM_GARDEFOU_GO, on attend puis on s'arrête
+    # PROPREMENT (état resumable) au lieu de subir un kill OOM (exit 137)
+    TRI_RAM_CHECK_EVERY = int(os.environ.get("HERMES_TRI_RAM_CHECK_EVERY", "25"))
+    TRI_RAM_GARDEFOU_GO = float(os.environ.get("HERMES_TRI_RAM_GARDEFOU_GO", "2.0"))
+    # Sous-lot d'embeddings envoyé à Ollama /api/embed (batch) — ajustable selon
+    # la RAM disponible (machine légère : 16, confort : 32+)
+    EMBED_SUB_BATCH = int(os.environ.get("HERMES_EMBED_SUB_BATCH", "32"))
     # Journal d'audit des décisions (règle, scores, seuils, version) + distribution
     # des scores (calibration des seuils) — JSONL persistants sous tri/
     TRI_DECISIONS_FILE = TRI_DIR / "decisions.jsonl"

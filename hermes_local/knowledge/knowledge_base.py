@@ -242,13 +242,16 @@ def _ocr_pdf(path: Path, lang: str = "fra+eng", max_pages: Optional[int] = None)
     return "\n".join(textes)
 
 
-def extract_text_from_file(path: Path, max_pages: Optional[int] = None) -> str:
+def extract_text_from_file(path: Path, max_pages: Optional[int] = None,
+                           max_chars: Optional[int] = None) -> str:
     """Extrait le texte d'un fichier selon son extension (imports lazy).
 
     PDF : couche texte d'abord, OCR (Config.OCR_ENGINE) si le PDF est scanné.
     Images (png/jpg/...) : OCR direct.
-    max_pages : limite l'OCR d'un PDF scanné aux N premières pages (aperçu) ;
-    sans effet sur la couche texte ni sur les autres formats.
+    max_pages : limite la lecture d'un PDF aux N premières pages (aperçu de
+    classement) — s'applique à la couche texte ET à l'OCR ;
+    max_chars : tronque le texte extrait (aperçu) sans lire tout le document.
+    Sans effet sur les autres formats.
     """
     path = Path(path)
     suffix = path.suffix.lower()
@@ -256,9 +259,18 @@ def extract_text_from_file(path: Path, max_pages: Optional[int] = None) -> str:
     if suffix == ".pdf":
         import pymupdf
         doc = pymupdf.open(str(path))
-        texte = "\n".join(doc.load_page(i).get_text() for i in range(doc.page_count))
+        n = doc.page_count if max_pages is None else min(max_pages, doc.page_count)
+        textes = []
+        total = 0
+        for i in range(n):
+            t = doc.load_page(i).get_text()
+            textes.append(t)
+            total += len(t)
+            if max_chars is not None and total >= max_chars:
+                break  # early-exit : inutile de lire les pages suivantes
+        texte = "\n".join(textes)
         if texte.strip():
-            return texte
+            return texte[:max_chars] if max_chars is not None else texte
         return _ocr_pdf(path, max_pages=max_pages)
     if suffix in IMAGE_SUFFIXES:
         return _ocr_image_bytes(path.read_bytes())
@@ -425,6 +437,13 @@ class SQLiteVectorStore:
             return cur.rowcount
 
 
+# Clients ChromaDB partagés par persist_dir : un seul PersistentClient par
+# répertoire (créer un client par KnowledgeBase ouvre chroma.sqlite3 à chaque
+# fois — plusieurs clients simultanés = locks + RAM en plus, cause de exit 137
+# documentés sur les gros lots)
+_CHROMA_CLIENTS: Dict[str, Any] = {}
+
+
 class KnowledgeBase:
     """Base de connaissances vectorielle locale avec fallback ChromaDB -> SQLite."""
 
@@ -443,7 +462,11 @@ class KnowledgeBase:
         if backend in ("auto", "chromadb"):
             try:
                 import chromadb
-                client = chromadb.PersistentClient(path=str(self.persist_dir))
+                key = str(self.persist_dir)
+                client = _CHROMA_CLIENTS.get(key)
+                if client is None:
+                    client = chromadb.PersistentClient(path=key)
+                    _CHROMA_CLIENTS[key] = client
                 self._chroma_collection = client.get_or_create_collection(
                     name=collection, metadata={"hnsw:space": "cosine"}
                 )
@@ -470,9 +493,11 @@ class KnowledgeBase:
         chunks = chunk_text(text)
         if not chunks:
             return {"doc_id": doc_id, "chunks": 0, "source": source}
-        # Fix 6 : embedding par sous-lots (un seul HTTP /api/embed par sous-lot
-        # de 32 chunks) — évite le Batch size > 5461 des gros docs.
-        embeddings = ia_manager.embeddings_batch(chunks, use_cache=True)
+        # Fix 6 : embedding par sous-lots (un seul HTTP /api/embed par sous-lot)
+        # — évite le Batch size > 5461 des gros docs. Le cache SQLite est lu
+        # d'abord : les chunks déjà vus ne repartent pas à Ollama.
+        embeddings = ia_manager.embeddings_batch(chunks, use_cache=True,
+                                                  sub_batch=Config.EMBED_SUB_BATCH)
         if any(e is None for e in embeddings):
             # fallback en douceur : embed les échecs un par un
             for idx, c in enumerate(chunks):
@@ -483,12 +508,17 @@ class KnowledgeBase:
         self._store_document(doc_id, source, chunks, embeddings, meta)
         return {"doc_id": doc_id, "chunks": len(chunks), "source": source, "backend": self.backend}
 
-    def add_file(self, path, metadata: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
-        """Ingère un fichier (PDF, DOCX, PPTX, HTML, TXT, MD)."""
+    def add_file(self, path, metadata: Optional[Dict[str, Any]] = None,
+                 texte: Optional[str] = None) -> Dict[str, Any]:
+        """Ingère un fichier (PDF, DOCX, PPTX, HTML, TXT, MD).
+
+        `texte` pré-extrait (option) : évite une double extraction quand
+        l'appelant a déjà lu le contenu (ex. tri après aperçu)."""
         path = Path(path)
         if not path.exists():
             raise FileNotFoundError(f"Fichier introuvable : {path}")
-        texte = extract_text_from_file(path)
+        if texte is None:
+            texte = extract_text_from_file(path)
         if not texte.strip():
             raise ValueError(f"Aucun texte extrait de {path}")
         meta = dict(metadata or {})

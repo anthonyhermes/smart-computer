@@ -260,27 +260,68 @@ def _eviter_collision(dest: Path) -> Path:
 # Registre SHA-256 persistant (dédup / idempotence post-validation)
 # ============================================================================
 
+# Registre SHA-256 tenu EN MÉMOIRE (rechargé depuis le disque si le chemin
+# change) : le JSON grossit jusqu'à plusieurs Mo sur les gros lots, le
+# re-parser à chaque appel (deja_indexe appelé plusieurs fois par fichier)
+# et le réécrire intégralement + fsync + backup .bak à CHAQUE marquage
+# coûtaient un O(n²) d'I/O qui ralentissait voire tuait les gros runs.
+_INDEX_CACHE: Dict[str, Any] = {}
+_INDEX_CACHE_PATH: Optional[str] = None
+_INDEX_DIRTY: int = 0
+
+
 def _charger_index() -> Dict[str, Any]:
+    global _INDEX_CACHE, _INDEX_CACHE_PATH, _INDEX_DIRTY
+    key = str(Path(Config.TRI_INDEX_FILE))
+    if _INDEX_CACHE_PATH != key:
+        data: Dict[str, Any] = {}
+        p = Path(key)
+        if p.is_file():
+            try:
+                data = json.loads(p.read_text(encoding="utf-8"))
+                if not isinstance(data, dict):
+                    data = {}
+            except (json.JSONDecodeError, OSError) as e:
+                logger.warning("Registre d'index tri illisible (%s) : %s", p, e)
+                data = {}
+        _INDEX_CACHE = data
+        _INDEX_CACHE_PATH = key
+        _INDEX_DIRTY = 0
+    return _INDEX_CACHE
+
+
+def flush_index() -> None:
+    """Flush le registre sur disque (atomique : tmp + fsync + replace, backup
+    .bak). Appelé tous les Config.TRI_INDEX_FLUSH_EVERY marquages et en fin
+    de run — un SIGKILL ne perd plus qu'au pire les toutes dernières entrées."""
+    global _INDEX_DIRTY
+    if _INDEX_DIRTY <= 0:
+        return
     p = Path(Config.TRI_INDEX_FILE)
-    if p.is_file():
-        try:
-            data = json.loads(p.read_text(encoding="utf-8"))
-            if isinstance(data, dict):
-                return data
-        except (json.JSONDecodeError, OSError) as e:
-            logger.warning("Registre d'index tri illisible (%s) : %s", p, e)
-    return {}
+    p.parent.mkdir(parents=True, exist_ok=True)
+    tmp = p.with_suffix(p.suffix + ".tmp")
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(_INDEX_CACHE, f, ensure_ascii=False, indent=2)
+        f.flush()
+        os.fsync(f.fileno())
+    if p.exists():
+        shutil.copy2(p, p.with_suffix(p.suffix + ".bak"))
+    os.replace(tmp, p)
+    _INDEX_DIRTY = 0
 
 
 def deja_indexe(hash_: str) -> Optional[Dict[str, Any]]:
     return _charger_index().get(hash_)
 
 
-def marquer_indexe(hash_: str, destination, meta: Optional[Dict[str, Any]] = None) -> None:
+def marquer_indexe(hash_: str, destination, meta: Optional[Dict[str, Any]] = None,
+                   flush: bool = False) -> None:
     """Enregistre le hash -> destination(s). Persistant (fichier JSON sous tri/) :
     survit aux redémarrages. Un vrai doublon (même contenu, autre contexte) est
     conservé en copie avec référence croisée : on ajoute la destination à la
-    liste sans réindexer."""
+    liste sans réindexer. Le fichier n'est réécrit que tous les
+    Config.TRI_INDEX_FLUSH_EVERY marquages (ou flush=True / fin de run)."""
+    global _INDEX_DIRTY
     index = _charger_index()
     entry = index.get(hash_) or {"ts": datetime.now().isoformat(timespec="seconds")}
     dests = entry.setdefault("destinations", [])
@@ -289,17 +330,68 @@ def marquer_indexe(hash_: str, destination, meta: Optional[Dict[str, Any]] = Non
     entry["destination"] = dests[0]
     entry.update(meta or {})
     index[hash_] = entry
-    p = Path(Config.TRI_INDEX_FILE)
-    p.parent.mkdir(parents=True, exist_ok=True)
-    # Écriture atomique : pas de JSON tronqué même si le process est tué (SIGKILL)
-    tmp = p.with_suffix(p.suffix + ".tmp")
-    with open(tmp, "w", encoding="utf-8") as f:
-        json.dump(index, f, ensure_ascii=False, indent=2)
-        f.flush()
-        os.fsync(f.fileno())
-    if p.exists():
-        shutil.copy2(p, p.with_suffix(p.suffix + ".bak"))
-    os.replace(tmp, p)
+    _INDEX_DIRTY += 1
+    if flush or _INDEX_DIRTY >= getattr(Config, "TRI_INDEX_FLUSH_EVERY", 50):
+        flush_index()
+
+
+# ============================================================================
+# Lock mono-runner + garde-fou RAM (les gros lots lancés en parallèle ont
+# provoqué des exit 137 / OOM — voir prototype/handoff_status.md)
+# ============================================================================
+
+def _pid_vivant(pid: int) -> bool:
+    if not isinstance(pid, int) or pid <= 0:
+        return False
+    if pid == os.getpid():
+        return True
+    try:
+        os.kill(pid, 0)
+        return True
+    except OSError:
+        return False
+    except Exception:
+        return False
+
+
+def _acquerir_run_lock():
+    """Un seul run de tri à la fois (lock tri/.run.lock avec pid)."""
+    if not getattr(Config, "TRI_LOCK", True):
+        return None
+    lock = Path(Config.TRI_DIR) / ".run.lock"
+    lock.parent.mkdir(parents=True, exist_ok=True)
+    if lock.is_file():
+        try:
+            old = json.loads(lock.read_text(encoding="utf-8"))
+        except (json.JSONDecodeError, OSError):
+            old = {}
+        old_pid = old.get("pid")
+        if isinstance(old_pid, int) and old_pid != os.getpid() and _pid_vivant(old_pid):
+            raise RuntimeError(
+                f"Un autre run de tri est en cours (pid {old_pid}, lock {lock}) — un seul "
+                "runner à la fois (des exit 137/OOM ont été observés sinon). Attendez la "
+                "fin du run, ou supprimez le lock si ce process est mort.")
+    lock.write_text(json.dumps({"pid": os.getpid(),
+                                 "ts": datetime.now().isoformat(timespec="seconds")}),
+                    encoding="utf-8")
+    return lock
+
+
+def _liberer_run_lock(lock) -> None:
+    if lock is None:
+        return
+    try:
+        Path(lock).unlink(missing_ok=True)
+    except OSError:
+        pass
+
+
+def _ram_libre_go() -> Optional[float]:
+    try:
+        from hermes_local.systeme.ressources import ram_libre_go
+        return ram_libre_go()
+    except Exception:
+        return None
 
 
 # ============================================================================
@@ -510,11 +602,14 @@ def _assurer_sous_dossiers_personne(base: Path) -> None:
 # ============================================================================
 
 def analyser(path, use_ia: bool = True, min_confidence: Optional[float] = None,
-             min_gap: Optional[float] = None) -> Dict[str, Any]:
+             min_gap: Optional[float] = None,
+             hash_precalc: Optional[str] = None) -> Dict[str, Any]:
     """
     Analyse un document et propose un tri STRICT. Ne déplace rien, n'indexe
     rien, ne crée aucun dossier. NIVEAU 1 : espace pro/prive (mêmes seuils de
     doute) ; NIVEAU 2 : axe Projet > Personne > Thème dans l'espace retenu.
+    `hash_precalc` : hash SHA-256 déjà calculé par l'appelant (évite de
+    re-hasher le fichier).
     """
     path = Path(path)
     min_confidence = Config.TRI_MIN_CONFIDENCE if min_confidence is None else min_confidence
@@ -524,7 +619,7 @@ def analyser(path, use_ia: bool = True, min_confidence: Optional[float] = None,
               "par_axe": dict(getattr(Config, "TRI_MIN_CONFIDENCE_AXE", {})),
               "sensible_min": seuil_sensible}
     texte = ingestion._texte_apercu(path)
-    hash_ = sha256_fichier(path)
+    hash_ = hash_precalc or sha256_fichier(path)
     date, date_source = date_document(texte, path)
 
     candidats = _candidats_regles(texte, path.name) + _candidats_entites(texte, path.name)
@@ -733,9 +828,31 @@ def trier(dossier=None, dry_run: bool = False, indexer: bool = True, use_ia: boo
             logger.info("Indexation KB (sha256 %s) : %s", h[:12], e)
             res["erreur"] = f"indexation : {e}"
 
-    for f in sorted(dossier.iterdir()):
+    lock = _acquerir_run_lock()
+    check_every = max(1, int(getattr(Config, "TRI_RAM_CHECK_EVERY", 25)))
+    garde_fou = float(getattr(Config, "TRI_RAM_GARDEFOU_GO", 2.0))
+    for n, f in enumerate(sorted(dossier.iterdir())):
         if not f.is_file() or f.name.startswith("."):
             continue
+        # Garde-fou RAM (anti exit 137/OOM) : si la RAM libre passe sous le
+        # seuil, on attend un peu que ça se libère, puis on s'arrête PROPREMENT
+        # — le fichier courant reste dans l'entrée, repris au prochain run.
+        if n and n % check_every == 0:
+            libre = _ram_libre_go()
+            if libre is not None and libre < garde_fou:
+                logger.warning("tri: RAM libre %.1f Go < garde-fou %.1f Go — attente de libération",
+                               libre, garde_fou)
+                for _ in range(12):
+                    time.sleep(5)
+                    libre = _ram_libre_go()
+                    if libre is None or libre >= garde_fou:
+                        break
+                if libre is not None and libre < garde_fou:
+                    logger.error("tri: RAM libre toujours %.1f Go — arrêt propre "
+                                 "(reprise au prochain run)", libre)
+                    flush_index()
+                    _liberer_run_lock(lock)
+                    return resultats
         if not fichier_stable(f, delai_stabilite):
             # Hash prématuré évité : on ne touche à rien, réessai au prochain run
             res = {"fichier": str(f), "nom_original": f.name, "etat": ETAT_ATTENTE,
@@ -744,8 +861,31 @@ def trier(dossier=None, dry_run: bool = False, indexer: bool = True, use_ia: boo
             resultats.append(res)
             _journaliser(res)
             continue
+        h = sha256_fichier(f)
+        deja = deja_indexe(h)
+        if deja:
+            # Doublon connu : PAS d'extraction ni d'embedding — copie directe
+            # à côté du premier exemplaire (même contenu = même dossier).
+            dest_dir = (Path(deja["destination"]).parent
+                        if deja.get("destination") else Config.PRIVE_DIR / CATEGORIE_SECOURS)
+            dest_dir.mkdir(parents=True, exist_ok=True)
+            nom = nom_fichier_normalise(f, "", deja.get("categorie") or CATEGORIE_SECOURS)
+            dest = _eviter_collision(dest_dir / nom)
+            shutil.move(str(f), str(dest))
+            marquer_indexe(h, dest)  # référence croisée, pas de réindexation
+            res = {"fichier": str(f), "nom_original": f.name, "hash": h,
+                   "etat": ETAT_CLASSE, "espace": deja.get("espace", ""),
+                   "categorie": deja.get("categorie", ""), "sensible": False,
+                   "methode": "doublon SHA-256 connu — copié à côté du premier exemplaire, sans réanalyse",
+                   "destination": str(dest), "indexe": False, "deja_indexe": True,
+                   "doublon_de": deja.get("destination"),
+                   "chiffre": False, "verrouille": False,
+                   "date": None, "date_source": "ingestion"}
+            _journaliser(res)
+            resultats.append(res)
+            continue
         try:
-            res = analyser(f, use_ia=use_ia)
+            res = analyser(f, use_ia=use_ia, hash_precalc=h)
         except Exception as e:
             resultats.append({"fichier": str(f), "etat": "erreur", "erreur": str(e),
                               "destination": None, "indexe": False})
@@ -813,6 +953,8 @@ def trier(dossier=None, dry_run: bool = False, indexer: bool = True, use_ia: boo
                         res["hash"][:12], res["etat"])
         _journaliser(res)
         resultats.append(res)
+    flush_index()
+    _liberer_run_lock(lock)
     return resultats
 
 
@@ -875,6 +1017,7 @@ def purger_attente(ttl_jours: Optional[int] = None, dry_run: bool = False) -> Li
             (Path(Config.TRI_ATTENTE_DIR) / (f.name + ".tri.json")).unlink(missing_ok=True)
             _journaliser(res, valide_par="purge sas (TTL)")
         out.append(res)
+    flush_index()
     return out
 
 
@@ -999,6 +1142,7 @@ def valider(fichier, action: str, dans: Optional[str] = None, categorie: Optiona
             res["erreur"] = f"indexation : {e}"
     res["deja_indexe"] = bool(deja)
     marquer_indexe(h, dest)  # registre persistant : destinations += dest
+    flush_index()
     (attente / (f.name + ".tri.json")).unlink(missing_ok=True)
     _journaliser(res, valide_par=f"cli tri valider --{action}")
     return res
@@ -1053,6 +1197,7 @@ def reclasser(fichier, dans: str, categorie: Optional[str] = None, espace: Optio
     if mots and categorie and espace:
         _ajouter_regle_perso(espace, categorie, mots)
         res["regle_ajoutee"] = {"espace": espace, "categorie": categorie, "mots": list(mots)}
+    flush_index()
     _journaliser(res, valide_par="cli tri reclasser")
     return res
 
