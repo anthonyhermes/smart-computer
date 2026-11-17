@@ -1,0 +1,15 @@
+{
+  "mistral_api_key": "DUMMY_KEY_FOR_TEST",
+  "model": "mistral-small-2312",
+  "source_lang": "fr",
+  "target_lang": "en",
+  "input_dir": "input",
+  "db_path": "C:/Users/antho/test_translations_db.db",
+  "glossary_path": "glossary.txt",
+  "chunk_chars": 3600,
+  "request_delay": 0.5,
+  "max_retries": 3,
+  "retry_backoff": 3.0,
+  "max_feedback_examples": 6,
+  "drop_existing": false
+}

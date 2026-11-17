@@ -1,0 +1,12 @@
+fr
+en
+
+# Terminologie technique du projet
+# (lignes commençant par # sont ignorées)
+translator
+translators
+translation
+translate
+translated
+source text
+target text

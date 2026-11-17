@@ -1,0 +1,3 @@
+Ceci est un premier paragraphe d'exemple pour tester la traduction automatique.
+Il contient plusieurs phrases afin de vérifier le découpage en blocs.
+La traduction doit respecter la terminologie du domaine.

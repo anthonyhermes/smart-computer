@@ -1,0 +1,11 @@
+2026-11-04 13:27:48 WARNING: Language fr package default expects mwt, which has been added
+[OK] B_3.1_26FR30046_O_SIF_MEM_ENS_004_E_PERRIER_Mémoire_Technique.docx (48 nouveau(s) bloc(s) traduit(s), 0 appel(s) API)
+[OK] bordereau.html (1 nouveau(s) bloc(s) traduit(s), 0 appel(s) API)
+[OK] devis_2025_0042.docx (1 nouveau(s) bloc(s) traduit(s), 0 appel(s) API)
+[OK] jeu_de_shared_2025.pptx (1 nouveau(s) bloc(s) traduit(s), 0 appel(s) API)
+[OK] rapport_2025.md (1 nouveau(s) bloc(s) traduit(s), 0 appel(s) API)
+[OK] rapport_2025.pdf (1 nouveau(s) bloc(s) traduit(s), 0 appel(s) API)
+[OK] sample_document.txt (1 nouveau(s) bloc(s) traduit(s), 0 appel(s) API)
+
+[+] Terminé. 54 nouveau(s) bloc(s) traduit(s). 0 appel(s) API.
+[+] Base : translations.db

@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="X-UA-Compatible" content="IE=edge">
+<title>Hermes — volet Office</title>
+<style>
+body{font-family:system-ui,Segoe UI,Arial,sans-serif;max-width:420px;margin:.6rem;padding:0;background:#111;color:#eee;font-size:13px}
+h1{font-size:1.1rem;margin:.2rem 0 .4rem;color:#7ab3ff}
+label{font-size:.78rem;color:#aaa;display:block;margin-top:.4rem}
+input,textarea{width:100%;box-sizing:border-box;background:#222;color:#eee;border:1px solid #444;border-radius:6px;padding:.4rem;margin:.15rem 0}
+button{background:#3b82f6;color:#fff;border:0;border-radius:6px;padding:.4rem .6rem;cursor:pointer;margin:.1rem .1rem .1rem 0}
+button:disabled{background:#444;color:#888;cursor:default}
+button.secondaire{background:#2b3a4a}
+.raccourcis button{background:#2b3a4a;font-size:.75rem;padding:.25rem .4rem}
+#statut{font-size:.78rem;color:#9c9;margin:.3rem 0}
+#reponse{background:#000;border:1px solid #333;border-radius:6px;padding:.5rem;white-space:pre-wrap;min-height:4rem;max-height:14rem;overflow:auto;margin-top:.15rem}
+</style>
+<script src="./office.js"></script>
+<script>
+/* office.js d'abord en local (cli.py addin office-js), sinon CDN Microsoft */
+if (!window.Office) {
+  document.write('<script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"><\/script>');
+}
+</script>
+</head>
+<body>
+<h1>Hermes</h1>
+<div id="statut">Chargement…</div>
+
+<label>Token local (fichier ~/.hermes_local/.api_token)</label>
+<input id="token" type="password" placeholder="collez le token une fois par session">
+
+<label>Consigne (depuis le document)</label>
+<textarea id="consigne" rows="3" placeholder="ex : corrige et reformule ce paragraphe"></textarea>
+
+<div>
+  <button id="bSel" onclick="lireSelection()">Lire la sélection</button>
+  <button id="bEnv" onclick="envoyer()">Envoyer à Hermes</button>
+  <button id="bIns" onclick="inserer()" disabled>Insérer dans le document</button>
+</div>
+<div class="raccourcis">
+  <button onclick="predef('Corrige l’orthographe et la grammaire du texte sélectionné, sans changer le sens.')">Corriger</button>
+  <button onclick="predef('Résume le texte sélectionné en 3 points clés.')">Résumer</button>
+  <button onclick="predef('Traduis le texte sélectionné en anglais.')">Traduire EN</button>
+  <button onclick="predef('Explique simplement le texte sélectionné.')">Expliquer</button>
+</div>
+
+<label>Texte sélectionné dans le document</label>
+<textarea id="selection" rows="4" readonly placeholder="(sélectionnez du texte dans Word, puis « Lire la sélection »)"></textarea>
+
+<label>Réponse de Hermes (100 % local)</label>
+<div id="reponse"></div>
+
+<script>
+/* ES5 uniquement : le volet d'Office 2019 tourne dans un WebView IE11
+   (pas de fetch, pas de Promise, pas de arrow functions, pas de let/const). */
+var officeOk = false;
+var derniereReponse = "";
+
+function $(id) { return document.getElementById(id); }
+function setStatut(t) { $("statut").textContent = t; }
+
+function token() {
+  var t = $("token").value;
+  if (!t && window.sessionStorage) {
+    t = sessionStorage.getItem("hermes_token") || "";
+    $("token").value = t;
+  }
+  if (t && window.sessionStorage) { sessionStorage.setItem("hermes_token", t); }
+  return t;
+}
+
+function post(path, obj, cb) {
+  var xhr = new XMLHttpRequest();
+  xhr.open("POST", path, true);
+  xhr.setRequestHeader("Content-Type", "application/json");
+  xhr.setRequestHeader("Authorization", "Bearer " + token());
+  xhr.onreadystatechange = function () {
+    if (xhr.readyState !== 4) { return; }
+    var data = null;
+    try { data = JSON.parse(xhr.responseText); } catch (e) { /* body non JSON */ }
+    cb(xhr.status, data);
+  };
+  xhr.send(JSON.stringify(obj));
+}
+
+function lireSelection() {
+  if (!officeOk) { setStatut("Office.js indisponible (page ouverte hors de Word/Excel ?)."); return; }
+  setStatut("Lecture de la sélection…");
+  Office.context.document.getSelectedDataAsync(Office.CoercionType.Text, function (res) {
+    if (res.status === Office.AsyncResultStatus.Failed) {
+      setStatut("Erreur de lecture : " + res.error.message);
+      return;
+    }
+    $("selection").value = res.value || "";
+    setStatut("Sélection lue (" + (res.value || "").length + " caractères).");
+  });
+}
+
+function envoyer() {
+  var consigne = $("consigne").value;
+  if (!consigne.replace(/^\s+|\s+$/g, "")) { setStatut("Saisissez d’abord une consigne."); return; }
+  setStatut("Envoi à Hermes (serveur local 127.0.0.1)…");
+  $("reponse").textContent = "";
+  post("/api/office/assist", { consigne: consigne, selection: $("selection").value }, function (code, data) {
+    if (code === 401) { setStatut("Token manquant ou invalide (collez ~/.hermes_local/.api_token)."); return; }
+    if (code === 429) { setStatut("Trop de requêtes, réessayez dans une minute."); return; }
+    if (code !== 200 || !data || !data.reponse) {
+      setStatut("Erreur " + code + " : " + ((data && data.error) || "réponse invalide"));
+      return;
+    }
+    derniereReponse = data.reponse;
+    $("reponse").textContent = data.reponse + "\n\n— source : " + data.source;
+    $("bIns").disabled = !officeOk || !derniereReponse;
+    setStatut("Réponse reçue (source : " + data.source + ").");
+  });
+}
+
+function inserer() {
+  if (!officeOk || !derniereReponse) { return; }
+  setStatut("Insertion dans le document…");
+  Office.context.document.setSelectedDataAsync(
+    derniereReponse,
+    { coercionType: Office.CoercionType.Text },
+    function (res) {
+      if (res.status === Office.AsyncResultStatus.Failed) {
+        setStatut("Erreur d’insertion : " + res.error.message);
+        return;
+      }
+      setStatut("Inséré : la sélection est remplacée par la réponse.");
+    }
+  );
+}
+
+function predef(t) { $("consigne").value = t; envoyer(); }
+
+function init() {
+  officeOk = !!(window.Office && Office.context && Office.context.document);
+  $("bSel").disabled = !officeOk;
+  $("bIns").disabled = true;
+  setStatut(officeOk
+    ? "Prêt. Sélectionnez du texte dans le document, tapez votre consigne, puis « Envoyer à Hermes »."
+    : "Office.js absent : ouvrez ce volet depuis Word/Excel (complément « Hermes »).");
+}
+
+if (window.Office && Office.onReady) { Office.onReady(init); } else { window.onload = init; }
+</script>
+</body>
+</html>

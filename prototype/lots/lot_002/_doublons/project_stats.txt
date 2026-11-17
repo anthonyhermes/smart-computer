@@ -1,0 +1,14 @@
+04/11/2026 09:37
+Données du projet
+
+                  	Segments	 Mots	Caractères (sans espaces)	Caractères (avec espaces)	#Fichiers	
+Total :           	    2551	24681	                   137995	                   159643	        1	
+Restants :        	    2508	24431	                   136470	                   157922	        1	
+Uniques :         	    2227	23897	                   133517	                   154743	        1	
+Uniques restants :	    2192	23660	                   132087	                   153122	        1	
+
+
+Chiffres par fichiers :
+
+Nom du fichier                                                    	Total des segments	Segments restants	Segments uniques	Segments uniques restants	Total des mots	Mots restants	Mots uniques	Mots uniques restants	Total des caractères (sans espaces)	Caractères restants (sans espaces)	Caractères uniques (sans espaces)	Caractères uniques restants (sans espaces)	Total des caractères (avec espaces)	Caractères restants (avec espaces)	Caractères uniques (avec espaces)	Caractères uniques restants (avec espaces)	
+B_3.1_26FR30046_O_SIF_MEM_ENS_004_E_PERRIER_Mémoire_Technique.docx	              2551	             2508	            2227	                     2192	         24681	        24431	       23897	                23660	                             137995	                            136470	                           133517	                                    132087	                             159643	                            157922	                           154743	                                    153122	
