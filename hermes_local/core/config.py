@@ -195,6 +195,7 @@ class Config:
     OLLAMA_MODELS_REQUIRED = [
         "qwen3.5:2b",
         "bge-m3",
+        "nomic-embed-text",
         "glm-ocr"
     ]
     

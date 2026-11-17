@@ -151,7 +151,7 @@ def _run_cli(*args, tmp_path):
     env.pop("HERMES_MASTER_KEY", None)
     env.pop("MISTRAL_API_KEY", None)
     return subprocess.run([sys.executable, str(ROOT / "cli.py"), *args],
-                          capture_output=True, text=True, cwd=ROOT, env=env, timeout=120)
+                          capture_output=True, text=True, encoding="utf-8", errors="replace", cwd=ROOT, env=env, timeout=120)
 
 
 def test_cli_addin_manifest(tmp_path):

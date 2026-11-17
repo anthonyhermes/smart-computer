@@ -1,5 +1,5 @@
 {
-  "mistral_api_key": "DUMMY_KEY_FOR_TEST",
+  "mistral_api_key": "${MISTRAL_API_KEY}",
   "model": "mistral-small-2312",
   "source_lang": "fr",
   "target_lang": "en",

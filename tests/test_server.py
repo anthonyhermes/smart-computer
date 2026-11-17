@@ -1,5 +1,6 @@
 import json
 import stat
+import sys
 import threading
 import urllib.error
 import urllib.request
@@ -50,6 +51,7 @@ def test_serveur_binde_sur_127_0_0_1(serveur):
     assert srv.server_address[0] == "127.0.0.1"
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="chmod 0o600 non supporté par NTFS")
 def test_token_fichier_chmod_600(tmp_path):
     path = tmp_path / ".api_token"
     get_or_create_token(path)

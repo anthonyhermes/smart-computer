@@ -301,6 +301,21 @@ class ArgosTranslateClient:
         if not self.is_available():
             return None
         try:
+            import argostranslate.package as argos_pkg
+            import argostranslate.translate as argos_tr
+            if hasattr(argos_tr, "get_translation_from_codes"):
+                # argostranslate >= 1.10 : API par fonctions de module
+                translator = argos_tr.get_translation_from_codes(from_lang, to_lang)
+                if translator is None and hasattr(argos_pkg, "get_available_packages"):
+                    for p in argos_pkg.get_available_packages():
+                        if getattr(p, "from_code", None) == from_lang and getattr(p, "to_code", None) == to_lang:
+                            argos_pkg.install_from_path(p.path)
+                            break
+                    translator = argos_tr.get_translation_from_codes(from_lang, to_lang)
+                if translator is not None:
+                    return translator.translate(text)
+                return None
+            # argostranslate <= 1.9 : ancienne API PackageManager / TranslationManager
             from argostranslate.package import PackageManager
             from argostranslate.translate import TranslationManager
             pm = PackageManager()
