@@ -402,8 +402,7 @@ class IaManager:
             payload = {"model": model, "input": needed}
             for attempt in range(2):
                 try:
-                    response = requests.post(f"{self.host}/api/embed", json=payload,
-                                             timeout=self.timeout)
+                    response = requests.post(f"{self.ollama.host}/api/embed", json=payload, timeout=self.ollama.timeout)
                     if response.status_code == 200:
                         oembeds = response.json().get("embeddings", [])
                         break
