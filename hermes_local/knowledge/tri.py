@@ -863,6 +863,15 @@ def trier(dossier=None, dry_run: bool = False, indexer: bool = True, use_ia: boo
             continue
         h = sha256_fichier(f)
         deja = deja_indexe(h)
+        if deja and dry_run:
+            # dry-run : on rapporte le doublon sans RIEN déplacer ni journaliser
+            resultats.append({"fichier": str(f), "nom_original": f.name, "hash": h,
+                              "etat": ETAT_CLASSE, "espace": deja.get("espace", ""),
+                              "categorie": deja.get("categorie", ""), "sensible": False,
+                              "methode": "doublon SHA-256 connu (dry-run : rien déplacé)",
+                              "destination": None, "indexe": False, "deja_indexe": True,
+                              "doublon_de": deja.get("destination")})
+            continue
         if deja:
             # Doublon connu : PAS d'extraction ni d'embedding — copie directe
             # à côté du premier exemplaire (même contenu = même dossier).
