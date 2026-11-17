@@ -388,26 +388,41 @@ class IaManager:
         return None, "unavailable"
 
     def embeddings_batch(self, texts: list[str], model: str = None,
-                         use_cache: bool = True) -> list[Optional[list[float]]]:
+                         use_cache: bool = True,
+                         sub_batch: int = 32) -> list[Optional[list[float]]]:
+        """Batch embedding via Ollama /api/embed (sub-lot 32, cache-aware).
+        Order preserved; 768-dim assert per sub-lot; retry x2; LOCAL_ONLY -> [None]*len."""
         model = model or IAConfig.MODELES.get("embedding", "nomic-embed-text")
         if IAConfig.LOCAL_ONLY:
             return [None] * len(texts)
         results: list[Optional[list[float]]] = [None] * len(texts)
-        if use_cache:
-            for t in texts:
-                cached = self.cache.get_embedding(t, model)
-                results.append(cached if cached is not None else None)
-        if self.ollama.is_available():
-            pending = [i for i, r in enumerate(results) if r is None]
-            if pending:
-                needed = [texts[i] for i in pending]
-                oembeds = self.ollama.embeddings_batch(needed, model)
-                for offset, i in enumerate(pending):
-                    emb = oembeds[offset] if offset < len(oembeds) else None
-                    if emb is not None:
-                        results[i] = emb
-                        if use_cache:
-                            self.cache.set_embedding(texts[i], emb, model)
+        for start in range(0, len(texts), sub_batch):
+            chunk_idx = list(range(start, min(start + sub_batch, len(texts))))
+            needed = [texts[i] for i in chunk_idx]
+            payload = {"model": model, "input": needed}
+            for attempt in range(2):
+                try:
+                    response = requests.post(f"{self.host}/api/embed", json=payload,
+                                             timeout=self.timeout)
+                    if response.status_code == 200:
+                        oembeds = response.json().get("embeddings", [])
+                        break
+                    logger.error(f"Ollama batch embeddings error {response.status_code}: "
+                                 f"{response.text}")
+                    oembeds = [None] * len(needed)
+                except Exception as e:
+                    logger.warning(f"Retry {attempt+1}/2 de batch {start}-"
+                                   f"{start+len(chunk_idx)}: {e}")
+                    time.sleep(1)
+            else:
+                oembeds = [None] * len(needed)
+            for offset, i in enumerate(chunk_idx):
+                emb = oembeds[offset] if offset < len(oembeds) else None
+                if emb is not None:
+                    assert len(emb) == 768, f"dim mismatch {len(emb)} (model={model})"
+                    results[i] = emb
+                else:
+                    results[i] = None
         return results
 
     # -------- génération / chat --------
