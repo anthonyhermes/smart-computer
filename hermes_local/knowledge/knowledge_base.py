@@ -534,6 +534,10 @@ class KnowledgeBase:
         if n == 0:
             return
         if self.backend == "chromadb":
+            # ChromaDB refuse les métadonnées None ou les listes VIDES :
+            # on les retire (sinon l'indexation du document échoue silencieusement)
+            meta_clean = {k: v for k, v in metadata.items()
+                          if v is not None and not (isinstance(v, list) and not v)}
             # Sous-lots de `batch_size` (contrainte ChromaDB max_batch_size)
             for start in range(0, n, batch_size):
                 end = min(start + batch_size, n)
@@ -541,7 +545,7 @@ class KnowledgeBase:
                     ids=[f"{doc_id}:{i}" for i in range(start, end)],
                     documents=chunks[start:end],
                     embeddings=embeddings[start:end],
-                    metadatas=[{**metadata, "doc_id": doc_id,
+                    metadatas=[{**meta_clean, "doc_id": doc_id,
                                 "chunk_index": i} for i in range(start, end)]
                 )
         else:
