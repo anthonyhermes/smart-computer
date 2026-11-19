@@ -336,6 +336,11 @@ class Config:
     # scanné subissent l'OCR à cette étape (suffisant pour classer) ;
     # l'indexation KB relit ensuite le document complet
     OCR_PREVIEW_MAX_PAGES = int(os.environ.get("HERMES_OCR_PREVIEW_MAX_PAGES", "3"))
+    # Workers parallèles pour l'OCR des PDF scannés (l'OCR libère le GIL) :
+    # 1 = séquentiel (défaut, sûr en RAM) ; 2 recommandé sur 12 cœurs avec le
+    # garde-fou RAM actif (HERMES_TRI_RAM_GARDEFOU_GO, défaut 2.0 Go — ne PAS
+    # descendre à 1 Go, risque de exit 137/OOM)
+    OCR_WORKERS = int(os.environ.get("HERMES_OCR_WORKERS", "1"))
     
     # ========================================================================
     # API EXTERNES

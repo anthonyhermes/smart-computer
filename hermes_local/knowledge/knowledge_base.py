@@ -230,16 +230,29 @@ def _ocr_pdf(path: Path, lang: str = "fra+eng", max_pages: Optional[int] = None)
     """OCR d'un PDF scanné : rendu des pages en image puis OCR (lazy).
 
     max_pages : limite l'OCR aux N premières pages (aperçu de classement).
+    Parallélisme : Config.OCR_WORKERS threads sur l'OCR (le rendu PyMuPDF reste
+    séquentiel — Document non thread-safe — et par fenêtres bornées pour ne pas
+    charger toutes les pixmaps en RAM). L'OCR OpenVINO/ONNX libère le GIL (C++),
+    donc 2 workers donnent ~1,6-1,8x. Défaut 1 (sécurité RAM).
     """
     import pymupdf
     doc = pymupdf.open(str(path))
-    textes = []
-    for i in range(doc.page_count):
-        if max_pages is not None and i >= max_pages:
-            break
-        pix = doc.load_page(i).get_pixmap(dpi=200)
-        textes.append(_ocr_image_bytes(pix.tobytes("png"), lang=lang))
-    return "\n".join(textes)
+    n = doc.page_count if max_pages is None else min(max_pages, doc.page_count)
+    workers = max(1, int(getattr(Config, "OCR_WORKERS", 1)))
+    window = max(workers * 4, 8)  # borne la RAM des pixmaps en mémoire
+    textes: List[str] = []
+    for start in range(0, n, window):
+        fin = min(start + window, n)
+        batch = [doc.load_page(i).get_pixmap(dpi=200).tobytes("png")
+                 for i in range(start, fin)]
+        if workers > 1 and len(batch) > 1:
+            from concurrent.futures import ThreadPoolExecutor
+            with ThreadPoolExecutor(max_workers=workers) as ex:
+                textes.extend(ex.map(lambda b: _ocr_image_bytes(b, lang=lang), batch))
+        else:
+            textes.extend(_ocr_image_bytes(b, lang=lang) for b in batch)
+    doc.close()
+    return "\n".join(t for t in textes if t)
 
 
 def extract_text_from_file(path: Path, max_pages: Optional[int] = None,
