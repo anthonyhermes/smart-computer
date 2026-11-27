@@ -114,7 +114,9 @@ def installations_commune(code_insee, logfile=None):
     while True:
         url = f"{GEO_RISQUES_API}?code_insee={code_insee}&page_size={PAGE_SIZE}&page={page}"
         data = get_json(url, logfile)
-        items = data.get("data") or []
+        if not isinstance(data, dict):  # réponse "null" ou inattendue
+            break
+        items = [i for i in (data.get("data") or []) if isinstance(i, dict)]
         out.extend(items)
         total_pages = data.get("total_pages") or 1
         if page >= total_pages or not items:
@@ -154,44 +156,52 @@ def collecte(dept, sortie, tout=False, max_communes=None, delai=0.2):
                 log(f"ERREUR commune {code_insee} ({nom_commune}): {e}", logfile)
                 continue
             for inst in insts:
-                regime = inst.get("regime") or ""
-                if regime not in REGIMES_GARDES:
-                    continue  # on ne garde que A et E
-                nb_inst += 1
-                rubriques = "; ".join(
-                    f"{r.get('numeroRubrique','')}|{r.get('nature','')}|{r.get('alinea','')}|"
-                    f"{r.get('regimeAutoriseAlinea','')}|{r.get('quantiteTotale','')}"
-                    for r in inst.get("rubriques") or []
-                )
-                docs = [d for d in (inst.get("documentsHorsInspection") or [])
-                        if (d.get("typeFichier") or "") in types]
-                if tout:
-                    for insp in inst.get("inspections") or []:
-                        if insp.get("fichierInspection"):
-                            docs.append({"typeFichier": "Rapport d'inspection",
-                                         "nomFichier": f"inspection {insp.get('dateInspection','')}",
-                                         "urlFichier": insp["fichierInspection"],
-                                         "dateFichier": insp.get("dateInspection", "")})
-                siret = inst.get("siret") or inst.get("codeAIOT") or "sans-siret"
-                for d in docs:
-                    nom = sanitize(f"{code_insee}_{siret}_{d.get('typeFichier','doc')}_"
-                                   f"{d.get('dateFichier','')}_{d.get('nomFichier','doc.pdf')}")
-                    if not nom.lower().endswith(".pdf"):
-                        nom += ".pdf"
-                    try:
-                        st = get_file(d["urlFichier"], docs_dir / nom, logfile)
-                        if st == "ok":
-                            nb_docs += 1
-                    except RuntimeError as e:
-                        nb_err += 1
-                        log(f"  doc KO {nom}: {e}", logfile)
-                    time.sleep(delai)
-                (manifest_dir / f"{sanitize(siret)}.json").write_text(
-                    json.dumps(inst, ensure_ascii=False, indent=2), encoding="utf-8")
-                w.writerow([siret, inst.get("codeAIOT"), inst.get("raisonSociale"),
-                            inst.get("adresse1"), inst.get("codePostal"), inst.get("commune"),
-                            code_insee, regime, inst.get("statutSeveso"), inst.get("etatActivite"),
-                            rubriques, len(docs)])
+                if not isinstance(inst, dict):
+                    continue  # élément None renvoyé par l'API
+                try:
+                    regime = inst.get("regime") or ""
+                    if regime not in REGIMES_GARDES:
+                        continue  # on ne garde que A et E
+                    nb_inst += 1
+                    rubriques = "; ".join(
+                        f"{r.get('numeroRubrique','')}|{r.get('nature','')}|{r.get('alinea','')}|"
+                        f"{r.get('regimeAutoriseAlinea','')}|{r.get('quantiteTotale','')}"
+                        for r in inst.get("rubriques") or [] if isinstance(r, dict)
+                    )
+                    docs = [d for d in (inst.get("documentsHorsInspection") or [])
+                            if isinstance(d, dict) and d.get("urlFichier")
+                            and (d.get("typeFichier") or "") in types]
+                    if tout:
+                        for insp in inst.get("inspections") or []:
+                            if isinstance(insp, dict) and insp.get("fichierInspection"):
+                                docs.append({"typeFichier": "Rapport d'inspection",
+                                             "nomFichier": f"inspection {insp.get('dateInspection','')}",
+                                             "urlFichier": insp["fichierInspection"],
+                                             "dateFichier": insp.get("dateInspection", "")})
+                    siret = inst.get("siret") or inst.get("codeAIOT") or "sans-siret"
+                    for d in docs:
+                        nom = sanitize(f"{code_insee}_{siret}_{d.get('typeFichier','doc')}_"
+                                       f"{d.get('dateFichier','')}_{d.get('nomFichier','doc.pdf')}")
+                        if not nom.lower().endswith(".pdf"):
+                            nom += ".pdf"
+                        try:
+                            st = get_file(d["urlFichier"], docs_dir / nom, logfile)
+                            if st == "ok":
+                                nb_docs += 1
+                        except RuntimeError as e:
+                            nb_err += 1
+                            log(f"  doc KO {nom}: {e}", logfile)
+                        time.sleep(delai)
+                    (manifest_dir / f"{sanitize(siret)}.json").write_text(
+                        json.dumps(inst, ensure_ascii=False, indent=2), encoding="utf-8")
+                    w.writerow([siret, inst.get("codeAIOT"), inst.get("raisonSociale"),
+                                inst.get("adresse1"), inst.get("codePostal"), inst.get("commune"),
+                                code_insee, regime, inst.get("statutSeveso"), inst.get("etatActivite"),
+                                rubriques, len(docs)])
+                except Exception as e:  # une installation mal formée ne fait pas crasher le département
+                    nb_err += 1
+                    log(f"  installation sautée (données mal formées, siret={inst.get('siret')}): {e}", logfile)
+                    continue
             log(f"{code_insee} {nom_commune}: {len(insts)} installations brutes", logfile)
             time.sleep(delai)
 
