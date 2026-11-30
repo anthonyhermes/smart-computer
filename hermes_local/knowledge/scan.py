@@ -190,7 +190,9 @@ def scanner(racines: Optional[List[Any]] = None,
             contenu: bool = False,
             usage: str = "tous",
             nouveaux: bool = False,
-            verifier_kb: bool = True) -> ResultatScan:
+            verifier_kb: bool = True,
+            hash_only: bool = False,
+            resume: bool = False) -> ResultatScan:
     """
     Scanne les racines (défaut : dossier utilisateur) en lecture seule.
 
@@ -199,6 +201,8 @@ def scanner(racines: Optional[List[Any]] = None,
     usage      : filtre "tous" | "kb" | "suivi" | "chiffre".
     nouveaux   : ne garde que les fichiers absents du catalogue précédent ou modifiés.
     verifier_kb: marque "deja_indexe" selon les collections KB pro/privé.
+    hash_only (A180) : scan rapide — sha256 seul, sans classement ni contenu.
+    resume (A181) : ignore les fichiers déjà faits du run précédent (état persistant).
     """
     if racines:
         liste_racines = [Path(r) for r in racines]
@@ -208,6 +212,14 @@ def scanner(racines: Optional[List[Any]] = None,
     precedent = charger_catalog() if nouveaux else {}
     deja_vus = {k: v for k, v in precedent.get("fichiers", {}).items()
                 if isinstance(v, dict)}
+    # A181 : état de reprise (chemins déjà traités au run précédent)
+    etat_path = Path(Config.BASE_DIR) / "scan_state.json"
+    faits = set()
+    if resume and etat_path.exists():
+        try:
+            faits = set(json.loads(etat_path.read_text(encoding="utf-8")).get("faits", []))
+        except Exception:
+            faits = set()
     sources_kb = _sources_kb() if verifier_kb else set()
     base_norm = _norm(Config.BASE_DIR)
 
@@ -261,13 +273,24 @@ def scanner(racines: Optional[List[Any]] = None,
                     continue
                 if usage != "tous" and usage not in usages:
                     continue
+                if resume and _norm(p) in faits:
+                    continue  # A181 : déjà fait au run précédent
                 mtime = datetime.fromtimestamp(st.st_mtime).isoformat(timespec="seconds")
                 prec = deja_vus.get(_norm(p))
                 est_nouveau = prec is None or prec.get("mtime") != mtime or prec.get("taille") != st.st_size
                 if nouveaux and not est_nouveau:
                     continue
                 try:
-                    if contenu and suffix != ".enc":
+                    if hash_only and suffix != ".enc":
+                        # A180 : hash seul, pas de classement
+                        import hashlib as _hl
+                        h = _hl.sha256()
+                        with open(p, "rb") as fh:
+                            for chunk in iter(lambda: fh.read(1 << 20), b""):
+                                h.update(chunk)
+                        cls = {"espace": "?", "categorie": "hash", "sensible": False,
+                               "methode": f"hash-only {h.hexdigest()[:12]}"}
+                    elif contenu and suffix != ".enc":
                         cls = _classer_contenu(p)
                     else:
                         cls = _classer_nom(fn)
@@ -290,6 +313,15 @@ def scanner(racines: Optional[List[Any]] = None,
                     "nouveau": est_nouveau,
                 })
     res.fichiers.sort(key=lambda f: ("kb" not in f["usages"], f["espace"], f["chemin"]))
+    if resume:
+        # A181 : persiste les chemins traités pour reprendre au prochain run
+        try:
+            etat_path.parent.mkdir(parents=True, exist_ok=True)
+            etat_path.write_text(json.dumps({
+                "date": res.date, "faits": sorted(faits | {_norm(Path(f["chemin"])) for f in res.fichiers})
+            }, ensure_ascii=False), encoding="utf-8")
+        except OSError:
+            pass
     return res
 
 

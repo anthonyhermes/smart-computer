@@ -1,0 +1,979 @@
+{
+ "rows": [
+  {
+   "file": "_MANIFESTE.txt",
+   "ext": ".txt",
+   "cat": "notes",
+   "espace": "prive",
+   "extract_s": 1.75,
+   "class_s": 0.0,
+   "total_s": 8.2
+  },
+  {
+   "file": "_verification_sha256.txt",
+   "ext": ".txt",
+   "cat": "finances",
+   "espace": "prive",
+   "extract_s": 0.0,
+   "class_s": 0.0,
+   "total_s": 6.45
+  },
+  {
+   "file": "_log_ia.txt",
+   "ext": ".txt",
+   "cat": "autres",
+   "espace": "prive",
+   "extract_s": 0.0,
+   "class_s": 0.02,
+   "total_s": 6.47
+  },
+  {
+   "file": "_log_ia_runtime.txt",
+   "ext": ".txt",
+   "cat": "autres",
+   "espace": "prive",
+   "extract_s": 0.0,
+   "class_s": 0.0,
+   "total_s": 6.45
+  },
+  {
+   "file": "KB_MIGRATION_BGEM3.md",
+   "ext": ".md",
+   "cat": "administratif",
+   "espace": "prive",
+   "extract_s": 0.0,
+   "class_s": 0.01,
+   "total_s": 6.46
+  },
+  {
+   "file": "STRUCTURE_IA_ETAT.md",
+   "ext": ".md",
+   "cat": "finances",
+   "espace": "prive",
+   "extract_s": 0.0,
+   "class_s": 0.0,
+   "total_s": 6.45
+  },
+  {
+   "file": "MANIFEST__1.txt",
+   "ext": ".txt",
+   "cat": "autres",
+   "espace": "prive",
+   "extract_s": 0.0,
+   "class_s": 0.0,
+   "total_s": 6.45
+  },
+  {
+   "file": "requirements.txt",
+   "ext": ".txt",
+   "cat": "clients",
+   "espace": "pro",
+   "extract_s": 0.0,
+   "class_s": 0.0,
+   "total_s": 6.45
+  },
+  {
+   "file": "requirements_freeze_20261111.txt",
+   "ext": ".txt",
+   "cat": "clients",
+   "espace": "pro",
+   "extract_s": 0.0,
+   "class_s": 0.0,
+   "total_s": 6.45
+  },
+  {
+   "file": "glossary__3.txt",
+   "ext": ".txt",
+   "cat": "projets",
+   "espace": "pro",
+   "extract_s": 0.0,
+   "class_s": 0.0,
+   "total_s": 6.45
+  },
+  {
+   "file": "rapport_2025__3.pdf",
+   "ext": ".pdf",
+   "cat": "rapports",
+   "espace": "pro",
+   "extract_s": 0.08,
+   "class_s": 0.01,
+   "total_s": 6.54
+  },
+  {
+   "file": "sample_document__2.txt",
+   "ext": ".txt",
+   "cat": "autres",
+   "espace": "prive",
+   "extract_s": 0.0,
+   "class_s": 0.0,
+   "total_s": 6.45
+  },
+  {
+   "file": "rapport_2025__2.md",
+   "ext": ".md",
+   "cat": "rapports",
+   "espace": "pro",
+   "extract_s": 0.0,
+   "class_s": 0.0,
+   "total_s": 6.45
+  },
+  {
+   "file": "devis_2025_0042__2.docx",
+   "ext": ".docx",
+   "cat": "devis-factures",
+   "espace": "pro",
+   "extract_s": 0.17,
+   "class_s": 0.01,
+   "total_s": 6.63
+  },
+  {
+   "file": "B_3.1_26FR30046_O_SIF_MEM_ENS_004_E_PERRIER_M\u00e9moire_Technique_EN__2.docx",
+   "ext": ".docx",
+   "cat": "a-trier",
+   "espace": "prive",
+   "extract_s": 0.14,
+   "class_s": 0.12,
+   "total_s": 6.71
+  },
+  {
+   "file": "bordereau__2.html",
+   "ext": ".html",
+   "cat": "rapports",
+   "espace": "pro",
+   "extract_s": 0.14,
+   "class_s": 0.0,
+   "total_s": 6.59
+  },
+  {
+   "file": "jeu_de_shared_2025__2.pptx",
+   "ext": ".pptx",
+   "cat": "a-trier",
+   "espace": "prive",
+   "extract_s": 0.4,
+   "class_s": 0.03,
+   "total_s": 6.88
+  },
+  {
+   "file": "B_3.1_26FR30046_O_SIF_MEM_ENS_004_E_PERRIER_M\u00e9moire_Technique__2.docx",
+   "ext": ".docx",
+   "cat": "a-trier",
+   "espace": "prive",
+   "extract_s": 0.38,
+   "class_s": 0.28,
+   "total_s": 7.11
+  },
+  {
+   "file": "glossary__2.txt",
+   "ext": ".txt",
+   "cat": "projets",
+   "espace": "pro",
+   "extract_s": 0.0,
+   "class_s": 0.0,
+   "total_s": 6.45
+  },
+  {
+   "file": "B_3.1_26FR30046_O_SIF_MEM_ENS_004_E_PERRIER_M\u00e9moire_Technique_EN__1.docx",
+   "ext": ".docx",
+   "cat": "a-trier",
+   "espace": "prive",
+   "extract_s": 0.19,
+   "class_s": 0.14,
+   "total_s": 6.78
+  },
+  {
+   "file": "bordereau__1.html",
+   "ext": ".html",
+   "cat": "rapports",
+   "espace": "pro",
+   "extract_s": 0.0,
+   "class_s": 0.0,
+   "total_s": 6.45
+  },
+  {
+   "file": "devis_2025_0042__1.docx",
+   "ext": ".docx",
+   "cat": "devis-factures",
+   "espace": "pro",
+   "extract_s": 0.01,
+   "class_s": 0.01,
+   "total_s": 6.47
+  },
+  {
+   "file": "B_3.1_26FR30046_O_SIF_MEM_ENS_004_E_PERRIER_M\u00e9moire_Technique__1.docx",
+   "ext": ".docx",
+   "cat": "a-trier",
+   "espace": "prive",
+   "extract_s": 0.26,
+   "class_s": 0.17,
+   "total_s": 6.88
+  },
+  {
+   "file": "jeu_de_shared_2025__1.pptx",
+   "ext": ".pptx",
+   "cat": "a-trier",
+   "espace": "prive",
+   "extract_s": 0.01,
+   "class_s": 0.04,
+   "total_s": 6.5
+  },
+  {
+   "file": "rapport_2025__2.pdf",
+   "ext": ".pdf",
+   "cat": "rapports",
+   "espace": "pro",
+   "extract_s": 0.0,
+   "class_s": 0.0,
+   "total_s": 6.45
+  },
+  {
+   "file": "rapport_2025__1.md",
+   "ext": ".md",
+   "cat": "rapports",
+   "espace": "pro",
+   "extract_s": 0.0,
+   "class_s": 0.0,
+   "total_s": 6.45
+  },
+  {
+   "file": "sample_document__1.txt",
+   "ext": ".txt",
+   "cat": "autres",
+   "espace": "prive",
+   "extract_s": 0.0,
+   "class_s": 0.0,
+   "total_s": 6.45
+  },
+  {
+   "file": "bordereau__3.html",
+   "ext": ".html",
+   "cat": "rapports",
+   "espace": "pro",
+   "extract_s": 0.0,
+   "class_s": 0.0,
+   "total_s": 6.45
+  },
+  {
+   "file": "rapport_2025__4.pdf",
+   "ext": ".pdf",
+   "cat": "rapports",
+   "espace": "pro",
+   "extract_s": 0.0,
+   "class_s": 0.0,
+   "total_s": 6.45
+  },
+  {
+   "file": "rapport_2025__3.md",
+   "ext": ".md",
+   "cat": "rapports",
+   "espace": "pro",
+   "extract_s": 0.0,
+   "class_s": 0.0,
+   "total_s": 6.45
+  },
+  {
+   "file": "jeu_de_shared_2025__3.pptx",
+   "ext": ".pptx",
+   "cat": "a-trier",
+   "espace": "prive",
+   "extract_s": 0.01,
+   "class_s": 0.01,
+   "total_s": 6.47
+  },
+  {
+   "file": "devis_2025_0042__3.docx",
+   "ext": ".docx",
+   "cat": "devis-factures",
+   "espace": "pro",
+   "extract_s": 0.02,
+   "class_s": 0.02,
+   "total_s": 6.49
+  },
+  {
+   "file": "B_3.1_26FR30046_O_SIF_MEM_ENS_004_E_PERRIER_M\u00e9moire_Technique__3.docx",
+   "ext": ".docx",
+   "cat": "a-trier",
+   "espace": "prive",
+   "extract_s": 0.38,
+   "class_s": 0.49,
+   "total_s": 7.32
+  },
+  {
+   "file": "sample_document__3.txt",
+   "ext": ".txt",
+   "cat": "autres",
+   "espace": "prive",
+   "extract_s": 0.0,
+   "class_s": 0.0,
+   "total_s": 6.45
+  },
+  {
+   "file": "B_3.1_26FR30046_O_SIF_MEM_ENS_004_E_PERRIER_M\u00e9moire_Technique_EN__3.docx",
+   "ext": ".docx",
+   "cat": "a-trier",
+   "espace": "prive",
+   "extract_s": 0.24,
+   "class_s": 0.12,
+   "total_s": 6.81
+  },
+  {
+   "file": "glossary__4.txt",
+   "ext": ".txt",
+   "cat": "projets",
+   "espace": "pro",
+   "extract_s": 0.0,
+   "class_s": 0.0,
+   "total_s": 6.45
+  },
+  {
+   "file": "README__11.md",
+   "ext": ".md",
+   "cat": "autres",
+   "espace": "prive",
+   "extract_s": 0.0,
+   "class_s": 0.0,
+   "total_s": 6.45
+  },
+  {
+   "file": "translation_log__1.txt",
+   "ext": ".txt",
+   "cat": "a-trier",
+   "espace": "prive",
+   "extract_s": 0.0,
+   "class_s": 0.0,
+   "total_s": 6.45
+  },
+  {
+   "file": "ARBORESCENCE__1.md",
+   "ext": ".md",
+   "cat": "a-trier",
+   "espace": "prive",
+   "extract_s": 0.0,
+   "class_s": 0.01,
+   "total_s": 6.46
+  },
+  {
+   "file": "README__10.md",
+   "ext": ".md",
+   "cat": "finances",
+   "espace": "prive",
+   "extract_s": 0.0,
+   "class_s": 0.01,
+   "total_s": 6.46
+  },
+  {
+   "file": "04_evaluation__1.md",
+   "ext": ".md",
+   "cat": "autres",
+   "espace": "prive",
+   "extract_s": 0.0,
+   "class_s": 0.0,
+   "total_s": 6.45
+  },
+  {
+   "file": "03_prompts__1.md",
+   "ext": ".md",
+   "cat": "devis-factures",
+   "espace": "pro",
+   "extract_s": 0.0,
+   "class_s": 0.0,
+   "total_s": 6.45
+  },
+  {
+   "file": "02_versionnement__1.md",
+   "ext": ".md",
+   "cat": "notes",
+   "espace": "prive",
+   "extract_s": 0.0,
+   "class_s": 0.0,
+   "total_s": 6.45
+  },
+  {
+   "file": "01_secrets__1.md",
+   "ext": ".md",
+   "cat": "administratif",
+   "espace": "prive",
+   "extract_s": 0.0,
+   "class_s": 0.01,
+   "total_s": 6.46
+  },
+  {
+   "file": "00_principes__1.md",
+   "ext": ".md",
+   "cat": "devis-factures",
+   "espace": "pro",
+   "extract_s": 0.0,
+   "class_s": 0.0,
+   "total_s": 6.45
+  },
+  {
+   "file": "arborescence_fichiers.txt",
+   "ext": ".txt",
+   "cat": "notes",
+   "espace": "prive",
+   "extract_s": 0.0,
+   "class_s": 0.0,
+   "total_s": 6.45
+  },
+  {
+   "file": "README__2.md",
+   "ext": ".md",
+   "cat": "devis-factures",
+   "espace": "pro",
+   "extract_s": 0.0,
+   "class_s": 0.0,
+   "total_s": 6.45
+  },
+  {
+   "file": "README__7.md",
+   "ext": ".md",
+   "cat": "devis-factures",
+   "espace": "pro",
+   "extract_s": 0.0,
+   "class_s": 0.0,
+   "total_s": 6.45
+  },
+  {
+   "file": "MANIFEST.txt",
+   "ext": ".txt",
+   "cat": "autres",
+   "espace": "prive",
+   "extract_s": 0.0,
+   "class_s": 0.0,
+   "total_s": 6.45
+  },
+  {
+   "file": "README__5.md",
+   "ext": ".md",
+   "cat": "finances",
+   "espace": "prive",
+   "extract_s": 0.0,
+   "class_s": 0.0,
+   "total_s": 6.45
+  },
+  {
+   "file": "ARBORESCENCE.md",
+   "ext": ".md",
+   "cat": "a-trier",
+   "espace": "prive",
+   "extract_s": 0.0,
+   "class_s": 0.0,
+   "total_s": 6.45
+  },
+  {
+   "file": "README__9.md",
+   "ext": ".md",
+   "cat": "fiscal",
+   "espace": "prive",
+   "extract_s": 0.0,
+   "class_s": 0.0,
+   "total_s": 6.45
+  },
+  {
+   "file": "validation_2026-11-09.csv",
+   "ext": ".csv",
+   "cat": "devis-factures",
+   "espace": "pro",
+   "extract_s": 0.0,
+   "class_s": 0.0,
+   "total_s": 6.45
+  },
+  {
+   "file": "ARS_sous_produits_desinfection.pdf",
+   "ext": ".pdf",
+   "cat": "medical",
+   "espace": "prive",
+   "extract_s": 0.21,
+   "class_s": 0.14,
+   "total_s": 6.8
+  },
+  {
+   "file": "Filtre autonettoyant manuel HYDRA  JETLY.pdf",
+   "ext": ".pdf",
+   "cat": "contrats",
+   "espace": "pro",
+   "extract_s": 0.02,
+   "class_s": 0.01,
+   "total_s": 6.48
+  },
+  {
+   "file": "fndae22bis_dispositions_constructives__1.pdf",
+   "ext": ".pdf",
+   "cat": "a-trier",
+   "espace": "prive",
+   "extract_s": 0.13,
+   "class_s": 0.09,
+   "total_s": 6.67
+  },
+  {
+   "file": "9789241549950-eng.pdf",
+   "ext": ".pdf",
+   "cat": "rapports",
+   "espace": "pro",
+   "extract_s": 1.84,
+   "class_s": 1.76,
+   "total_s": 10.05
+  },
+  {
+   "file": "ARS_preconisations_sous_produits_desinfection.pdf",
+   "ext": ".pdf",
+   "cat": "medical",
+   "espace": "prive",
+   "extract_s": 0.18,
+   "class_s": 0.14,
+   "total_s": 6.77
+  },
+  {
+   "file": "Membrane_and_Desalination_Technologies__1.pdf",
+   "ext": ".pdf",
+   "cat": "medical",
+   "espace": "prive",
+   "extract_s": 3.32,
+   "class_s": 1.6,
+   "total_s": 11.37
+  },
+  {
+   "file": "Membrane_and_Desalination_Technologies__2.pdf",
+   "ext": ".pdf",
+   "cat": "medical",
+   "espace": "prive",
+   "extract_s": 2.97,
+   "class_s": 2.13,
+   "total_s": 11.55
+  },
+  {
+   "file": "wastewater_engineering_treatment_and_reu__2.pdf",
+   "ext": ".pdf",
+   "cat": "projets",
+   "espace": "pro",
+   "extract_s": 2.32,
+   "class_s": 2.01,
+   "total_s": 10.78
+  },
+  {
+   "file": "test_orchestrateur_2026-11-09.pdf",
+   "ext": ".pdf",
+   "cat": "rapports",
+   "espace": "pro",
+   "extract_s": 0.01,
+   "class_s": 0.01,
+   "total_s": 6.47
+  },
+  {
+   "file": "ORCHESTRATOR_README.md",
+   "ext": ".md",
+   "cat": "a-trier",
+   "espace": "prive",
+   "extract_s": 0.0,
+   "class_s": 0.0,
+   "total_s": 6.45
+  },
+  {
+   "file": "CDI Amo\u00e9ba.pdf",
+   "ext": ".pdf",
+   "cat": "contrats",
+   "espace": "pro",
+   "extract_s": 22.42,
+   "class_s": 18.64,
+   "total_s": 47.51
+  },
+  {
+   "file": "CDI Chardon et Couchoud.pdf",
+   "ext": ".pdf",
+   "cat": "contrats",
+   "espace": "pro",
+   "extract_s": 15.12,
+   "class_s": 15.02,
+   "total_s": 36.59
+  },
+  {
+   "file": "README__6.md",
+   "ext": ".md",
+   "cat": "a-trier",
+   "espace": "prive",
+   "extract_s": 0.0,
+   "class_s": 0.01,
+   "total_s": 6.46
+  },
+  {
+   "file": "TF-Avis-Correctif-2017-1769650955120.pdf",
+   "ext": ".pdf",
+   "cat": "devis-factures",
+   "espace": "pro",
+   "extract_s": 0.04,
+   "class_s": 0.05,
+   "total_s": 6.54
+  },
+  {
+   "file": "D\u00e9claration des revenus 2016.pdf",
+   "ext": ".pdf",
+   "cat": "fiscal",
+   "espace": "prive",
+   "extract_s": 0.1,
+   "class_s": 0.09,
+   "total_s": 6.64
+  },
+  {
+   "file": "D\u00e9claration des revenus 2015.pdf",
+   "ext": ".pdf",
+   "cat": "fiscal",
+   "espace": "prive",
+   "extract_s": 0.11,
+   "class_s": 0.13,
+   "total_s": 6.69
+  },
+  {
+   "file": "D\u00e9claration des revenus 2014.pdf",
+   "ext": ".pdf",
+   "cat": "fiscal",
+   "espace": "prive",
+   "extract_s": 0.07,
+   "class_s": 0.05,
+   "total_s": 6.57
+  },
+  {
+   "file": "D\u00e9claration des revenus 2013.pdf",
+   "ext": ".pdf",
+   "cat": "fiscal",
+   "espace": "prive",
+   "extract_s": 0.04,
+   "class_s": 0.05,
+   "total_s": 6.54
+  },
+  {
+   "file": "D\u00e9claration des revenus 2012.pdf",
+   "ext": ".pdf",
+   "cat": "fiscal",
+   "espace": "prive",
+   "extract_s": 0.06,
+   "class_s": 0.04,
+   "total_s": 6.55
+  },
+  {
+   "file": "D\u00e9claration des revenus 2011.pdf",
+   "ext": ".pdf",
+   "cat": "fiscal",
+   "espace": "prive",
+   "extract_s": 0.05,
+   "class_s": 0.04,
+   "total_s": 6.54
+  },
+  {
+   "file": "D\u00e9claration des revenus 2010.pdf",
+   "ext": ".pdf",
+   "cat": "fiscal",
+   "espace": "prive",
+   "extract_s": 0.03,
+   "class_s": 0.04,
+   "total_s": 6.52
+  },
+  {
+   "file": "Avis d_imposition sur revenus de 2016.pdf",
+   "ext": ".pdf",
+   "cat": "fiscal",
+   "espace": "prive",
+   "extract_s": 0.02,
+   "class_s": 0.02,
+   "total_s": 6.49
+  },
+  {
+   "file": "Avis d_imposition sur revenus de 2015.pdf",
+   "ext": ".pdf",
+   "cat": "fiscal",
+   "espace": "prive",
+   "extract_s": 0.02,
+   "class_s": 0.02,
+   "total_s": 6.49
+  },
+  {
+   "file": "Avis d_imposition sur revenus de 2014.pdf",
+   "ext": ".pdf",
+   "cat": "fiscal",
+   "espace": "prive",
+   "extract_s": 0.01,
+   "class_s": 0.01,
+   "total_s": 6.47
+  },
+  {
+   "file": "Avis d_imposition sur revenus de 2013.pdf",
+   "ext": ".pdf",
+   "cat": "fiscal",
+   "espace": "prive",
+   "extract_s": 0.01,
+   "class_s": 0.01,
+   "total_s": 6.47
+  },
+  {
+   "file": "Avis d_imposition sur revenus de 2012.pdf",
+   "ext": ".pdf",
+   "cat": "fiscal",
+   "espace": "prive",
+   "extract_s": 0.02,
+   "class_s": 0.02,
+   "total_s": 6.49
+  },
+  {
+   "file": "Avis d_imposition sur revenus de 2011.pdf",
+   "ext": ".pdf",
+   "cat": "fiscal",
+   "espace": "prive",
+   "extract_s": 0.02,
+   "class_s": 0.02,
+   "total_s": 6.49
+  },
+  {
+   "file": "Avis d_imposition sur revenus de 2010.pdf",
+   "ext": ".pdf",
+   "cat": "fiscal",
+   "espace": "prive",
+   "extract_s": 0.06,
+   "class_s": 0.05,
+   "total_s": 6.56
+  },
+  {
+   "file": "Accus\u00e9 de r\u00e9ception bordereau de situation fiscale.pdf",
+   "ext": ".pdf",
+   "cat": "devis-factures",
+   "espace": "pro",
+   "extract_s": 0.01,
+   "class_s": 0.01,
+   "total_s": 6.47
+  },
+  {
+   "file": "DISPATCH_README.md",
+   "ext": ".md",
+   "cat": "a-trier",
+   "espace": "prive",
+   "extract_s": 0.0,
+   "class_s": 0.0,
+   "total_s": 6.45
+  },
+  {
+   "file": "manifest_waterai.txt",
+   "ext": ".txt",
+   "cat": "medical",
+   "espace": "prive",
+   "extract_s": 0.0,
+   "class_s": 0.0,
+   "total_s": 6.45
+  },
+  {
+   "file": "finance_report_FINAL_2026-11-09.csv",
+   "ext": ".csv",
+   "cat": "banque",
+   "espace": "prive",
+   "extract_s": 0.0,
+   "class_s": 0.01,
+   "total_s": 6.46
+  },
+  {
+   "file": "export_2026-11-09.csv",
+   "ext": ".csv",
+   "cat": "banque",
+   "espace": "prive",
+   "extract_s": 0.0,
+   "class_s": 0.0,
+   "total_s": 6.45
+  },
+  {
+   "file": "statement_79490295_VND_2017-07-07_2026-11-09.csv",
+   "ext": ".csv",
+   "cat": "banque",
+   "espace": "prive",
+   "extract_s": 0.0,
+   "class_s": 0.0,
+   "total_s": 6.45
+  },
+  {
+   "file": "statement_83669521_CNY_2017-07-07_2026-11-09.csv",
+   "ext": ".csv",
+   "cat": "notes",
+   "espace": "prive",
+   "extract_s": 0.0,
+   "class_s": 0.0,
+   "total_s": 6.45
+  },
+  {
+   "file": "statement_547063_EUR_2017-07-07_2026-11-09.csv",
+   "ext": ".csv",
+   "cat": "fiscal",
+   "espace": "prive",
+   "extract_s": 0.0,
+   "class_s": 0.0,
+   "total_s": 6.45
+  },
+  {
+   "file": "statement_547060_GBP_2017-07-07_2026-11-09.csv",
+   "ext": ".csv",
+   "cat": "banque",
+   "espace": "prive",
+   "extract_s": 0.0,
+   "class_s": 0.0,
+   "total_s": 6.45
+  },
+  {
+   "file": "statement_51186366_MAD_2017-07-07_2026-11-09.csv",
+   "ext": ".csv",
+   "cat": "banque",
+   "espace": "prive",
+   "extract_s": 0.0,
+   "class_s": 0.0,
+   "total_s": 6.45
+  },
+  {
+   "file": "statement_50314223_AED_2017-07-07_2026-11-09.csv",
+   "ext": ".csv",
+   "cat": "notes",
+   "espace": "prive",
+   "extract_s": 0.0,
+   "class_s": 0.0,
+   "total_s": 6.45
+  },
+  {
+   "file": "statement_30945381_CRC_2017-07-07_2026-11-09.csv",
+   "ext": ".csv",
+   "cat": "notes",
+   "espace": "prive",
+   "extract_s": 0.0,
+   "class_s": 0.0,
+   "total_s": 6.45
+  },
+  {
+   "file": "statement_147750458_BRL_2017-07-07_2026-11-09.csv",
+   "ext": ".csv",
+   "cat": "notes",
+   "espace": "prive",
+   "extract_s": 0.0,
+   "class_s": 0.0,
+   "total_s": 6.45
+  },
+  {
+   "file": "statement_14109372_USD_2017-07-07_2026-11-09.csv",
+   "ext": ".csv",
+   "cat": "banque",
+   "espace": "prive",
+   "extract_s": 0.0,
+   "class_s": 0.0,
+   "total_s": 6.45
+  },
+  {
+   "file": "statement_14109340_SGD_2017-07-07_2026-11-09.csv",
+   "ext": ".csv",
+   "cat": "notes",
+   "espace": "prive",
+   "extract_s": 0.0,
+   "class_s": 0.0,
+   "total_s": 6.45
+  },
+  {
+   "file": "statement_14109320_PLN_2017-07-07_2026-11-09.csv",
+   "ext": ".csv",
+   "cat": "notes",
+   "espace": "prive",
+   "extract_s": 0.0,
+   "class_s": 0.0,
+   "total_s": 6.45
+  }
+ ],
+ "ALL": [
+  6.45,
+  6.45,
+  6.45,
+  6.45,
+  6.45,
+  6.45,
+  6.45,
+  6.45,
+  6.45,
+  6.45,
+  6.45,
+  6.45,
+  6.45,
+  6.45,
+  6.45,
+  6.45,
+  6.45,
+  6.45,
+  6.45,
+  6.45,
+  6.45,
+  6.45,
+  6.45,
+  6.45,
+  6.45,
+  6.45,
+  6.45,
+  6.45,
+  6.45,
+  6.45,
+  6.45,
+  6.45,
+  6.45,
+  6.45,
+  6.45,
+  6.45,
+  6.45,
+  6.45,
+  6.45,
+  6.45,
+  6.45,
+  6.45,
+  6.45,
+  6.45,
+  6.45,
+  6.45,
+  6.45,
+  6.45,
+  6.46,
+  6.46,
+  6.46,
+  6.46,
+  6.46,
+  6.46,
+  6.47,
+  6.47,
+  6.47,
+  6.47,
+  6.47,
+  6.47,
+  6.47,
+  6.48,
+  6.49,
+  6.49,
+  6.49,
+  6.49,
+  6.49,
+  6.5,
+  6.52,
+  6.54,
+  6.54,
+  6.54,
+  6.54,
+  6.55,
+  6.56,
+  6.57,
+  6.59,
+  6.63,
+  6.64,
+  6.67,
+  6.69,
+  6.71,
+  6.77,
+  6.78,
+  6.8,
+  6.81,
+  6.88,
+  6.88,
+  7.11,
+  7.32,
+  8.2,
+  10.05,
+  10.78,
+  11.37,
+  11.55,
+  36.59,
+  47.51
+ ],
+ "median": 6.46,
+ "p95": 10.195999999999993,
+ "avg": 7.451237113402062
+}

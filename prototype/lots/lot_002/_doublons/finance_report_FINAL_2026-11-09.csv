@@ -1,0 +1,618 @@
+ID;Date;Compte;Catégorie;Libellé;Montant (€);Source
+4632;2026-11-09;Compte courant Anthony (Wise);Travaux - Investissement locatif Oullins;Leroy Merlin VENISSIEUX (EUR);-85.29;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-4587841843 | type=DEBIT/C
+4633;2026-11-09;Compte courant Anthony (Wise);Virements internes;Argent reçu de PALAIRET OU PALAIRET-FERREIRA avec la référence Remboursement Leroy Merlin/Remboursem (EUR);4049.69;Wise EUR statement_2017-07-06_2026-11-09.csv | id=TRANSFER-2484564240 | type=CRE
+4635;2026-11-05;Compte courant Anthony (Wise);Autre;Remises (EUR);2.09;Wise EUR statement_2017-07-06_2026-11-09.csv | id=BALANCE_CASHBACK-869bfb2e-e499
+4634;2026-11-05;Compte courant Anthony (Wise);Travaux - Investissement locatif Oullins;Leroy Merlin VENISSIEUX (EUR);-84.53;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-4569541761 | type=DEBIT/C
+4636;2026-11-04;Compte courant Anthony (Wise);Travaux - Investissement locatif Oullins;Leroy Merlin VENISSIEUX (EUR);-123.20;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-4564167665 | type=DEBIT/C
+4637;2026-11-03;Compte courant Anthony (Wise);Travaux - Investissement locatif Oullins;Leroy Merlin VENISSIEUX (EUR);-786.72;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-4560731202 | type=DEBIT/C
+4638;2026-11-03;Compte courant Anthony (Wise);Virements internes;Argent envoyé à Gerard SERRU (EUR);-2073.44;Wise EUR statement_2017-07-06_2026-11-09.csv | id=TRANSFER-2471343467 | type=DEB
+4639;2026-11-03;Compte courant Anthony (Wise);Virements internes;Argent reçu de PALAIRET OU PALAIRET-FERREIRA avec la référence Acompte fenetres/NOT PROVIDED (EUR);2073.44;Wise EUR statement_2017-07-06_2026-11-09.csv | id=TRANSFER-2471341433 | type=CRE
+4640;2026-10-31;Compte courant Anthony (Wise);Travaux - Investissement locatif Oullins;Leroy Merlin Fr RONCHIN (EUR);-1634.01;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-4545345819 | type=DEBIT/C
+4641;2026-10-28;Compte courant Anthony (Wise);Transport / voyages;Aprr 21850 (EUR);-4.10;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-4532724338 | type=DEBIT/C
+4643;2026-10-28;Compte courant Anthony (Wise);Transport / voyages;Aprr 21850 (EUR);-6.00;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-4531815073 | type=DEBIT/C
+4642;2026-10-28;Compte courant Anthony (Wise);Travaux - Investissement locatif Oullins;Leroy Merlin    4987268 71MACON (EUR);-480.48;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-4531871313 | type=DEBIT/C
+4645;2026-10-27;Compte courant Anthony (Wise);Travaux - Investissement locatif Oullins;Leroy Merlin VENISSIEUX (EUR);-104.65;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-4528612133 | type=DEBIT/C
+4646;2026-10-27;Compte courant Anthony (Wise);Travaux - Investissement locatif Oullins;Leroy Merlin VENISSIEUX (EUR);-433.40;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-4528564210 | type=DEBIT/C
+4644;2026-10-27;Compte courant Anthony (Wise);Virements internes;Argent reçu de PALAIRET OU PALAIRET-FERREIRA avec la référence Achat LRM renovation/Deblocage (EUR);2637.41;Wise EUR statement_2017-07-06_2026-11-09.csv | id=TRANSFER-2456866290 | type=CRE
+4647;2026-10-26;Compte courant Anthony (Wise);Travaux - Investissement locatif Oullins;Leroy Merlin VENISSIEUX (EUR);-301.40;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-4524383164 | type=DEBIT/C
+4648;2026-10-26;Compte courant Anthony (Wise);Travaux - Investissement locatif Oullins;Leroy Merlin VENISSIEUX (EUR);-185.83;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-4524287236 | type=DEBIT/C
+4649;2026-10-21;Compte courant Anthony (Wise);Travaux - Investissement locatif Oullins;Leroy Merlin VENISSIEUX (EUR);-93.99;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-4501502202 | type=DEBIT/C
+4650;2026-10-21;Compte courant Anthony (Wise);Travaux - Investissement locatif Oullins;Leroy Merlin VENISSIEUX (EUR);-51.70;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-4500795923 | type=DEBIT/C
+4651;2026-10-21;Compte courant Anthony (Wise);Travaux - Investissement locatif Oullins;Leroy Merlin VENISSIEUX (EUR);-226.68;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-4500749603 | type=DEBIT/C
+4652;2026-10-20;Compte courant Anthony (Wise);Travaux - Investissement locatif Oullins;Leroy Merlin VENISSIEUX (EUR);-16.90;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-4495655229 | type=DEBIT/C
+4653;2026-10-20;Compte courant Anthony (Wise);Travaux - Investissement locatif Oullins;Leroy Merlin VENISSIEUX (EUR);-105.78;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-4495593266 | type=DEBIT/C
+4654;2026-10-19;Compte courant Anthony (Wise);Travaux - Investissement locatif Oullins;Leroy Merlin VENISSIEUX (EUR);-87.05;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-4492366389 | type=DEBIT/C
+4655;2026-10-17;Compte courant Anthony (Wise);Travaux - Investissement locatif Oullins;Leroy Merlin VENISSIEUX (EUR);-115.00;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-4482268271 | type=DEBIT/C
+4656;2026-10-17;Compte courant Anthony (Wise);Travaux - Investissement locatif Oullins;Leroy Merlin VENISSIEUX (EUR);-99.68;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-4482237155 | type=DEBIT/C
+4657;2026-10-16;Compte courant Anthony (Wise);Travaux - Investissement locatif Oullins;Leroy Merlin VENISSIEUX (EUR);-44.68;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-4477948118 | type=DEBIT/C
+4658;2026-10-16;Compte courant Anthony (Wise);Travaux - Investissement locatif Oullins;Leroy Merlin VENISSIEUX (EUR);-86.66;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-4477884714 | type=DEBIT/C
+4659;2026-10-15;Compte courant Anthony (Wise);Travaux - Investissement locatif Oullins;Leroy Merlin VENISSIEUX (EUR);-356.05;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-4472885349 | type=DEBIT/C
+4660;2026-10-15;Compte courant Anthony (Wise);Travaux - Investissement locatif Oullins;Leroy Merlin VENISSIEUX (EUR);-231.37;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-4472753844 | type=DEBIT/C
+4661;2026-10-13;Compte courant Anthony (Wise);Travaux - Investissement locatif Oullins;Leroy Merlin VENISSIEUX (EUR);-691.00;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-4463747835 | type=DEBIT/C
+3456;2026-10-12;Foyer PALAIRET (import documents);Travaux - Investissement locatif Oullins;ELEC44 - Facture FA1115429 - appareillage + coffret;-351.88;2026-10-12 - ELEC44 - Facture FA1115429 - 351,88 EUR TTC.pdf | Appartement inves
+4662;2026-10-08;Compte courant Anthony (Wise);Travaux - Investissement locatif Oullins;Leroy Merlin VENISSIEUX (EUR);-101.47;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-4440675168 | type=DEBIT/C
+4663;2026-10-08;Compte courant Anthony (Wise);Travaux - Investissement locatif Oullins;Leroy Merlin VENISSIEUX (EUR);-259.50;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-4440598870 | type=DEBIT/C
+4665;2026-10-07;Compte courant Anthony (Wise);Autre;Remises (EUR);0.11;Wise EUR statement_2017-07-06_2026-11-09.csv | id=BALANCE_CASHBACK-8430d8c3-58e6
+4664;2026-10-07;Compte courant Anthony (Wise);Virements internes;Argent reçu de PALAIRET OU PALAIRET-FERREIRA avec la référence Roman Facture 2026006/Facture 2026006 (EUR);5000.00;Wise EUR statement_2017-07-06_2026-11-09.csv | id=TRANSFER-2418299670 | type=CRE
+3455;2026-10-05;Foyer PALAIRET (import documents);Travaux - Investissement locatif Oullins;123elec (SAS Phase Neutre) - Facture PHA-F6374192 - materiel electrique;-1033.37;2026-10-05 - 123elec (SAS Phase Neutre) - Facture PHA-F6374192 - 1033,37 EUR TTC
+4667;2026-09-15;Compte courant Anthony (Wise);Transport / voyages;Aprr Nfc        4261522 21ST APOLLINA (EUR);-6.00;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-4333762736 | type=DEBIT/C
+4666;2026-09-15;Compte courant Anthony (Wise);Travaux - Residence secondaire St Jacques des Arrets;Leroy Merlin    4987268 71MACON (EUR);-129.19;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-4333815157 | type=DEBIT/C
+4668;2026-09-14;Compte courant Anthony (Wise);Virements internes;Argent reçu de PALAIRET OU PALAIRET-FERREIRA avec la référence /NOT PROVIDED (EUR);300.00;Wise EUR statement_2017-07-06_2026-11-09.csv | id=TRANSFER-2371394726 | type=CRE
+4669;2026-09-08;Compte courant Anthony (Wise);Travaux - Residence secondaire St Jacques des Arrets;Leroy Merlin VENISSIEUX (EUR);-487.07;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-4302110691 | type=DEBIT/C
+4670;2026-09-08;Compte courant Anthony (Wise);Virements internes;Argent reçu de PALAIRET OU PALAIRET-FERREIRA avec la référence /NOT PROVIDED (EUR);50.00;Wise EUR statement_2017-07-06_2026-11-09.csv | id=TRANSFER-2358636993 | type=CRE
+4671;2026-09-08;Compte courant Anthony (Wise);Virements internes;Argent reçu de PALAIRET OU PALAIRET-FERREIRA avec la référence /NOT PROVIDED (EUR);300.00;Wise EUR statement_2017-07-06_2026-11-09.csv | id=TRANSFER-2358363212 | type=CRE
+4672;2026-09-04;Compte courant Anthony (Wise);Autre;Remises (EUR);0.63;Wise EUR statement_2017-07-06_2026-11-09.csv | id=BALANCE_CASHBACK-819c4bc0-9342
+4675;2026-09-03;Compte courant Anthony (Wise);Transport / voyages;Aprr Piste      4261517 21ST APOLLINA (EUR);-6.00;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-4278824187 | type=DEBIT/C
+4673;2026-09-03;Compte courant Anthony (Wise);Travaux - Residence secondaire St Jacques des Arrets;Leroy Merlin    4987268 71MACON (EUR);-42.49;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-4278958773 | type=DEBIT/C
+4674;2026-09-03;Compte courant Anthony (Wise);Travaux - Residence secondaire St Jacques des Arrets;Leroy Merlin    4987268 71MACON (EUR);-92.47;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-4278917215 | type=DEBIT/C
+4676;2026-08-31;Compte courant Anthony (Wise);Virements internes;Argent reçu de PALAIRET OU PALAIRET-FERREIRA avec la référence /NOT PROVIDED (EUR);300.00;Wise EUR statement_2017-07-06_2026-11-09.csv | id=TRANSFER-2341168418 | type=CRE
+4350;2026-08-26;Compte courant Anthony (Wise);Frais bancaires;Leroy Merlin    4987268 71MACON (GBP);-0.03;Wise GBP statement_2017-07-06_2026-11-09.csv | id=FEE-CARD-4243364631 | type=DEB
+4679;2026-08-26;Compte courant Anthony (Wise);Transport / voyages;Aprr 21850 (EUR);-6.00;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-4243252557 | type=DEBIT/C
+4349;2026-08-26;Compte courant Anthony (Wise);Travaux - Residence secondaire St Jacques des Arrets;Leroy Merlin    4987268 71MACON (GBP);-9.04;Wise GBP statement_2017-07-06_2026-11-09.csv | id=CARD-4243364631 | type=DEBIT/C
+4677;2026-08-26;Compte courant Anthony (Wise);Travaux - Residence secondaire St Jacques des Arrets;Leroy Merlin    4987268 71MACON (EUR);-366.12;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-4243364631 | type=DEBIT/C
+4678;2026-08-26;Compte courant Anthony (Wise);Travaux - Residence secondaire St Jacques des Arrets;Leroy Merlin    4987268 71MACON (EUR);-375.75;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-4243320956 | type=DEBIT/C
+4683;2026-08-24;Compte courant Anthony (Wise);Transport / voyages;Aprr 21850 (EUR);-6.00;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-4234670081 | type=DEBIT/C
+4680;2026-08-24;Compte courant Anthony (Wise);Travaux - Residence secondaire St Jacques des Arrets;Leroy Merlin    4987268 71MACON (EUR);-212.47;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-4234758986 | type=DEBIT/C
+4681;2026-08-24;Compte courant Anthony (Wise);Travaux - Residence secondaire St Jacques des Arrets;Leroy Merlin    4987268 71MACON (EUR);-376.68;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-4234724053 | type=DEBIT/C
+4682;2026-08-24;Compte courant Anthony (Wise);Virements internes;Argent reçu de PALAIRET OU PALAIRET-FERREIRA avec la référence Roman/NOT PROVIDED (EUR);1000.00;Wise EUR statement_2017-07-06_2026-11-09.csv | id=TRANSFER-2327418611 | type=CRE
+4684;2026-08-23;Compte courant Anthony (Wise);Virements internes;Argent envoyé à Thiago Cedro Silva (EUR);-312.00;Wise EUR statement_2017-07-06_2026-11-09.csv | id=TRANSFER-2326239050 | type=DEB
+4687;2026-08-21;Compte courant Anthony (Wise);Transport / voyages;Aprr Piste      4261517 21ST APOLLINA (EUR);-6.00;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-4221653753 | type=DEBIT/C
+4685;2026-08-21;Compte courant Anthony (Wise);Travaux - Residence secondaire St Jacques des Arrets;Leroy Merlin    4987268 71MACON (EUR);-320.05;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-4221773218 | type=DEBIT/C
+4686;2026-08-21;Compte courant Anthony (Wise);Travaux - Residence secondaire St Jacques des Arrets;Leroy Merlin    4987268 71MACON (EUR);-490.48;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-4221701804 | type=DEBIT/C
+4688;2026-08-19;Compte courant Anthony (Wise);Transport / voyages;Aprr Piste      4261517 21ST APOLLINA (EUR);-4.10;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-4215147608 | type=DEBIT/C
+4689;2026-08-05;Compte courant Anthony (Wise);Autre;Remises (EUR);0.87;Wise EUR statement_2017-07-06_2026-11-09.csv | id=BALANCE_CASHBACK-7f32d8e5-43f8
+4690;2026-07-03;Compte courant Anthony (Wise);Autre;Remises (EUR);0.85;Wise EUR statement_2017-07-06_2026-11-09.csv | id=BALANCE_CASHBACK-7c89caf9-1434
+4691;2026-06-09;Compte courant Anthony (Wise);Autre;Bda VALENCE (EUR);-0.60;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-3900410779 | type=DEBIT/C
+4692;2026-06-09;Compte courant Anthony (Wise);Autre;Bda VALENCE (EUR);-0.60;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-3900285833 | type=DEBIT/C
+4693;2026-06-09;Compte courant Anthony (Wise);Autre;Parkside ST PRIEST (EUR);-11.60;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-3900214334 | type=DEBIT/C
+4694;2026-06-09;Compte courant Anthony (Wise);Autre;Boulangerie De L OULLINS (EUR);-10.40;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-3899444648 | type=DEBIT/C
+4695;2026-06-03;Compte courant Anthony (Wise);Autre;Remises (EUR);0.76;Wise EUR statement_2017-07-06_2026-11-09.csv | id=BALANCE_CASHBACK-7a1e55d9-9ffe
+4696;2026-06-01;Compte courant Anthony (Wise);Autre;Castorama       2902530 DARDILLY1424/ (EUR);-95.29;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-3865269853 | type=DEBIT/C
+2135;2026-05-23;Bulletins de paie Anthony (SAUR);Salaire & revenus;AIRET ANTHONY 0059 RUE DE LA REPUBLIQUE 69600 OULLINS 5015291 (23/05/2026) * ** ** ** *** *** ** EMPLOI: RESPONSABLE PERFORMANCE METHOD CLASSIFICATION;217.00;Bulletin_de_paie_-_2026-05_-_Matricule_5015291.pdf
+2136;2026-05-23;Bulletins de paie Anthony (SAUR);Salaire & revenus;(23/05/2026) * ** ** ** *** *** ** EMPLOI: RESPONSABLE PERFORMANCE METHOD CLASSIFICATION: CADRE GROUPE: 6 SOUS GROUPE: 1 NB JOURS ANNUELS 217 CDI INDU;100.00;Bulletin_de_paie_-_2026-05_-_Matricule_5015291.pdf
+4697;2026-05-14;Compte courant Anthony (Wise);Transport / voyages;Easyjet     000kbtwl8t LUTON, BEDS (EUR);-43.99;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-3792194698 | type=DEBIT/C
+4351;2026-05-09;Compte courant Anthony (Wise);Virements internes;Argent reçu de L Merrifield-Flynn avec la référence NOREF (GBP);25.00;Wise GBP statement_2017-07-06_2026-11-09.csv | id=TRANSFER-2124587097 | type=CRE
+4698;2026-05-07;Compte courant Anthony (Wise);Autre;Remises (EUR);0.76;Wise EUR statement_2017-07-06_2026-11-09.csv | id=BALANCE_CASHBACK-77dd0fa9-0035
+1906;2026-04-24;Bulletins de paie Anthony (SAUR);Salaire & revenus;IRET ANTHONY 0059 RUE DE LA REPUBLIQUE 69600 OULLINS 5015291 (24/04/2026) * ** ** ** *** *** ** EMPLOI: RESPONSABLE PERFORMANCE METHOD CLASSIFICATION:;217.00;Bulletin_de_paie_-_2026-04_-_Matricule_5015291.pdf
+1907;2026-04-24;Bulletins de paie Anthony (SAUR);Salaire & revenus;(24/04/2026) * ** ** ** *** *** ** EMPLOI: RESPONSABLE PERFORMANCE METHOD CLASSIFICATION: CADRE GROUPE: 6 SOUS GROUPE: 01 NB JOURS ANNUELS 217 CDI IND;100.00;Bulletin_de_paie_-_2026-04_-_Matricule_5015291.pdf
+4699;2026-04-19;Compte courant Anthony (Wise);Autre;Anthropic ANTHROPIC.COM (EUR);-6.00;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-3691691840 | type=DEBIT/C
+4700;2026-04-17;Compte courant Anthony (Wise);Autre;Claude.ai Subscription ANTHROPIC.COM (EUR);-21.60;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-3685205771 | type=DEBIT/C
+4701;2026-04-06;Compte courant Anthony (Wise);Autre;Remises (EUR);0.80;Wise EUR statement_2017-07-06_2026-11-09.csv | id=BALANCE_CASHBACK-75351984-84c7
+1681;2026-03-27;Bulletins de paie Anthony (SAUR);Salaire & revenus;IRET ANTHONY 0059 RUE DE LA REPUBLIQUE 69600 OULLINS 5015291 (27/03/2026) * ** ** ** *** *** ** EMPLOI: RESPONSABLE PERFORMANCE METHOD CLASSIFICATION:;217.00;Bulletin_de_paie_-_2026-03_-_Matricule_5015291.pdf
+1682;2026-03-27;Bulletins de paie Anthony (SAUR);Salaire & revenus;(27/03/2026) * ** ** ** *** *** ** EMPLOI: RESPONSABLE PERFORMANCE METHOD CLASSIFICATION: CADRE GROUPE: 6 SOUS GROUPE: 01 NB JOURS ANNUELS 217 CDI IND;100.00;Bulletin_de_paie_-_2026-03_-_Matricule_5015291.pdf
+4702;2026-03-17;Compte courant Anthony (Wise);Autre;Claude.ai Subscription ANTHROPIC.COM (EUR);-21.60;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-3566906750 | type=DEBIT/C
+4703;2026-03-05;Compte courant Anthony (Wise);Autre;Remises (EUR);0.80;Wise EUR statement_2017-07-06_2026-11-09.csv | id=BALANCE_CASHBACK-72dfb462-4e29
+4704;2026-02-20;Compte courant Anthony (Wise);Autre;Pomme De Pain Aero Mkch MARRAKECH (EUR);-6.00;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-3475624482 | type=DEBIT/C
+1465;2026-02-20;Bulletins de paie Anthony (SAUR);Salaire & revenus;IRET ANTHONY 0059 RUE DE LA REPUBLIQUE 69600 OULLINS 5015291 (20/02/2026) * ** ** ** *** *** ** EMPLOI: RESPONSABLE PERFORMANCE METHOD CLASSIFICATION:;217.00;Bulletin_de_paie_-_2026-02_-_Matricule_5015291.pdf
+1466;2026-02-20;Bulletins de paie Anthony (SAUR);Salaire & revenus;(20/02/2026) * ** ** ** *** *** ** EMPLOI: RESPONSABLE PERFORMANCE METHOD CLASSIFICATION: CADRE GROUPE: 6 SOUS GROUPE: 01 NB JOURS ANNUELS 217 CDI IND;100.00;Bulletin_de_paie_-_2026-02_-_Matricule_5015291.pdf
+4705;2026-02-19;Compte courant Anthony (Wise);Autre;Librarire Jm MARRAKECH (EUR);-16.71;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-3473082899 | type=DEBIT/C
+4706;2026-02-19;Compte courant Anthony (Wise);Frais bancaires;Librarire Jm MARRAKECH (EUR);-0.35;Wise EUR statement_2017-07-06_2026-11-09.csv | id=FEE-CARD-3473082899 | type=DEB
+4707;2026-02-17;Compte courant Anthony (Wise);Autre;B.c.p Bp Nakhil ENSIFT      M (EUR);-188.00;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-3465476186 | type=DEBIT/C
+4708;2026-02-17;Compte courant Anthony (Wise);Frais bancaires;B.c.p Bp Nakhil ENSIFT      M (EUR);-3.86;Wise EUR statement_2017-07-06_2026-11-09.csv | id=FEE-CARD-3465476186 | type=DEB
+4709;2026-02-16;Compte courant Anthony (Wise);Autre;Spa Tikida Palmeraie MARRAKECH (EUR);-27.66;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-3461976623 | type=DEBIT/C
+4710;2026-02-16;Compte courant Anthony (Wise);Frais bancaires;Spa Tikida Palmeraie MARRAKECH (EUR);-0.56;Wise EUR statement_2017-07-06_2026-11-09.csv | id=FEE-CARD-3461976623 | type=DEB
+4711;2026-02-15;Compte courant Anthony (Wise);Autre;Paypal *Nomadexcurs 35314369001 (EUR);-25.98;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-3459898656 | type=DEBIT/C
+4712;2026-02-11;Compte courant Anthony (Wise);Transport / voyages;Easyjet Air Kb91k9q ROSSY (EUR);-91.98;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-3445808466 | type=DEBIT/C
+4713;2026-02-05;Compte courant Anthony (Wise);Autre;Remises (EUR);0.98;Wise EUR statement_2017-07-06_2026-11-09.csv | id=BALANCE_CASHBACK-708c6822-a80f
+4352;2026-01-25;Compte courant Anthony (Wise);Achats;Pg *Cartorize Cartoriz RIO DE JANEIR (GBP);-6.92;Wise GBP statement_2017-07-06_2026-11-09.csv | id=CARD-3384418359 | type=DEBIT/C
+4354;2026-01-25;Compte courant Anthony (Wise);Achats;Pg *Cartorize Cartoriz RIO DE JANEIR (GBP);6.99;Wise GBP statement_2017-07-06_2026-11-09.csv | id=CARD-3382912050 | type=CREDIT/
+4355;2026-01-25;Compte courant Anthony (Wise);Achats;Pg *Cartorize Cartoriz RIO DE JANEIR (GBP);-6.99;Wise GBP statement_2017-07-06_2026-11-09.csv | id=CARD-3382912050 | type=DEBIT/C
+4714;2026-01-25;Compte courant Anthony (Wise);Achats;Pg *Cartorize Cartoriz RIO DE JANEIR (EUR);-23.34;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-3384418359 | type=DEBIT/C
+4716;2026-01-25;Compte courant Anthony (Wise);Achats;Pg *Cartorize Cartoriz RIO DE JANEIR (EUR);23.60;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-3382912050 | type=CREDIT/
+4717;2026-01-25;Compte courant Anthony (Wise);Achats;Pg *Cartorize Cartoriz RIO DE JANEIR (EUR);-23.60;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-3382912050 | type=DEBIT/C
+4353;2026-01-25;Compte courant Anthony (Wise);Frais bancaires;Pg *Cartorize Cartoriz RIO DE JANEIR (GBP);-0.07;Wise GBP statement_2017-07-06_2026-11-09.csv | id=FEE-CARD-3384418359 | type=DEB
+4715;2026-01-25;Compte courant Anthony (Wise);Frais bancaires;Pg *Cartorize Cartoriz RIO DE JANEIR (EUR);-0.26;Wise EUR statement_2017-07-06_2026-11-09.csv | id=FEE-CARD-3384418359 | type=DEB
+4718;2026-01-07;Compte courant Anthony (Wise);Autre;Remises (EUR);0.97;Wise EUR statement_2017-07-06_2026-11-09.csv | id=BALANCE_CASHBACK-6e4ce3e3-bca6
+4719;2025-12-27;Compte courant Anthony (Wise);Virements internes;Argent reçu de Catherine Stone avec la référence Merry Christmas, towards a date night with Natalia. (EUR);42.00;Wise EUR statement_2017-07-06_2026-11-09.csv | id=TRANSFER-1890418233 | type=CRE
+1231;2025-12-23;Bulletins de paie Anthony (SAUR);Salaire & revenus;IRET ANTHONY 0059 RUE DE LA REPUBLIQUE 69600 OULLINS 5015291 (23/12/2025) * ** ** ** *** *** ** EMPLOI: RESPONSABLE PERFORMANCE METHOD CLASSIFICATION:;217.00;Bulletin_de_paie_-_2025-12_-_Matricule_5015291.pdf
+1232;2025-12-23;Bulletins de paie Anthony (SAUR);Salaire & revenus;(23/12/2025) * ** ** ** *** *** ** EMPLOI: RESPONSABLE PERFORMANCE METHOD CLASSIFICATION: CADRE GROUPE: 6 SOUS GROUPE: 01 NB JOURS ANNUELS 217 CDI IND;100.00;Bulletin_de_paie_-_2025-12_-_Matricule_5015291.pdf
+4720;2025-12-03;Compte courant Anthony (Wise);Autre;Remises (EUR);0.20;Wise EUR statement_2017-07-06_2026-11-09.csv | id=BALANCE_CASHBACK-6b7b9bff-54a5
+4721;2025-11-25;Compte courant Anthony (Wise);Virements internes;Argent reçu de PALAIRET OU PALAIRET-FERREIRA avec la référence Travaux/NOT PROVIDED (EUR);2000.00;Wise EUR statement_2017-07-06_2026-11-09.csv | id=TRANSFER-1836510528 | type=CRE
+4722;2025-10-22;Compte courant Anthony (Wise);Virements internes;Argent envoyé à UNION DES EGLISES PROTESTANTES  FOURSQUARE FRANCE (EUR);-100.00;Wise EUR statement_2017-07-06_2026-11-09.csv | id=TRANSFER-1781854233 | type=DEB
+4723;2025-10-22;Compte courant Anthony (Wise);Virements internes;Argent reçu de PALAIRET OU PALAIRET-FERREIRA avec la référence Regul/NOT PROVIDED (EUR);50.00;Wise EUR statement_2017-07-06_2026-11-09.csv | id=TRANSFER-1781848980 | type=CRE
+4724;2025-08-12;Compte courant Anthony (Wise);Virements internes;Argent envoyé à Nicolas Deletage (EUR);-36.00;Wise EUR statement_2017-07-06_2026-11-09.csv | id=TRANSFER-1670888526 | type=DEB
+4725;2025-06-03;Compte courant Anthony (Wise);Autre;Remises (EUR);0.07;Wise EUR statement_2017-07-06_2026-11-09.csv | id=BALANCE_CASHBACK-5cc3cc01-406c
+4726;2025-05-10;Compte courant Anthony (Wise);Virements internes;Argent envoyé à Nicolas Deletage (EUR);-20.00;Wise EUR statement_2017-07-06_2026-11-09.csv | id=TRANSFER-1534229878 | type=DEB
+4728;2025-04-23;Compte courant Anthony (Wise);Autre;La Petite Flamme SAINT-GALMIER (EUR);-21.00;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-2422805286 | type=DEBIT/C
+4727;2025-04-23;Compte courant Anthony (Wise);Virements internes;Argent envoyé à ALAC EUROPE (EUR);-190.00;Wise EUR statement_2017-07-06_2026-11-09.csv | id=TRANSFER-1509638193 | type=DEB
+4729;2025-04-20;Compte courant Anthony (Wise);Autre;Www.insmind.com KI (EUR);-10.03;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-2415477311 | type=DEBIT/C
+4730;2025-04-20;Compte courant Anthony (Wise);Virements internes;Argent reçu de PALAIRET OU PALAIRET-FERREIRA avec la référence Dionne/NOT PROVIDED (EUR);350.00;Wise EUR statement_2017-07-06_2026-11-09.csv | id=TRANSFER-1505525932 | type=CRE
+4356;2025-03-30;Compte courant Anthony (Wise);Achats;Amazon Eu Sarl  2090401 PAYLI2090401/ (GBP);-2.37;Wise GBP statement_2017-07-06_2026-11-09.csv | id=CARD-2353273196 | type=DEBIT/C
+4731;2025-03-30;Compte courant Anthony (Wise);Achats;Amazon Eu Sarl  2090401 PAYLI2090401/ (EUR);-15.83;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-2353273196 | type=DEBIT/C
+4357;2025-03-30;Compte courant Anthony (Wise);Frais bancaires;Amazon Eu Sarl  2090401 PAYLI2090401/ (GBP);-0.01;Wise GBP statement_2017-07-06_2026-11-09.csv | id=FEE-CARD-2353273196 | type=DEB
+4732;2025-03-20;Compte courant Anthony (Wise);Transport / voyages;Paypal *Uberpayment 35314369001 (EUR);-26.97;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-2328065847 | type=DEBIT/C
+4733;2025-03-16;Compte courant Anthony (Wise);Achats;Amazon Payments 2441535 PAYLI2441535/ (EUR);-7.99;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-2317195054 | type=DEBIT/C
+4734;2025-03-09;Compte courant Anthony (Wise);Virements internes;Argent envoyé à Edward Palairet (EUR);-65.00;Wise EUR statement_2017-07-06_2026-11-09.csv | id=TRANSFER-1448225811 | type=DEB
+4735;2025-03-09;Compte courant Anthony (Wise);Virements internes;Argent reçu de PALAIRET OU PALAIRET-FERREIRA avec la référence Christmas refund/NOT PROVIDED (EUR);65.00;Wise EUR statement_2017-07-06_2026-11-09.csv | id=TRANSFER-1448224051 | type=CRE
+4736;2025-03-01;Compte courant Anthony (Wise);Travaux - Residence secondaire St Jacques des Arrets;Leroy Merlin    4446525 69VENISSIEUX (EUR);-128.52;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-2275537517 | type=DEBIT/C
+4737;2025-02-26;Compte courant Anthony (Wise);Télécom;Paypal *Lycamobile 35314369001 (EUR);-9.99;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-2264812508 | type=DEBIT/C
+4738;2025-02-25;Compte courant Anthony (Wise);Travaux - Residence secondaire St Jacques des Arrets;Leroy Merlin LEZENNES (EUR);12.90;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-2258865060 | type=CREDIT/
+4739;2025-02-23;Compte courant Anthony (Wise);Travaux - Residence secondaire St Jacques des Arrets;Leroy Merlin LEZENNES (EUR);-23.80;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-2258865060 | type=DEBIT/C
+4740;2025-02-23;Compte courant Anthony (Wise);Virements internes;Argent reçu de PALAIRET OU PALAIRET-FERREIRA avec la référence Bricolage/NOT PROVIDED (EUR);200.00;Wise EUR statement_2017-07-06_2026-11-09.csv | id=TRANSFER-1427569126 | type=CRE
+4741;2025-02-06;Compte courant Anthony (Wise);Autre;Remises (EUR);0.20;Wise EUR statement_2017-07-06_2026-11-09.csv | id=BALANCE_CASHBACK-53452fb1-9009
+4742;2025-02-04;Compte courant Anthony (Wise);Transport / voyages;Sncf-Voyageurs PARIS 10 (EUR);-144.00;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-2206946157 | type=DEBIT/C
+4743;2025-02-04;Compte courant Anthony (Wise);Virements internes;Argent reçu de PALAIRET OU PALAIRET-FERREIRA avec la référence Billet Dionnes/NOT PROVIDED (EUR);144.00;Wise EUR statement_2017-07-06_2026-11-09.csv | id=TRANSFER-1403388479 | type=CRE
+4359;2025-01-27;Compte courant Anthony (Wise);Frais bancaires;Paypal *Lycamobile 35314369001 (GBP);-0.03;Wise GBP statement_2017-07-06_2026-11-09.csv | id=FEE-CARD-2182927914 | type=DEB
+4358;2025-01-27;Compte courant Anthony (Wise);Télécom;Paypal *Lycamobile 35314369001 (GBP);-8.40;Wise GBP statement_2017-07-06_2026-11-09.csv | id=CARD-2182927914 | type=DEBIT/C
+4360;2025-01-21;Compte courant Anthony (Wise);Achats;Amazon Prime Fr 2469664 PAYLI2469664/ (GBP);-6.28;Wise GBP statement_2017-07-06_2026-11-09.csv | id=CARD-2168325628 | type=DEBIT/C
+4744;2025-01-21;Compte courant Anthony (Wise);Achats;Amazon Prime Fr 2469664 PAYLI2469664/ (EUR);-62.47;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-2168325628 | type=DEBIT/C
+4361;2025-01-21;Compte courant Anthony (Wise);Frais bancaires;Amazon Prime Fr 2469664 PAYLI2469664/ (GBP);-0.02;Wise GBP statement_2017-07-06_2026-11-09.csv | id=FEE-CARD-2168325628 | type=DEB
+4745;2025-01-16;Compte courant Anthony (Wise);Virements internes;Argent reçu de Edward Palairet avec la référence Canyoning happy birthday (EUR);50.00;Wise EUR statement_2017-07-06_2026-11-09.csv | id=TRANSFER-1377696474 | type=CRE
+4746;2025-01-14;Compte courant Anthony (Wise);Virements internes;Argent envoyé à Anthony Palairet (EUR);-450.00;Wise EUR statement_2017-07-06_2026-11-09.csv | id=TRANSFER-1375287681 | type=DEB
+4747;2025-01-11;Compte courant Anthony (Wise);Autre;Amz Digital Fra 2125856 PAYLI2125856/ (EUR);-4.99;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-2142260719 | type=DEBIT/C
+4748;2025-01-09;Compte courant Anthony (Wise);Achats;Danjoux & Co JONAGE (EUR);-22.10;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-2135465508 | type=DEBIT/C
+4749;2025-01-07;Compte courant Anthony (Wise);Autre;Remises (EUR);0.26;Wise EUR statement_2017-07-06_2026-11-09.csv | id=BALANCE_CASHBACK-5101275b-74aa
+4750;2024-12-29;Compte courant Anthony (Wise);Transport / voyages;Aprr Nfc ST APOLLINAIR (EUR);-40.40;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-2104441513 | type=DEBIT/C
+4751;2024-12-28;Compte courant Anthony (Wise);Achats;Amazon Payments PARIS (EUR);-18.99;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-2101618129 | type=DEBIT/C
+4752;2024-12-28;Compte courant Anthony (Wise);Transport / voyages;Paypal *Uberpayment 35314369001 (EUR);-2.00;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-2099981707 | type=DEBIT/C
+4753;2024-12-28;Compte courant Anthony (Wise);Transport / voyages;Paypal *Uberpayment 35314369001 (EUR);5.00;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-2099888368 | type=CREDIT/
+4754;2024-12-28;Compte courant Anthony (Wise);Transport / voyages;Paypal *Uberpayment 35314369001 (EUR);-49.99;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-2099888368 | type=DEBIT/C
+4755;2024-12-28;Compte courant Anthony (Wise);Télécom;Paypal *Lycamobile 35314369001 (EUR);-9.99;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-2099361433 | type=DEBIT/C
+4363;2024-12-27;Compte courant Anthony (Wise);Frais bancaires;Paypal *Uber Bv 35314369001 (GBP);-0.01;Wise GBP statement_2017-07-06_2026-11-09.csv | id=FEE-CARD-2096610251 | type=DEB
+4365;2024-12-27;Compte courant Anthony (Wise);Frais bancaires;Paypal *Uber Bv 35314369001 (GBP);-0.02;Wise GBP statement_2017-07-06_2026-11-09.csv | id=FEE-CARD-2096565348 | type=DEB
+4362;2024-12-27;Compte courant Anthony (Wise);Transport / voyages;Paypal *Uber Bv 35314369001 (GBP);-0.54;Wise GBP statement_2017-07-06_2026-11-09.csv | id=CARD-2096610251 | type=DEBIT/C
+4364;2024-12-27;Compte courant Anthony (Wise);Transport / voyages;Paypal *Uber Bv 35314369001 (GBP);-5.33;Wise GBP statement_2017-07-06_2026-11-09.csv | id=CARD-2096565348 | type=DEBIT/C
+4366;2024-12-27;Compte courant Anthony (Wise);Transport / voyages;Paypal *Uber Bv 35314369001 (GBP);8.02;Wise GBP statement_2017-07-06_2026-11-09.csv | id=CARD-2096553610 | type=CREDIT/
+4367;2024-12-27;Compte courant Anthony (Wise);Transport / voyages;Paypal *Uber Bv 35314369001 (GBP);-8.02;Wise GBP statement_2017-07-06_2026-11-09.csv | id=CARD-2096553610 | type=DEBIT/C
+4368;2024-12-24;Compte courant Anthony (Wise);Virements internes;Argent reçu de Catherine Stone avec la référence Merry Christmas (GBP);30.00;Wise GBP statement_2017-07-06_2026-11-09.csv | id=TRANSFER-1349538497 | type=CRE
+4756;2024-12-21;Compte courant Anthony (Wise);Autre;Pro2 2373_tr.30 No.145 BOGOTA (EUR);-137.45;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-2080092240 | type=DEBIT/C
+4757;2024-12-21;Compte courant Anthony (Wise);Frais bancaires;Pro2 2373_tr.30 No.145 BOGOTA (EUR);-2.90;Wise EUR statement_2017-07-06_2026-11-09.csv | id=FEE-CARD-2080092240 | type=DEB
+4758;2024-12-20;Compte courant Anthony (Wise);Autre;Teleferico A Monserrat BOGOTA (EUR);-12.98;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-2078990326 | type=DEBIT/C
+4759;2024-12-20;Compte courant Anthony (Wise);Frais bancaires;Teleferico A Monserrat BOGOTA (EUR);-0.27;Wise EUR statement_2017-07-06_2026-11-09.csv | id=FEE-CARD-2078990326 | type=DEB
+4761;2024-12-19;Compte courant Anthony (Wise);Autre;Ath Bog Aer El Dorad V110 1100100BOGOTA (EUR);-138.02;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-2076453801 | type=DEBIT/C
+4763;2024-12-19;Compte courant Anthony (Wise);Autre;Bold*Altycombpo Sas BARRANQUILLA (EUR);-21.83;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-2076436997 | type=DEBIT/C
+4762;2024-12-19;Compte courant Anthony (Wise);Frais bancaires;Ath Bog Aer El Dorad V110 1100100BOGOTA (EUR);-2.92;Wise EUR statement_2017-07-06_2026-11-09.csv | id=FEE-CARD-2076453801 | type=DEB
+4764;2024-12-19;Compte courant Anthony (Wise);Frais bancaires;Bold*Altycombpo Sas BARRANQUILLA (EUR);-0.46;Wise EUR statement_2017-07-06_2026-11-09.csv | id=FEE-CARD-2076436997 | type=DEB
+4760;2024-12-19;Compte courant Anthony (Wise);Virements internes;Argent reçu de PALAIRET OU PALAIRET-FERREIRA avec la référence /NOT PROVIDED (EUR);750.00;Wise EUR statement_2017-07-06_2026-11-09.csv | id=TRANSFER-1343314924 | type=CRE
+4765;2024-12-16;Compte courant Anthony (Wise);Virements internes;Argent envoyé à SCEV SAINTE ANNE (EUR);-248.20;Wise EUR statement_2017-07-06_2026-11-09.csv | id=TRANSFER-1338717164 | type=DEB
+4766;2024-12-16;Compte courant Anthony (Wise);Virements internes;Argent reçu de PALAIRET OU PALAIRET-FERREIRA avec la référence Champagne/NOT PROVIDED (EUR);249.00;Wise EUR statement_2017-07-06_2026-11-09.csv | id=TRANSFER-1338712737 | type=CRE
+4369;2024-12-15;Compte courant Anthony (Wise);Achats;Amazon.co.uk 3528008547917 (GBP);-36.21;Wise GBP statement_2017-07-06_2026-11-09.csv | id=CARD-2063720247 | type=DEBIT/C
+4767;2024-12-15;Compte courant Anthony (Wise);Achats;Amazon Payments PARIS (EUR);-20.88;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-2063852840 | type=DEBIT/C
+4768;2024-12-15;Compte courant Anthony (Wise);Achats;Amazon.co.uk 3528008547917 (EUR);-59.54;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-2063720247 | type=DEBIT/C
+4769;2024-12-15;Compte courant Anthony (Wise);Frais bancaires;Amazon.co.uk 3528008547917 (EUR);-0.29;Wise EUR statement_2017-07-06_2026-11-09.csv | id=FEE-CARD-2063720247 | type=DEB
+4770;2024-12-15;Compte courant Anthony (Wise);Virements internes;Argent reçu de PALAIRET OU PALAIRET-FERREIRA avec la référence /NOT PROVIDED (EUR);250.00;Wise EUR statement_2017-07-06_2026-11-09.csv | id=TRANSFER-1336841270 | type=CRE
+4771;2024-12-12;Compte courant Anthony (Wise);Autre;Chamas Tacos Lyon 2 +33760222531 (EUR);-17.90;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-2055462402 | type=DEBIT/C
+4772;2024-11-28;Compte courant Anthony (Wise);Télécom;Paypal *Lycamobile 35314369001 (EUR);-9.99;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-2014626391 | type=DEBIT/C
+4773;2024-11-27;Compte courant Anthony (Wise);Achats;Amazon Payments PARIS (EUR);-9.90;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-2014260741 | type=DEBIT/C
+4774;2024-11-26;Compte courant Anthony (Wise);Achats;Amazon Payments PARIS (EUR);-6.07;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-2010398432 | type=DEBIT/C
+4775;2024-11-13;Compte courant Anthony (Wise);Achats;Amazon Media Eu PARIS (EUR);-26.99;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-1973517403 | type=DEBIT/C
+4776;2024-11-08;Compte courant Anthony (Wise);Autre;Remises (EUR);0.38;Wise EUR statement_2017-07-06_2026-11-09.csv | id=BALANCE_CASHBACK-4c180ae9-e82b
+4370;2024-11-08;Compte courant Anthony (Wise);Transport / voyages;Remises (GBP);0.12;Wise GBP statement_2017-07-06_2026-11-09.csv | id=BALANCE_CASHBACK-4c188854-f76f
+4306;2024-11-04;Compte courant Anthony (Wise);Alimentation / restauration;Villa Paradiso OSLO (NOK);-58.24;Wise NOK statement_2017-07-06_2026-11-09.csv | id=CARD-1949178058 | type=DEBIT/C
+4307;2024-11-04;Compte courant Anthony (Wise);Alimentation / restauration;Rema 1000 Briskeby OSLO (NOK);-146.20;Wise NOK statement_2017-07-06_2026-11-09.csv | id=CARD-1948874318 | type=DEBIT/C
+4371;2024-11-04;Compte courant Anthony (Wise);Alimentation / restauration;Villa Paradiso OSLO (GBP);-9.27;Wise GBP statement_2017-07-06_2026-11-09.csv | id=CARD-1949178058 | type=DEBIT/C
+4372;2024-11-04;Compte courant Anthony (Wise);Frais bancaires;Villa Paradiso OSLO (GBP);-0.03;Wise GBP statement_2017-07-06_2026-11-09.csv | id=FEE-CARD-1949178058 | type=DEB
+4308;2024-11-04;Compte courant Anthony (Wise);Transport / voyages;Narvesen 837 National Oslo (NOK);-78.00;Wise NOK statement_2017-07-06_2026-11-09.csv | id=CARD-1948781626 | type=DEBIT/C
+4309;2024-11-03;Compte courant Anthony (Wise);Transport / voyages;Frammuseet OSLO (NOK);-264.00;Wise NOK statement_2017-07-06_2026-11-09.csv | id=CARD-1946963501 | type=DEBIT/C
+4310;2024-11-03;Compte courant Anthony (Wise);Transport / voyages;Asian Fried Chi SANDE I VESTF (NOK);-445.00;Wise NOK statement_2017-07-06_2026-11-09.csv | id=CARD-1946699823 | type=DEBIT/C
+4311;2024-11-03;Compte courant Anthony (Wise);Transport / voyages;Narvesen 804 Continent oslo (NOK);-105.00;Wise NOK statement_2017-07-06_2026-11-09.csv | id=CARD-1946279485 | type=DEBIT/C
+4312;2024-11-02;Compte courant Anthony (Wise);Alimentation / restauration;Rema 1000 Majorstua OSLO (NOK);-329.30;Wise NOK statement_2017-07-06_2026-11-09.csv | id=CARD-1944171891 | type=DEBIT/C
+4313;2024-11-02;Compte courant Anthony (Wise);Transport / voyages;The Little Pick OSLO (NOK);-483.00;Wise NOK statement_2017-07-06_2026-11-09.csv | id=CARD-1943796580 | type=DEBIT/C
+4314;2024-11-02;Compte courant Anthony (Wise);Transport / voyages;Deli De Luca Gr OSLO (NOK);-128.00;Wise NOK statement_2017-07-06_2026-11-09.csv | id=CARD-1943205109 | type=DEBIT/C
+4374;2024-11-01;Compte courant Anthony (Wise);Frais bancaires;Entur Osl Tvm GARDERMOEN (GBP);-0.06;Wise GBP statement_2017-07-06_2026-11-09.csv | id=FEE-CARD-1940137755 | type=DEB
+4778;2024-11-01;Compte courant Anthony (Wise);Frais bancaires;Wise Charges for: BALANCE-2673533327 (EUR);-1.07;Wise EUR statement_2017-07-06_2026-11-09.csv | id=FEE-BALANCE-2673533327 | type=
+4315;2024-11-01;Compte courant Anthony (Wise);Transport / voyages;Deli De Luca To OSLO (NOK);-70.00;Wise NOK statement_2017-07-06_2026-11-09.csv | id=CARD-1941905556 | type=DEBIT/C
+4316;2024-11-01;Compte courant Anthony (Wise);Transport / voyages;Tacos Al Pastor Osf Oslo (NOK);-136.50;Wise NOK statement_2017-07-06_2026-11-09.csv | id=CARD-1941866775 | type=DEBIT/C
+4317;2024-11-01;Compte courant Anthony (Wise);Transport / voyages;Deli De Luca Gr OSLO (NOK);-107.00;Wise NOK statement_2017-07-06_2026-11-09.csv | id=CARD-1941115377 | type=DEBIT/C
+4318;2024-11-01;Compte courant Anthony (Wise);Transport / voyages;7eleven 7068 Youngstor OSLO (NOK);-85.00;Wise NOK statement_2017-07-06_2026-11-09.csv | id=CARD-1940512168 | type=DEBIT/C
+4319;2024-11-01;Compte courant Anthony (Wise);Transport / voyages;Way Nor Baerums Verk (NOK);-199.00;Wise NOK statement_2017-07-06_2026-11-09.csv | id=CARD-1940441784 | type=DEBIT/C
+4320;2024-11-01;Compte courant Anthony (Wise);Transport / voyages;Kaffebrenneriet OSLO (NOK);-241.00;Wise NOK statement_2017-07-06_2026-11-09.csv | id=CARD-1940320911 | type=DEBIT/C
+4321;2024-11-01;Compte courant Anthony (Wise);Transport / voyages;Smarthoteloslo Oslo (NOK);-100.00;Wise NOK statement_2017-07-06_2026-11-09.csv | id=CARD-1940262565 | type=DEBIT/C
+4373;2024-11-01;Compte courant Anthony (Wise);Transport / voyages;Entur Osl Tvm GARDERMOEN (GBP);-17.48;Wise GBP statement_2017-07-06_2026-11-09.csv | id=CARD-1940137755 | type=DEBIT/C
+4779;2024-10-30;Compte courant Anthony (Wise);Télécom;Paypal *Lycamobile 35314369001 (EUR);-9.99;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-1936084906 | type=DEBIT/C
+4780;2024-10-30;Compte courant Anthony (Wise);Télécom;Lycamobile Sarl Paris (EUR);-9.99;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-1936050169 | type=DEBIT/C
+4781;2024-10-28;Compte courant Anthony (Wise);Autre;Treso Hospitaliere LYON CEDEX 02 (EUR);-19.61;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-1930348672 | type=DEBIT/C
+4782;2024-10-27;Compte courant Anthony (Wise);Autre;You Price LILLE (EUR);-1.00;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-1926050942 | type=DEBIT/C
+4783;2024-10-14;Compte courant Anthony (Wise);Virements internes;Argent reçu de Edward Palairet avec la référence From Edward Palairet for Dad.s upgrade (EUR);20.00;Wise EUR statement_2017-07-06_2026-11-09.csv | id=TRANSFER-1256998529 | type=CRE
+4784;2024-10-13;Compte courant Anthony (Wise);Autre;Apple.com/bill 0805540003 (EUR);-17.99;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-1887014454 | type=DEBIT/C
+4785;2024-10-12;Compte courant Anthony (Wise);Autre;Avb4 LYON (EUR);-38.47;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-1885582173 | type=DEBIT/C
+4375;2024-10-09;Compte courant Anthony (Wise);Transport / voyages;Remises (GBP);0.12;Wise GBP statement_2017-07-06_2026-11-09.csv | id=BALANCE_CASHBACK-49af3e52-52c8
+4786;2024-10-07;Compte courant Anthony (Wise);Autre;Paypal *Sylvain.lemiere 35314369001 (EUR);-50.00;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-1871422327 | type=DEBIT/C
+4787;2024-10-04;Compte courant Anthony (Wise);Virements internes;Argent reçu de PALAIRET OU PALAIRET-FERREIRA avec la référence /NOT PROVIDED (EUR);250.00;Wise EUR statement_2017-07-06_2026-11-09.csv | id=TRANSFER-1245809755 | type=CRE
+4789;2024-09-27;Compte courant Anthony (Wise);Transport / voyages;Paypal *Uberpayment 35314369001 (EUR);-25.16;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-1840211162 | type=DEBIT/C
+4790;2024-09-27;Compte courant Anthony (Wise);Transport / voyages;Paypal *Uberpayment 35314369001 (EUR);-24.91;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-1840107325 | type=DEBIT/C
+4788;2024-09-27;Compte courant Anthony (Wise);Virements internes;Argent reçu de PALAIRET OU PALAIRET-FERREIRA avec la référence Rbst Uber/NOT PROVIDED (EUR);50.00;Wise EUR statement_2017-07-06_2026-11-09.csv | id=TRANSFER-1234984123 | type=CRE
+4791;2024-09-24;Compte courant Anthony (Wise);Virements internes;Argent reçu de PALAIRET OU PALAIRET-FERREIRA avec la référence DEFAULT/NOT PROVIDED (EUR);200.00;Wise EUR statement_2017-07-06_2026-11-09.csv | id=TRANSFER-1231034423 | type=CRE
+4376;2024-09-10;Compte courant Anthony (Wise);Transport / voyages;Remises (GBP);0.16;Wise GBP statement_2017-07-06_2026-11-09.csv | id=BALANCE_CASHBACK-47592f1b-c0e7
+4378;2024-08-19;Compte courant Anthony (Wise);Frais bancaires;Paypal *Alipay Eur 35314369001 (GBP);-0.03;Wise GBP statement_2017-07-06_2026-11-09.csv | id=FEE-CARD-1729895599 | type=DEB
+4377;2024-08-19;Compte courant Anthony (Wise);Transport / voyages;Paypal *Alipay Eur 35314369001 (GBP);-8.67;Wise GBP statement_2017-07-06_2026-11-09.csv | id=CARD-1729895599 | type=DEBIT/C
+4380;2024-08-18;Compte courant Anthony (Wise);Frais bancaires;Paypal *Alipay Eur 35314369001 (GBP);-0.09;Wise GBP statement_2017-07-06_2026-11-09.csv | id=FEE-CARD-1729172352 | type=DEB
+4379;2024-08-18;Compte courant Anthony (Wise);Transport / voyages;Paypal *Alipay Eur 35314369001 (GBP);-28.06;Wise GBP statement_2017-07-06_2026-11-09.csv | id=CARD-1729172352 | type=DEBIT/C
+4381;2024-08-07;Compte courant Anthony (Wise);Transport / voyages;Remises (GBP);0.20;Wise GBP statement_2017-07-06_2026-11-09.csv | id=BALANCE_CASHBACK-44a186e0-2006
+4382;2024-07-06;Compte courant Anthony (Wise);Achats;Amazon Payments PARIS (GBP);-26.05;Wise GBP statement_2017-07-06_2026-11-09.csv | id=CARD-1603302930 | type=DEBIT/C
+4792;2024-07-06;Compte courant Anthony (Wise);Achats;Amazon Payments PARIS (EUR);-0.14;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-1603302930 | type=DEBIT/C
+4383;2024-07-06;Compte courant Anthony (Wise);Frais bancaires;Amazon Payments PARIS (GBP);-0.09;Wise GBP statement_2017-07-06_2026-11-09.csv | id=FEE-CARD-1603302930 | type=DEB
+4384;2024-07-04;Compte courant Anthony (Wise);Transport / voyages;Remises (GBP);3.25;Wise GBP statement_2017-07-06_2026-11-09.csv | id=BALANCE_CASHBACK-41e0192d-497d
+4385;2024-06-22;Compte courant Anthony (Wise);Achats;Amazon Payments PARIS (GBP);22.73;Wise GBP statement_2017-07-06_2026-11-09.csv | id=CARD-1545765988 | type=CREDIT/
+4793;2024-06-22;Compte courant Anthony (Wise);Achats;Amazon Payments PARIS (EUR);0.14;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-1545765988 | type=CREDIT/
+4387;2024-06-17;Compte courant Anthony (Wise);Frais bancaires;Wise Charges for: TRANSFER-1110795160 (GBP);-10.17;Wise GBP statement_2017-07-06_2026-11-09.csv | id=FEE-TRANSFER-1110795160 | type
+4388;2024-06-15;Compte courant Anthony (Wise);Achats;Amazon Payments PARIS (GBP);-15.18;Wise GBP statement_2017-07-06_2026-11-09.csv | id=CARD-1545811538 | type=DEBIT/C
+4390;2024-06-15;Compte courant Anthony (Wise);Achats;Amazon Payments PARIS (GBP);-22.73;Wise GBP statement_2017-07-06_2026-11-09.csv | id=CARD-1545765988 | type=DEBIT/C
+4794;2024-06-15;Compte courant Anthony (Wise);Achats;Amazon Payments PARIS (EUR);-0.14;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-1545765988 | type=DEBIT/C
+4389;2024-06-15;Compte courant Anthony (Wise);Frais bancaires;Amazon Payments PARIS (GBP);-0.05;Wise GBP statement_2017-07-06_2026-11-09.csv | id=FEE-CARD-1545811538 | type=DEB
+4391;2024-06-06;Compte courant Anthony (Wise);Transport / voyages;Remises (GBP);6.10;Wise GBP statement_2017-07-06_2026-11-09.csv | id=BALANCE_CASHBACK-3fa0c524-acfc
+4795;2024-05-08;Compte courant Anthony (Wise);Autre;Remises (EUR);0.14;Wise EUR statement_2017-07-06_2026-11-09.csv | id=BALANCE_CASHBACK-3cfb8bd2-5685
+4392;2024-05-08;Compte courant Anthony (Wise);Transport / voyages;Remises (GBP);6.19;Wise GBP statement_2017-07-06_2026-11-09.csv | id=BALANCE_CASHBACK-3cfb4a1d-2b53
+4796;2024-05-04;Compte courant Anthony (Wise);Virements internes;Argent envoyé à Anthony Palairet (EUR);-1000.00;Wise EUR statement_2017-07-06_2026-11-09.csv | id=TRANSFER-1058505616 | type=DEB
+4797;2024-05-04;Compte courant Anthony (Wise);Virements internes;Argent reçu de PALAIRET OU PALAIRET-FERREIRA avec la référence /NOT PROVIDED (EUR);1000.00;Wise EUR statement_2017-07-06_2026-11-09.csv | id=TRANSFER-1058502566 | type=CRE
+4393;2024-05-02;Compte courant Anthony (Wise);Achats;Danjoux & Co JONAGE (GBP);-14.63;Wise GBP statement_2017-07-06_2026-11-09.csv | id=CARD-1428918965 | type=DEBIT/C
+4394;2024-05-02;Compte courant Anthony (Wise);Frais bancaires;Danjoux & Co JONAGE (GBP);-0.06;Wise GBP statement_2017-07-06_2026-11-09.csv | id=FEE-CARD-1428918965 | type=DEB
+4395;2024-04-29;Compte courant Anthony (Wise);Transport / voyages;Tesco Stores 2328 COVENTRY (GBP);-36.83;Wise GBP statement_2017-07-06_2026-11-09.csv | id=CARD-1422174711 | type=DEBIT/C
+4396;2024-04-28;Compte courant Anthony (Wise);Transport / voyages;Sumup  *Parish Buying - S Coventry (GBP);-25.00;Wise GBP statement_2017-07-06_2026-11-09.csv | id=CARD-1419033898 | type=DEBIT/C
+4397;2024-04-23;Compte courant Anthony (Wise);Achats;Amazon Payments PARIS (GBP);-12.04;Wise GBP statement_2017-07-06_2026-11-09.csv | id=CARD-1407153384 | type=DEBIT/C
+4398;2024-04-23;Compte courant Anthony (Wise);Frais bancaires;Amazon Payments PARIS (GBP);-0.05;Wise GBP statement_2017-07-06_2026-11-09.csv | id=FEE-CARD-1407153384 | type=DEB
+4399;2024-04-18;Compte courant Anthony (Wise);Alimentation / restauration;Carrefourmarket MEYZIEU (GBP);-34.48;Wise GBP statement_2017-07-06_2026-11-09.csv | id=CARD-1395233775 | type=DEBIT/C
+4400;2024-04-18;Compte courant Anthony (Wise);Frais bancaires;Carrefourmarket MEYZIEU (GBP);-0.13;Wise GBP statement_2017-07-06_2026-11-09.csv | id=FEE-CARD-1395233775 | type=DEB
+4402;2024-04-16;Compte courant Anthony (Wise);Frais bancaires;Boite Noire Belm BELMONT D (GBP);-0.14;Wise GBP statement_2017-07-06_2026-11-09.csv | id=FEE-CARD-1390752214 | type=DEB
+4401;2024-04-16;Compte courant Anthony (Wise);Transport / voyages;Boite Noire Belm BELMONT D (GBP);-36.72;Wise GBP statement_2017-07-06_2026-11-09.csv | id=CARD-1390752214 | type=DEBIT/C
+4403;2024-04-13;Compte courant Anthony (Wise);Achats;Amazon Payments PARIS (GBP);-15.38;Wise GBP statement_2017-07-06_2026-11-09.csv | id=CARD-1385086578 | type=DEBIT/C
+4799;2024-04-13;Compte courant Anthony (Wise);Achats;Amazon Payments PARIS (EUR);-9.99;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-1384393531 | type=DEBIT/C
+4798;2024-04-13;Compte courant Anthony (Wise);Autre;Drive Auchan CHAPONOST (EUR);-96.69;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-1384469712 | type=DEBIT/C
+4404;2024-04-13;Compte courant Anthony (Wise);Frais bancaires;Amazon Payments PARIS (GBP);-0.06;Wise GBP statement_2017-07-06_2026-11-09.csv | id=FEE-CARD-1385086578 | type=DEB
+4406;2024-04-13;Compte courant Anthony (Wise);Frais bancaires;Drive Auchan CHAPONOST (GBP);-0.35;Wise GBP statement_2017-07-06_2026-11-09.csv | id=FEE-CARD-1384469712 | type=DEB
+4405;2024-04-13;Compte courant Anthony (Wise);Transport / voyages;Drive Auchan CHAPONOST (GBP);-89.42;Wise GBP statement_2017-07-06_2026-11-09.csv | id=CARD-1384469712 | type=DEBIT/C
+4800;2024-04-12;Compte courant Anthony (Wise);Autre;Nomade Taproom GENAS (EUR);-7.00;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-1382005511 | type=DEBIT/C
+4801;2024-04-11;Compte courant Anthony (Wise);Achats;Amazon Payments PARIS (EUR);-27.39;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-1380194939 | type=DEBIT/C
+4802;2024-04-10;Compte courant Anthony (Wise);Autre;Sushi Shop Conf LYON 2EME (EUR);-36.20;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-1377615596 | type=DEBIT/C
+4803;2024-04-09;Compte courant Anthony (Wise);Autre;Dr Baillat ECULLY (EUR);-50.00;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-1373943692 | type=DEBIT/C
+4804;2024-04-06;Compte courant Anthony (Wise);Autre;Amz Digital Fra CLICHY (EUR);-4.99;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-1368639768 | type=DEBIT/C
+4805;2024-04-05;Compte courant Anthony (Wise);Autre;Station Aviadac LYON 7 CEDEX (EUR);133.16;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-1365777556 | type=CREDIT/
+4806;2024-04-05;Compte courant Anthony (Wise);Autre;Station Aviadac LYON 7 CEDEX (EUR);-200.00;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-1365777556 | type=DEBIT/C
+4808;2024-04-05;Compte courant Anthony (Wise);Autre;Remises (EUR);0.81;Wise EUR statement_2017-07-06_2026-11-09.csv | id=BALANCE_CASHBACK-3aa5c42d-0897
+4407;2024-04-05;Compte courant Anthony (Wise);Transport / voyages;Remises (GBP);9.76;Wise GBP statement_2017-07-06_2026-11-09.csv | id=BALANCE_CASHBACK-3aa59f45-b6ee
+4807;2024-04-05;Compte courant Anthony (Wise);Virements internes;Argent envoyé à Dale Williamson (EUR);-100.00;Wise EUR statement_2017-07-06_2026-11-09.csv | id=TRANSFER-1024805885 | type=DEB
+4812;2024-04-03;Compte courant Anthony (Wise);Achats;Amazon Payments PARIS (EUR);-23.25;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-1361338972 | type=DEBIT/C
+4813;2024-04-03;Compte courant Anthony (Wise);Alimentation / restauration;Carrefour Dac Vl MEYZIEU (EUR);135.67;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-1360852267 | type=CREDIT/
+4814;2024-04-03;Compte courant Anthony (Wise);Alimentation / restauration;Carrefour Dac Vl MEYZIEU (EUR);-150.00;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-1360852267 | type=DEBIT/C
+4809;2024-04-03;Compte courant Anthony (Wise);Transport / voyages;Paypal *Uberpayment 35314369001 (EUR);39.13;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-1361775896 | type=CREDIT/
+4810;2024-04-03;Compte courant Anthony (Wise);Transport / voyages;Paypal *Uberpayment 35314369001 (EUR);-41.60;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-1361777939 | type=DEBIT/C
+4811;2024-04-03;Compte courant Anthony (Wise);Transport / voyages;Paypal *Uberpayment 35314369001 (EUR);-39.13;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-1361775896 | type=DEBIT/C
+4816;2024-04-01;Compte courant Anthony (Wise);Achats;Amazon Payments PARIS (EUR);-252.70;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-1356104237 | type=DEBIT/C
+4815;2024-04-01;Compte courant Anthony (Wise);Autre;Amz Digital Fra CLICHY (EUR);-2.99;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-1356541560 | type=DEBIT/C
+4817;2024-04-01;Compte courant Anthony (Wise);Autre;Leboncoin Paris (EUR);-108.99;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-1356071603 | type=DEBIT/C
+4409;2024-03-30;Compte courant Anthony (Wise);Frais bancaires;Shang Hai Xiang Xue Ha SH (GBP);-0.22;Wise GBP statement_2017-07-06_2026-11-09.csv | id=FEE-CARD-1350968655 | type=DEB
+4411;2024-03-30;Compte courant Anthony (Wise);Frais bancaires;Shang Hai Xing Ba Ke K SH (GBP);-0.08;Wise GBP statement_2017-07-06_2026-11-09.csv | id=FEE-CARD-1350762446 | type=DEB
+4408;2024-03-30;Compte courant Anthony (Wise);Transport / voyages;Shang Hai Xiang Xue Ha SH (GBP);-21.72;Wise GBP statement_2017-07-06_2026-11-09.csv | id=CARD-1350968655 | type=DEBIT/C
+4410;2024-03-30;Compte courant Anthony (Wise);Transport / voyages;Shang Hai Xing Ba Ke K SH (GBP);-7.90;Wise GBP statement_2017-07-06_2026-11-09.csv | id=CARD-1350762446 | type=DEBIT/C
+4818;2024-03-30;Compte courant Anthony (Wise);Transport / voyages;Paypal *Uberpayment 35314369001 (EUR);15.35;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-1353002743 | type=CREDIT/
+4819;2024-03-30;Compte courant Anthony (Wise);Transport / voyages;Paypal *Uberpayment 35314369001 (EUR);-20.75;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-1353035314 | type=DEBIT/C
+4820;2024-03-30;Compte courant Anthony (Wise);Transport / voyages;Paypal *Uberpayment 35314369001 (EUR);-15.35;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-1353002743 | type=DEBIT/C
+4413;2024-03-29;Compte courant Anthony (Wise);Frais bancaires;Sasco-Tttm07 HO CHI MINH (GBP);-0.04;Wise GBP statement_2017-07-06_2026-11-09.csv | id=FEE-CARD-1350072936 | type=DEB
+4415;2024-03-29;Compte courant Anthony (Wise);Frais bancaires;Grab* A-67gafb5wwjne 00 (GBP);-0.01;Wise GBP statement_2017-07-06_2026-11-09.csv | id=FEE-CARD-1349908857 | type=DEB
+4417;2024-03-29;Compte courant Anthony (Wise);Frais bancaires;Grab* A-67gafb5wwjne 00 (GBP);-0.01;Wise GBP statement_2017-07-06_2026-11-09.csv | id=FEE-CARD-1349905828 | type=DEB
+4419;2024-03-29;Compte courant Anthony (Wise);Frais bancaires;Grab* A-67gafb5wwjne 00 (GBP);-0.03;Wise GBP statement_2017-07-06_2026-11-09.csv | id=FEE-CARD-1349854977 | type=DEB
+4421;2024-03-29;Compte courant Anthony (Wise);Frais bancaires;Gia Khang HCM (GBP);-0.11;Wise GBP statement_2017-07-06_2026-11-09.csv | id=FEE-CARD-1349854528 | type=DEB
+4423;2024-03-29;Compte courant Anthony (Wise);Frais bancaires;Viettronimex HO CHI MINH (GBP);-0.25;Wise GBP statement_2017-07-06_2026-11-09.csv | id=FEE-CARD-1349679955 | type=DEB
+4425;2024-03-29;Compte courant Anthony (Wise);Frais bancaires;Viet Thanh Silk HO CHI MINH (GBP);-0.79;Wise GBP statement_2017-07-06_2026-11-09.csv | id=FEE-CARD-1349192839 | type=DEB
+4427;2024-03-29;Compte courant Anthony (Wise);Frais bancaires;Cong Ty Cp Winmart HO CHI MINH (GBP);-0.04;Wise GBP statement_2017-07-06_2026-11-09.csv | id=FEE-CARD-1348937510 | type=DEB
+4429;2024-03-29;Compte courant Anthony (Wise);Frais bancaires;Ibc Diamond - Cash 4 HCM (GBP);-0.09;Wise GBP statement_2017-07-06_2026-11-09.csv | id=FEE-CARD-1348886858 | type=DEB
+4412;2024-03-29;Compte courant Anthony (Wise);Transport / voyages;Sasco-Tttm07 HO CHI MINH (GBP);-9.90;Wise GBP statement_2017-07-06_2026-11-09.csv | id=CARD-1350072936 | type=DEBIT/C
+4414;2024-03-29;Compte courant Anthony (Wise);Transport / voyages;Grab* A-67gafb5wwjne 00 (GBP);-0.29;Wise GBP statement_2017-07-06_2026-11-09.csv | id=CARD-1349908857 | type=DEBIT/C
+4416;2024-03-29;Compte courant Anthony (Wise);Transport / voyages;Grab* A-67gafb5wwjne 00 (GBP);-1.60;Wise GBP statement_2017-07-06_2026-11-09.csv | id=CARD-1349905828 | type=DEBIT/C
+4418;2024-03-29;Compte courant Anthony (Wise);Transport / voyages;Grab* A-67gafb5wwjne 00 (GBP);-3.77;Wise GBP statement_2017-07-06_2026-11-09.csv | id=CARD-1349854977 | type=DEBIT/C
+4420;2024-03-29;Compte courant Anthony (Wise);Transport / voyages;Gia Khang HCM (GBP);-12.13;Wise GBP statement_2017-07-06_2026-11-09.csv | id=CARD-1349854528 | type=DEBIT/C
+4422;2024-03-29;Compte courant Anthony (Wise);Transport / voyages;Viettronimex HO CHI MINH (GBP);-30.04;Wise GBP statement_2017-07-06_2026-11-09.csv | id=CARD-1349679955 | type=DEBIT/C
+4424;2024-03-29;Compte courant Anthony (Wise);Transport / voyages;Viet Thanh Silk HO CHI MINH (GBP);-95.91;Wise GBP statement_2017-07-06_2026-11-09.csv | id=CARD-1349192839 | type=DEBIT/C
+4426;2024-03-29;Compte courant Anthony (Wise);Transport / voyages;Cong Ty Cp Winmart HO CHI MINH (GBP);-5.61;Wise GBP statement_2017-07-06_2026-11-09.csv | id=CARD-1348937510 | type=DEBIT/C
+4428;2024-03-29;Compte courant Anthony (Wise);Transport / voyages;Ibc Diamond - Cash 4 HCM (GBP);-10.54;Wise GBP statement_2017-07-06_2026-11-09.csv | id=CARD-1348886858 | type=DEBIT/C
+4431;2024-03-28;Compte courant Anthony (Wise);Frais bancaires;Acb Atm Cn Ben Thanh TPHCM    01 (GBP);-0.82;Wise GBP statement_2017-07-06_2026-11-09.csv | id=FEE-CARD-1347196768 | type=DEB
+4433;2024-03-28;Compte courant Anthony (Wise);Frais bancaires;Acb Atm Cn Ben Thanh TPHCM    01 (GBP);-0.82;Wise GBP statement_2017-07-06_2026-11-09.csv | id=FEE-CARD-1347194788 | type=DEB
+4435;2024-03-28;Compte courant Anthony (Wise);Frais bancaires;Ruong Pub & Hub BT QUAN 1, HC (GBP);-0.15;Wise GBP statement_2017-07-06_2026-11-09.csv | id=FEE-CARD-1347183080 | type=DEB
+4437;2024-03-28;Compte courant Anthony (Wise);Frais bancaires;Cong Ty Cp Winmart HO CHI MINH (GBP);-0.08;Wise GBP statement_2017-07-06_2026-11-09.csv | id=FEE-CARD-1346616545 | type=DEB
+4439;2024-03-28;Compte courant Anthony (Wise);Frais bancaires;Hm Vietnam HA NOI (GBP);-0.27;Wise GBP statement_2017-07-06_2026-11-09.csv | id=FEE-CARD-1346524909 | type=DEB
+4441;2024-03-28;Compte courant Anthony (Wise);Frais bancaires;Lune Production 0311851250_OP (GBP);-0.92;Wise GBP statement_2017-07-06_2026-11-09.csv | id=FEE-CARD-1346443216 | type=DEB
+4430;2024-03-28;Compte courant Anthony (Wise);Transport / voyages;Acb Atm Cn Ben Thanh TPHCM    01 (GBP);-98.02;Wise GBP statement_2017-07-06_2026-11-09.csv | id=CARD-1347196768 | type=DEBIT/C
+4432;2024-03-28;Compte courant Anthony (Wise);Transport / voyages;Acb Atm Cn Ben Thanh TPHCM    01 (GBP);-98.02;Wise GBP statement_2017-07-06_2026-11-09.csv | id=CARD-1347194788 | type=DEBIT/C
+4434;2024-03-28;Compte courant Anthony (Wise);Transport / voyages;Ruong Pub & Hub BT QUAN 1, HC (GBP);-17.26;Wise GBP statement_2017-07-06_2026-11-09.csv | id=CARD-1347183080 | type=DEBIT/C
+4436;2024-03-28;Compte courant Anthony (Wise);Transport / voyages;Cong Ty Cp Winmart HO CHI MINH (GBP);-10.45;Wise GBP statement_2017-07-06_2026-11-09.csv | id=CARD-1346616545 | type=DEBIT/C
+4438;2024-03-28;Compte courant Anthony (Wise);Transport / voyages;Hm Vietnam HA NOI (GBP);-32.24;Wise GBP statement_2017-07-06_2026-11-09.csv | id=CARD-1346524909 | type=DEBIT/C
+4440;2024-03-28;Compte courant Anthony (Wise);Transport / voyages;Lune Production 0311851250_OP (GBP);-111.72;Wise GBP statement_2017-07-06_2026-11-09.csv | id=CARD-1346443216 | type=DEBIT/C
+4443;2024-03-27;Compte courant Anthony (Wise);Frais bancaires;Viet Thanh Silk HO CHI MINH (GBP);-0.90;Wise GBP statement_2017-07-06_2026-11-09.csv | id=FEE-CARD-1344834166 | type=DEB
+4445;2024-03-27;Compte courant Anthony (Wise);Frais bancaires;Hkd Thoi Trang My Lan QUAN 1 (GBP);-0.84;Wise GBP statement_2017-07-06_2026-11-09.csv | id=FEE-CARD-1344592258 | type=DEB
+4447;2024-03-27;Compte courant Anthony (Wise);Frais bancaires;Sai Gon Eco HO CHI MINH (GBP);-0.08;Wise GBP statement_2017-07-06_2026-11-09.csv | id=FEE-CARD-1344494012 | type=DEB
+4449;2024-03-27;Compte courant Anthony (Wise);Frais bancaires;Gia Khang HCM (GBP);-1.16;Wise GBP statement_2017-07-06_2026-11-09.csv | id=FEE-CARD-1344354709 | type=DEB
+4451;2024-03-27;Compte courant Anthony (Wise);Frais bancaires;Grab* A-676jnslwwj23 00 (GBP);-0.01;Wise GBP statement_2017-07-06_2026-11-09.csv | id=FEE-CARD-1344325397 | type=DEB
+4442;2024-03-27;Compte courant Anthony (Wise);Transport / voyages;Viet Thanh Silk HO CHI MINH (GBP);-108.73;Wise GBP statement_2017-07-06_2026-11-09.csv | id=CARD-1344834166 | type=DEBIT/C
+4444;2024-03-27;Compte courant Anthony (Wise);Transport / voyages;Hkd Thoi Trang My Lan QUAN 1 (GBP);-101.15;Wise GBP statement_2017-07-06_2026-11-09.csv | id=CARD-1344592258 | type=DEBIT/C
+4446;2024-03-27;Compte courant Anthony (Wise);Transport / voyages;Sai Gon Eco HO CHI MINH (GBP);-10.39;Wise GBP statement_2017-07-06_2026-11-09.csv | id=CARD-1344494012 | type=DEBIT/C
+4448;2024-03-27;Compte courant Anthony (Wise);Transport / voyages;Gia Khang HCM (GBP);-140.01;Wise GBP statement_2017-07-06_2026-11-09.csv | id=CARD-1344354709 | type=DEBIT/C
+4450;2024-03-27;Compte courant Anthony (Wise);Transport / voyages;Grab* A-676jnslwwj23 00 (GBP);-1.66;Wise GBP statement_2017-07-06_2026-11-09.csv | id=CARD-1344325397 | type=DEBIT/C
+4452;2024-03-27;Compte courant Anthony (Wise);Transport / voyages;Vexere 1900969681 (GBP);5.81;Wise GBP statement_2017-07-06_2026-11-09.csv | id=CARD-1344098857 | type=CREDIT/
+4453;2024-03-27;Compte courant Anthony (Wise);Transport / voyages;Vexere 1900969681 (GBP);-5.81;Wise GBP statement_2017-07-06_2026-11-09.csv | id=CARD-1344098857 | type=DEBIT/C
+4455;2024-03-26;Compte courant Anthony (Wise);Frais bancaires;Grab* A-67xesdfwwhsp 00 (GBP);-0.01;Wise GBP statement_2017-07-06_2026-11-09.csv | id=FEE-CARD-1342022845 | type=DEB
+4457;2024-03-26;Compte courant Anthony (Wise);Frais bancaires;Grab* A-67xesdfwwhsp 00 (GBP);-0.31;Wise GBP statement_2017-07-06_2026-11-09.csv | id=FEE-CARD-1341872792 | type=DEB
+4459;2024-03-26;Compte courant Anthony (Wise);Frais bancaires;Ddg13,Truong Son Street HO CHI MINH H (GBP);-0.82;Wise GBP statement_2017-07-06_2026-11-09.csv | id=FEE-CARD-1341868136 | type=DEB
+4461;2024-03-26;Compte courant Anthony (Wise);Frais bancaires;Ddg13,Truong Son Street HO CHI MINH H (GBP);-0.82;Wise GBP statement_2017-07-06_2026-11-09.csv | id=FEE-CARD-1341866463 | type=DEB
+4454;2024-03-26;Compte courant Anthony (Wise);Transport / voyages;Grab* A-67xesdfwwhsp 00 (GBP);-2.24;Wise GBP statement_2017-07-06_2026-11-09.csv | id=CARD-1342022845 | type=DEBIT/C
+4456;2024-03-26;Compte courant Anthony (Wise);Transport / voyages;Grab* A-67xesdfwwhsp 00 (GBP);-36.75;Wise GBP statement_2017-07-06_2026-11-09.csv | id=CARD-1341872792 | type=DEBIT/C
+4458;2024-03-26;Compte courant Anthony (Wise);Transport / voyages;Ddg13,Truong Son Street HO CHI MINH H (GBP);-97.99;Wise GBP statement_2017-07-06_2026-11-09.csv | id=CARD-1341868136 | type=DEBIT/C
+4460;2024-03-26;Compte courant Anthony (Wise);Transport / voyages;Ddg13,Truong Son Street HO CHI MINH H (GBP);-97.99;Wise GBP statement_2017-07-06_2026-11-09.csv | id=CARD-1341866463 | type=DEBIT/C
+4465;2024-03-25;Compte courant Anthony (Wise);Frais bancaires;Acv Da Nang Q.HAI CHAU DA (GBP);-0.04;Wise GBP statement_2017-07-06_2026-11-09.csv | id=FEE-CARD-1341669778 | type=DEB
+4467;2024-03-25;Compte courant Anthony (Wise);Frais bancaires;Mpos*Legend Q SON TRA (GBP);-0.12;Wise GBP statement_2017-07-06_2026-11-09.csv | id=FEE-CARD-1340500171 | type=DEB
+4469;2024-03-25;Compte courant Anthony (Wise);Frais bancaires;Giao Mart DA NANG (GBP);-0.35;Wise GBP statement_2017-07-06_2026-11-09.csv | id=FEE-CARD-1340255425 | type=DEB
+4471;2024-03-25;Compte courant Anthony (Wise);Frais bancaires;Mpos*Palazzo3 Q NGU HANH SO (GBP);-0.12;Wise GBP statement_2017-07-06_2026-11-09.csv | id=FEE-CARD-1340044438 | type=DEB
+4474;2024-03-25;Compte courant Anthony (Wise);Frais bancaires;Nghe Prana Villa QUANG NAM (GBP);-0.11;Wise GBP statement_2017-07-06_2026-11-09.csv | id=FEE-CARD-1339989079 | type=DEB
+4479;2024-03-25;Compte courant Anthony (Wise);Frais bancaires;Cam Nam Reverside Vnd QUANG NAM (GBP);-0.35;Wise GBP statement_2017-07-06_2026-11-09.csv | id=FEE-CARD-1339913643 | type=DEB
+4481;2024-03-25;Compte courant Anthony (Wise);Frais bancaires;Luu Niem Phung Hung-Vnd QUANG NAM (GBP);-0.16;Wise GBP statement_2017-07-06_2026-11-09.csv | id=FEE-CARD-1339819426 | type=DEB
+4462;2024-03-25;Compte courant Anthony (Wise);Transport / voyages;Grab 00 (GBP);0.04;Wise GBP statement_2017-07-06_2026-11-09.csv | id=CARD-1341755985 | type=CREDIT/
+4463;2024-03-25;Compte courant Anthony (Wise);Transport / voyages;Grab 00 (GBP);-0.04;Wise GBP statement_2017-07-06_2026-11-09.csv | id=CARD-1341755985 | type=DEBIT/C
+4464;2024-03-25;Compte courant Anthony (Wise);Transport / voyages;Acv Da Nang Q.HAI CHAU DA (GBP);-4.44;Wise GBP statement_2017-07-06_2026-11-09.csv | id=CARD-1341669778 | type=DEBIT/C
+4466;2024-03-25;Compte courant Anthony (Wise);Transport / voyages;Mpos*Legend Q SON TRA (GBP);-14.71;Wise GBP statement_2017-07-06_2026-11-09.csv | id=CARD-1340500171 | type=DEBIT/C
+4468;2024-03-25;Compte courant Anthony (Wise);Transport / voyages;Giao Mart DA NANG (GBP);-41.86;Wise GBP statement_2017-07-06_2026-11-09.csv | id=CARD-1340255425 | type=DEBIT/C
+4470;2024-03-25;Compte courant Anthony (Wise);Transport / voyages;Mpos*Palazzo3 Q NGU HANH SO (GBP);-15.15;Wise GBP statement_2017-07-06_2026-11-09.csv | id=CARD-1340044438 | type=DEBIT/C
+4472;2024-03-25;Compte courant Anthony (Wise);Transport / voyages;Cam Nam Reverside Vnd QUANG NAM (GBP);13.47;Wise GBP statement_2017-07-06_2026-11-09.csv | id=CARD-1339986976 | type=CREDIT/
+4473;2024-03-25;Compte courant Anthony (Wise);Transport / voyages;Nghe Prana Villa QUANG NAM (GBP);-13.30;Wise GBP statement_2017-07-06_2026-11-09.csv | id=CARD-1339989079 | type=DEBIT/C
+4475;2024-03-25;Compte courant Anthony (Wise);Transport / voyages;Cam Nam Reverside Vnd QUANG NAM (GBP);-13.47;Wise GBP statement_2017-07-06_2026-11-09.csv | id=CARD-1339986976 | type=DEBIT/C
+4476;2024-03-25;Compte courant Anthony (Wise);Transport / voyages;Cam Nam Reverside Vnd QUANG NAM (GBP);13.47;Wise GBP statement_2017-07-06_2026-11-09.csv | id=CARD-1339986212 | type=CREDIT/
+4477;2024-03-25;Compte courant Anthony (Wise);Transport / voyages;Cam Nam Reverside Vnd QUANG NAM (GBP);-13.47;Wise GBP statement_2017-07-06_2026-11-09.csv | id=CARD-1339986212 | type=DEBIT/C
+4478;2024-03-25;Compte courant Anthony (Wise);Transport / voyages;Cam Nam Reverside Vnd QUANG NAM (GBP);-42.65;Wise GBP statement_2017-07-06_2026-11-09.csv | id=CARD-1339913643 | type=DEBIT/C
+4480;2024-03-25;Compte courant Anthony (Wise);Transport / voyages;Luu Niem Phung Hung-Vnd QUANG NAM (GBP);-18.57;Wise GBP statement_2017-07-06_2026-11-09.csv | id=CARD-1339819426 | type=DEBIT/C
+4483;2024-03-24;Compte courant Anthony (Wise);Frais bancaires;Vnpay*Cosmoothies TP HOI AN (GBP);-0.09;Wise GBP statement_2017-07-06_2026-11-09.csv | id=FEE-CARD-1338567872 | type=DEB
+4485;2024-03-24;Compte courant Anthony (Wise);Frais bancaires;Mary Poppins 1 QUANG NAM (GBP);-0.27;Wise GBP statement_2017-07-06_2026-11-09.csv | id=FEE-CARD-1338468521 | type=DEB
+4487;2024-03-24;Compte courant Anthony (Wise);Frais bancaires;Cam Nam Reverside Vnd QUANG NAM (GBP);-0.27;Wise GBP statement_2017-07-06_2026-11-09.csv | id=FEE-CARD-1338260352 | type=DEB
+4491;2024-03-24;Compte courant Anthony (Wise);Frais bancaires;Grab* A-66qlv7ewwfok 00 (GBP);-0.01;Wise GBP statement_2017-07-06_2026-11-09.csv | id=FEE-CARD-1338214496 | type=DEB
+4493;2024-03-24;Compte courant Anthony (Wise);Frais bancaires;Serene Palace Hotel HUE (GBP);-0.36;Wise GBP statement_2017-07-06_2026-11-09.csv | id=FEE-CARD-1337979455 | type=DEB
+4482;2024-03-24;Compte courant Anthony (Wise);Transport / voyages;Vnpay*Cosmoothies TP HOI AN (GBP);-11.37;Wise GBP statement_2017-07-06_2026-11-09.csv | id=CARD-1338567872 | type=DEBIT/C
+4484;2024-03-24;Compte courant Anthony (Wise);Transport / voyages;Mary Poppins 1 QUANG NAM (GBP);-32.04;Wise GBP statement_2017-07-06_2026-11-09.csv | id=CARD-1338468521 | type=DEBIT/C
+4486;2024-03-24;Compte courant Anthony (Wise);Transport / voyages;Cam Nam Reverside Vnd QUANG NAM (GBP);-32.04;Wise GBP statement_2017-07-06_2026-11-09.csv | id=CARD-1338260352 | type=DEBIT/C
+4488;2024-03-24;Compte courant Anthony (Wise);Transport / voyages;Cam Nam Reverside Vnd QUANG NAM (GBP);32.31;Wise GBP statement_2017-07-06_2026-11-09.csv | id=CARD-1338259365 | type=CREDIT/
+4489;2024-03-24;Compte courant Anthony (Wise);Transport / voyages;Cam Nam Reverside Vnd QUANG NAM (GBP);-32.31;Wise GBP statement_2017-07-06_2026-11-09.csv | id=CARD-1338259365 | type=DEBIT/C
+4490;2024-03-24;Compte courant Anthony (Wise);Transport / voyages;Grab* A-66qlv7ewwfok 00 (GBP);-1.73;Wise GBP statement_2017-07-06_2026-11-09.csv | id=CARD-1338214496 | type=DEBIT/C
+4492;2024-03-24;Compte courant Anthony (Wise);Transport / voyages;Serene Palace Hotel HUE (GBP);-43.00;Wise GBP statement_2017-07-06_2026-11-09.csv | id=CARD-1337979455 | type=DEBIT/C
+4496;2024-03-23;Compte courant Anthony (Wise);Frais bancaires;Wcm_winmart 6284 Mai Thuc TT HUE (GBP);-0.01;Wise GBP statement_2017-07-06_2026-11-09.csv | id=FEE-CARD-1336574984 | type=DEB
+4499;2024-03-23;Compte courant Anthony (Wise);Frais bancaires;Maries THUA THIEN HU (GBP);-0.33;Wise GBP statement_2017-07-06_2026-11-09.csv | id=FEE-CARD-1336426760 | type=DEB
+4501;2024-03-23;Compte courant Anthony (Wise);Frais bancaires;Bidv HUE (GBP);-0.57;Wise GBP statement_2017-07-06_2026-11-09.csv | id=FEE-CARD-1335834007 | type=DEB
+4503;2024-03-23;Compte courant Anthony (Wise);Frais bancaires;Bidv HUE (GBP);-0.57;Wise GBP statement_2017-07-06_2026-11-09.csv | id=FEE-CARD-1335833072 | type=DEB
+4505;2024-03-23;Compte courant Anthony (Wise);Frais bancaires;Grab* A-66m6jdrwwgvx 00 (GBP);-0.01;Wise GBP statement_2017-07-06_2026-11-09.csv | id=FEE-CARD-1335804750 | type=DEB
+4509;2024-03-23;Compte courant Anthony (Wise);Frais bancaires;Grab* A-66lgr2iwwe34 00 (GBP);-0.01;Wise GBP statement_2017-07-06_2026-11-09.csv | id=FEE-CARD-1335600985 | type=DEB
+4512;2024-03-23;Compte courant Anthony (Wise);Frais bancaires;Xuan Duc QUANG BINH (GBP);-0.48;Wise GBP statement_2017-07-06_2026-11-09.csv | id=FEE-CARD-1335346258 | type=DEB
+4514;2024-03-23;Compte courant Anthony (Wise);Frais bancaires;Grab* A-66kqm6rgwf4k 00 (GBP);-0.01;Wise GBP statement_2017-07-06_2026-11-09.csv | id=FEE-CARD-1335344674 | type=DEB
+4494;2024-03-23;Compte courant Anthony (Wise);Transport / voyages;Grab* A-66nbe4igwf8s 00 (GBP);1.58;Wise GBP statement_2017-07-06_2026-11-09.csv | id=CARD-1336560996 | type=CREDIT/
+4495;2024-03-23;Compte courant Anthony (Wise);Transport / voyages;Wcm_winmart 6284 Mai Thuc TT HUE (GBP);-2.21;Wise GBP statement_2017-07-06_2026-11-09.csv | id=CARD-1336574984 | type=DEBIT/C
+4497;2024-03-23;Compte courant Anthony (Wise);Transport / voyages;Grab* A-66nbe4igwf8s 00 (GBP);-1.58;Wise GBP statement_2017-07-06_2026-11-09.csv | id=CARD-1336560996 | type=DEBIT/C
+4498;2024-03-23;Compte courant Anthony (Wise);Transport / voyages;Maries THUA THIEN HU (GBP);-39.57;Wise GBP statement_2017-07-06_2026-11-09.csv | id=CARD-1336426760 | type=DEBIT/C
+4500;2024-03-23;Compte courant Anthony (Wise);Transport / voyages;Bidv HUE (GBP);-68.64;Wise GBP statement_2017-07-06_2026-11-09.csv | id=CARD-1335834007 | type=DEBIT/C
+4502;2024-03-23;Compte courant Anthony (Wise);Transport / voyages;Bidv HUE (GBP);-68.64;Wise GBP statement_2017-07-06_2026-11-09.csv | id=CARD-1335833072 | type=DEBIT/C
+4504;2024-03-23;Compte courant Anthony (Wise);Transport / voyages;Grab* A-66m6jdrwwgvx 00 (GBP);-1.35;Wise GBP statement_2017-07-06_2026-11-09.csv | id=CARD-1335804750 | type=DEBIT/C
+4506;2024-03-23;Compte courant Anthony (Wise);Transport / voyages;Grab* A-66lpkuagwgke 00 (GBP);1.10;Wise GBP statement_2017-07-06_2026-11-09.csv | id=CARD-1335681562 | type=CREDIT/
+4507;2024-03-23;Compte courant Anthony (Wise);Transport / voyages;Grab* A-66lpkuagwgke 00 (GBP);-1.10;Wise GBP statement_2017-07-06_2026-11-09.csv | id=CARD-1335681562 | type=DEBIT/C
+4508;2024-03-23;Compte courant Anthony (Wise);Transport / voyages;Grab* A-66lgr2iwwe34 00 (GBP);-1.47;Wise GBP statement_2017-07-06_2026-11-09.csv | id=CARD-1335600985 | type=DEBIT/C
+4510;2024-03-23;Compte courant Anthony (Wise);Transport / voyages;Grab* A-66eaehdgwhb5 00 (GBP);1.24;Wise GBP statement_2017-07-06_2026-11-09.csv | id=CARD-1331464499 | type=CREDIT/
+4511;2024-03-23;Compte courant Anthony (Wise);Transport / voyages;Xuan Duc QUANG BINH (GBP);-58.51;Wise GBP statement_2017-07-06_2026-11-09.csv | id=CARD-1335346258 | type=DEBIT/C
+4513;2024-03-23;Compte courant Anthony (Wise);Transport / voyages;Grab* A-66kqm6rgwf4k 00 (GBP);-1.86;Wise GBP statement_2017-07-06_2026-11-09.csv | id=CARD-1335344674 | type=DEBIT/C
+4516;2024-03-21;Compte courant Anthony (Wise);Frais bancaires;Grab* A-66eaehdgwhb5 00 (GBP);-0.03;Wise GBP statement_2017-07-06_2026-11-09.csv | id=FEE-CARD-1331464499 | type=DEB
+4518;2024-03-21;Compte courant Anthony (Wise);Frais bancaires;Grab* A-66ewssawwega 00 (GBP);-0.04;Wise GBP statement_2017-07-06_2026-11-09.csv | id=FEE-CARD-1331314043 | type=DEB
+4520;2024-03-21;Compte courant Anthony (Wise);Frais bancaires;Grab* A-66daw5tgwgh9 00 (GBP);-0.01;Wise GBP statement_2017-07-06_2026-11-09.csv | id=FEE-CARD-1331101512 | type=DEB
+4515;2024-03-21;Compte courant Anthony (Wise);Transport / voyages;Grab* A-66eaehdgwhb5 00 (GBP);-4.18;Wise GBP statement_2017-07-06_2026-11-09.csv | id=CARD-1331464499 | type=DEBIT/C
+4517;2024-03-21;Compte courant Anthony (Wise);Transport / voyages;Grab* A-66ewssawwega 00 (GBP);-4.64;Wise GBP statement_2017-07-06_2026-11-09.csv | id=CARD-1331314043 | type=DEBIT/C
+4519;2024-03-21;Compte courant Anthony (Wise);Transport / voyages;Grab* A-66daw5tgwgh9 00 (GBP);-1.89;Wise GBP statement_2017-07-06_2026-11-09.csv | id=CARD-1331101512 | type=DEBIT/C
+4522;2024-03-20;Compte courant Anthony (Wise);Frais bancaires;San Hotel HN (GBP);-0.36;Wise GBP statement_2017-07-06_2026-11-09.csv | id=FEE-CARD-1329918524 | type=DEB
+4524;2024-03-20;Compte courant Anthony (Wise);Frais bancaires;Cang Tau Qt Tuan Chau, Tp QUANG NINH (GBP);-0.81;Wise GBP statement_2017-07-06_2026-11-09.csv | id=FEE-CARD-1329026209 | type=DEB
+4521;2024-03-20;Compte courant Anthony (Wise);Transport / voyages;San Hotel HN (GBP);-43.51;Wise GBP statement_2017-07-06_2026-11-09.csv | id=CARD-1329918524 | type=DEBIT/C
+4523;2024-03-20;Compte courant Anthony (Wise);Transport / voyages;Cang Tau Qt Tuan Chau, Tp QUANG NINH (GBP);-97.60;Wise GBP statement_2017-07-06_2026-11-09.csv | id=CARD-1329026209 | type=DEBIT/C
+4526;2024-03-19;Compte courant Anthony (Wise);Frais bancaires;Getyourguide Deutschla Berlin (GBP);-0.86;Wise GBP statement_2017-07-06_2026-11-09.csv | id=FEE-CARD-1327563226 | type=DEB
+4528;2024-03-19;Compte courant Anthony (Wise);Frais bancaires;Pvst-Usapa Hotel LAO CAI (GBP);-0.04;Wise GBP statement_2017-07-06_2026-11-09.csv | id=FEE-CARD-1327338595 | type=DEB
+4530;2024-03-19;Compte courant Anthony (Wise);Frais bancaires;Nomadtrails LAOCAI (GBP);-0.49;Wise GBP statement_2017-07-06_2026-11-09.csv | id=FEE-CARD-1326770071 | type=DEB
+4525;2024-03-19;Compte courant Anthony (Wise);Transport / voyages;Getyourguide Deutschla Berlin (GBP);-103.16;Wise GBP statement_2017-07-06_2026-11-09.csv | id=CARD-1327563226 | type=DEBIT/C
+4527;2024-03-19;Compte courant Anthony (Wise);Transport / voyages;Pvst-Usapa Hotel LAO CAI (GBP);-5.35;Wise GBP statement_2017-07-06_2026-11-09.csv | id=CARD-1327338595 | type=DEBIT/C
+4529;2024-03-19;Compte courant Anthony (Wise);Transport / voyages;Nomadtrails LAOCAI (GBP);-58.99;Wise GBP statement_2017-07-06_2026-11-09.csv | id=CARD-1326770071 | type=DEBIT/C
+4532;2024-03-18;Compte courant Anthony (Wise);Frais bancaires;Hkd Max Coffee HANOI (GBP);-0.07;Wise GBP statement_2017-07-06_2026-11-09.csv | id=FEE-CARD-1325208769 | type=DEB
+4531;2024-03-18;Compte courant Anthony (Wise);Transport / voyages;Hkd Max Coffee HANOI (GBP);-8.58;Wise GBP statement_2017-07-06_2026-11-09.csv | id=CARD-1325208769 | type=DEBIT/C
+4533;2024-03-17;Compte courant Anthony (Wise);Alimentation / restauration;Hsbl/3 Le Thai To HANOI (GBP);-58.01;Wise GBP statement_2017-07-06_2026-11-09.csv | id=CARD-1323117964 | type=DEBIT/C
+4534;2024-03-17;Compte courant Anthony (Wise);Frais bancaires;Hsbl/3 Le Thai To HANOI (GBP);-0.48;Wise GBP statement_2017-07-06_2026-11-09.csv | id=FEE-CARD-1323117964 | type=DEB
+4536;2024-03-17;Compte courant Anthony (Wise);Frais bancaires;Pshpl +6597297491 (GBP);-0.03;Wise GBP statement_2017-07-06_2026-11-09.csv | id=FEE-CARD-1322685952 | type=DEB
+4538;2024-03-17;Compte courant Anthony (Wise);Frais bancaires;Shang Hai Xing Ba Ke K SH (GBP);-0.07;Wise GBP statement_2017-07-06_2026-11-09.csv | id=FEE-CARD-1322627637 | type=DEB
+4535;2024-03-17;Compte courant Anthony (Wise);Transport / voyages;Pshpl +6597297491 (GBP);-5.89;Wise GBP statement_2017-07-06_2026-11-09.csv | id=CARD-1322685952 | type=DEBIT/C
+4537;2024-03-17;Compte courant Anthony (Wise);Transport / voyages;Shang Hai Xing Ba Ke K SH (GBP);-7.86;Wise GBP statement_2017-07-06_2026-11-09.csv | id=CARD-1322627637 | type=DEBIT/C
+4824;2024-03-16;Compte courant Anthony (Wise);Achats;Amazon Media Eu PARIS (EUR);-12.99;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-1321005040 | type=DEBIT/C
+4822;2024-03-16;Compte courant Anthony (Wise);Frais bancaires;Wise Charges for: BALANCE-1853432076 (EUR);-2.83;Wise EUR statement_2017-07-06_2026-11-09.csv | id=FEE-BALANCE-1853432076 | type=
+4825;2024-03-16;Compte courant Anthony (Wise);Transport / voyages;Paypal *Uberpayment 35314369001 (EUR);-63.27;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-1320732035 | type=DEBIT/C
+4823;2024-03-16;Compte courant Anthony (Wise);Virements internes;Argent reçu de PALAIRET OU PALAIRET-FERREIRA avec la référence Vacances/NOT PROVIDED (EUR);1000.00;Wise EUR statement_2017-07-06_2026-11-09.csv | id=TRANSFER-1001670917 | type=CRE
+4826;2024-03-15;Compte courant Anthony (Wise);Transport / voyages;Paypal *Uberpayment 35314369001 (EUR);-30.09;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-1320106633 | type=DEBIT/C
+4828;2024-03-11;Compte courant Anthony (Wise);Achats;Amazon Payments PARIS (EUR);-11.90;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-1310331621 | type=DEBIT/C
+4829;2024-03-11;Compte courant Anthony (Wise);Achats;Amazon Payments PARIS (EUR);-5.59;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-1310039740 | type=DEBIT/C
+4827;2024-03-11;Compte courant Anthony (Wise);Autre;Lemedecin.fr +33140609620 (EUR);-35.00;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-1311190656 | type=DEBIT/C
+4830;2024-03-09;Compte courant Anthony (Wise);Achats;Amazon Payments PARIS (EUR);-34.45;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-1305948240 | type=DEBIT/C
+4540;2024-03-09;Compte courant Anthony (Wise);Frais bancaires;.op*Vietnam Nomad Trail 02439366668 (GBP);-0.08;Wise GBP statement_2017-07-06_2026-11-09.csv | id=FEE-CARD-1305982384 | type=DEB
+4539;2024-03-09;Compte courant Anthony (Wise);Transport / voyages;.op*Vietnam Nomad Trail 02439366668 (GBP);-9.88;Wise GBP statement_2017-07-06_2026-11-09.csv | id=CARD-1305982384 | type=DEBIT/C
+4831;2024-03-04;Compte courant Anthony (Wise);Autre;Remises (EUR);0.55;Wise EUR statement_2017-07-06_2026-11-09.csv | id=BALANCE_CASHBACK-37ebeddb-88c9
+4541;2024-03-04;Compte courant Anthony (Wise);Transport / voyages;Remises (GBP);10.58;Wise GBP statement_2017-07-06_2026-11-09.csv | id=BALANCE_CASHBACK-37ebf2cc-55b8
+4832;2024-03-03;Compte courant Anthony (Wise);Achats;Amzn Mktp Fr amazon.fr (EUR);-27.99;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-1292856552 | type=DEBIT/C
+4543;2024-03-02;Compte courant Anthony (Wise);Frais bancaires;Wise Charges for: BALANCE-1811459163 (GBP);-2.66;Wise GBP statement_2017-07-06_2026-11-09.csv | id=FEE-BALANCE-1811459163 | type=
+4833;2024-02-27;Compte courant Anthony (Wise);Autre;Hanoi Ca Phe LYON (EUR);-66.10;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-1282939921 | type=DEBIT/C
+4834;2024-02-25;Compte courant Anthony (Wise);Achats;Amzn Mktp Fr amazon.fr (EUR);-20.39;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-1278211124 | type=DEBIT/C
+4835;2024-02-24;Compte courant Anthony (Wise);Autre;Amz Digital Fra CLICHY (EUR);-2.99;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-1276476221 | type=DEBIT/C
+4837;2024-02-21;Compte courant Anthony (Wise);Achats;Danjoux & Co JONAGE (EUR);-3.20;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-1268693869 | type=DEBIT/C
+4836;2024-02-21;Compte courant Anthony (Wise);Autre;Routin LA MOTTE SERV (EUR);-32.50;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-1269732793 | type=DEBIT/C
+4838;2024-02-20;Compte courant Anthony (Wise);Autre;Intermarche VILLETTE D'AN (EUR);-11.77;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-1267120571 | type=DEBIT/C
+4839;2024-02-19;Compte courant Anthony (Wise);Achats;Amazon.fr amazon.fr (EUR);-16.10;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-1266166741 | type=DEBIT/C
+4840;2024-02-19;Compte courant Anthony (Wise);Autre;Merest MEYZIEU (EUR);-6.00;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-1265117824 | type=DEBIT/C
+4841;2024-02-16;Compte courant Anthony (Wise);Achats;Danjoux & Co JONAGE (EUR);-21.30;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-1258807999 | type=DEBIT/C
+4842;2024-02-11;Compte courant Anthony (Wise);Autre;Amz Digital Fra CLICHY (EUR);-4.99;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-1248900517 | type=DEBIT/C
+4843;2024-02-06;Compte courant Anthony (Wise);Virements internes;Argent reçu de PALAIRET OU PALAIRET-FERREIRA avec la référence /NOT PROVIDED (EUR);500.00;Wise EUR statement_2017-07-06_2026-11-09.csv | id=TRANSFER-957976703 | type=CRED
+4844;2024-02-05;Compte courant Anthony (Wise);Alimentation / restauration;Carrefourmarket MEYZIEU (EUR);-9.17;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-1235722454 | type=DEBIT/C
+4845;2024-02-02;Compte courant Anthony (Wise);Alimentation / restauration;Carrefourmarket MEYZIEU (EUR);-35.31;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-1229220117 | type=DEBIT/C
+4846;2024-02-02;Compte courant Anthony (Wise);Autre;Remises (EUR);0.52;Wise EUR statement_2017-07-06_2026-11-09.csv | id=BALANCE_CASHBACK-35915971-b1ad
+4544;2024-02-02;Compte courant Anthony (Wise);Transport / voyages;Remises (GBP);11.28;Wise GBP statement_2017-07-06_2026-11-09.csv | id=BALANCE_CASHBACK-35917b59-2f8b
+4847;2024-02-01;Compte courant Anthony (Wise);Autre;Merest MEYZIEU (EUR);-15.90;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-1227505957 | type=DEBIT/C
+4848;2024-01-31;Compte courant Anthony (Wise);Achats;Danjoux & Co JONAGE (EUR);-6.40;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-1225003696 | type=DEBIT/C
+4849;2024-01-30;Compte courant Anthony (Wise);Autre;Esat J Chavent LYON (EUR);-15.40;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-1223413474 | type=DEBIT/C
+4850;2024-01-26;Compte courant Anthony (Wise);Autre;Le Petit 6eme MEYZIEU (EUR);-19.70;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-1215586656 | type=DEBIT/C
+4851;2024-01-25;Compte courant Anthony (Wise);Achats;Danjoux & Co JONAGE (EUR);-14.30;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-1213412263 | type=DEBIT/C
+4852;2024-01-23;Compte courant Anthony (Wise);Autre;Au Fut Et A Mesure VIENNE (EUR);-100.00;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-1210389335 | type=DEBIT/C
+4853;2024-01-20;Compte courant Anthony (Wise);Travaux - Residence secondaire St Jacques des Arrets;Adeo*Leroy Merlin VOURLES (EUR);-212.84;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-1203929972 | type=DEBIT/C
+4854;2024-01-17;Compte courant Anthony (Wise);Alimentation / restauration;Monoprix OULLINS (EUR);-10.90;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-1198643162 | type=DEBIT/C
+4855;2024-01-17;Compte courant Anthony (Wise);Autre;Verrelli MEYZIEU (EUR);-20.45;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-1198049771 | type=DEBIT/C
+4856;2024-01-16;Compte courant Anthony (Wise);Autre;Le Petit 6eme MEYZIEU (EUR);-25.30;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-1196198458 | type=DEBIT/C
+4857;2024-01-15;Compte courant Anthony (Wise);Achats;Danjoux & Co JONAGE (EUR);-16.70;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-1194275966 | type=DEBIT/C
+4858;2024-01-14;Compte courant Anthony (Wise);Autre;Burger King PIERRE BEN (EUR);-20.40;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-1192443303 | type=DEBIT/C
+4859;2024-01-13;Compte courant Anthony (Wise);Achats;Amzn Mktp Fr amazon.fr (EUR);-33.99;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-1190040224 | type=DEBIT/C
+4860;2024-01-12;Compte courant Anthony (Wise);Achats;Amzn Mktp Fr amazon.fr (EUR);-30.03;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-1189370890 | type=DEBIT/C
+4863;2024-01-10;Compte courant Anthony (Wise);Achats;Danjoux & Co JONAGE (EUR);-6.40;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-1183821091 | type=DEBIT/C
+4861;2024-01-10;Compte courant Anthony (Wise);Autre;Oullins Tandoori OULLINS (EUR);-31.50;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-1185000238 | type=DEBIT/C
+4862;2024-01-10;Compte courant Anthony (Wise);Autre;Esat J Chavent LYON (EUR);-12.80;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-1184135974 | type=DEBIT/C
+4864;2024-01-09;Compte courant Anthony (Wise);Autre;Panif 4 SAINT-QUENTIN (EUR);-26.15;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-1181762780 | type=DEBIT/C
+4865;2024-01-07;Compte courant Anthony (Wise);Virements internes;Argent reçu de PALAIRET OU PALAIRET-FERREIRA avec la référence /NOT PROVIDED (EUR);400.00;Wise EUR statement_2017-07-06_2026-11-09.csv | id=TRANSFER-925016129 | type=CRED
+4866;2024-01-04;Compte courant Anthony (Wise);Autre;Remises (EUR);0.27;Wise EUR statement_2017-07-06_2026-11-09.csv | id=BALANCE_CASHBACK-333fd8b2-16d4
+4545;2024-01-04;Compte courant Anthony (Wise);Transport / voyages;Remises (GBP);11.30;Wise GBP statement_2017-07-06_2026-11-09.csv | id=BALANCE_CASHBACK-333fc16a-dd22
+4867;2023-12-30;Compte courant Anthony (Wise);Autre;Devred 065 NANCY (EUR);-39.99;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-1161880159 | type=DEBIT/C
+4868;2023-12-30;Compte courant Anthony (Wise);Autre;Hrc31802paul3 GEVREY-CHA (EUR);-12.20;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-1161076440 | type=DEBIT/C
+4869;2023-12-29;Compte courant Anthony (Wise);Achats;Amzn Mktp Fr amazon.fr (EUR);-15.99;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-1160369351 | type=DEBIT/C
+4546;2023-12-22;Compte courant Anthony (Wise);Achats;Amazon.co.uk Amazon.co LUXEMBOURG (GBP);-33.00;Wise GBP statement_2017-07-06_2026-11-09.csv | id=CARD-1144751121 | type=DEBIT/C
+4870;2023-12-16;Compte courant Anthony (Wise);Virements internes;Argent reçu de PALAIRET OU PALAIRET-FERREIRA avec la référence /NOT PROVIDED (EUR);400.00;Wise EUR statement_2017-07-06_2026-11-09.csv | id=TRANSFER-902338606 | type=CRED
+4547;2023-12-05;Compte courant Anthony (Wise);Transport / voyages;Remises (GBP);10.94;Wise GBP statement_2017-07-06_2026-11-09.csv | id=BALANCE_CASHBACK-30d22e21-ff33
+4548;2023-11-02;Compte courant Anthony (Wise);Transport / voyages;Remises (GBP);10.64;Wise GBP statement_2017-07-06_2026-11-09.csv | id=BALANCE_CASHBACK-2e2fc815-750d
+4549;2023-10-03;Compte courant Anthony (Wise);Transport / voyages;Remises (GBP);10.28;Wise GBP statement_2017-07-06_2026-11-09.csv | id=BALANCE_CASHBACK-2bbf82f6-665d
+4550;2023-09-04;Compte courant Anthony (Wise);Transport / voyages;Remises (GBP);10.60;Wise GBP statement_2017-07-06_2026-11-09.csv | id=BALANCE_CASHBACK-294606df-7425
+4551;2023-08-03;Compte courant Anthony (Wise);Transport / voyages;Remises (GBP);10.60;Wise GBP statement_2017-07-06_2026-11-09.csv | id=BALANCE_CASHBACK-26d739c6-5d4a
+4552;2023-07-11;Compte courant Anthony (Wise);Transport / voyages;Remises (GBP);10.25;Wise GBP statement_2017-07-06_2026-11-09.csv | id=BALANCE_CASHBACK-24aaf5ee-ae43
+4553;2023-06-05;Compte courant Anthony (Wise);Transport / voyages;Remises (GBP);10.58;Wise GBP statement_2017-07-06_2026-11-09.csv | id=BALANCE_CASHBACK-21ede5d5-95c5
+4555;2023-05-07;Compte courant Anthony (Wise);Frais bancaires;Paypal *Paiement 4x 0187153625 (GBP);-0.07;Wise GBP statement_2017-07-06_2026-11-09.csv | id=FEE-CARD-708403922 | type=DEBI
+4554;2023-05-07;Compte courant Anthony (Wise);Transport / voyages;Paypal *Paiement 4x 0187153625 (GBP);-15.92;Wise GBP statement_2017-07-06_2026-11-09.csv | id=CARD-708403922 | type=DEBIT/CA
+4558;2023-05-03;Compte courant Anthony (Wise);Frais bancaires;Cofidis VILLENEUVE D (GBP);-0.13;Wise GBP statement_2017-07-06_2026-11-09.csv | id=FEE-CARD-702088157 | type=DEBI
+4557;2023-05-03;Compte courant Anthony (Wise);Prêt;Cofidis VILLENEUVE D (GBP);-31.12;Wise GBP statement_2017-07-06_2026-11-09.csv | id=CARD-702088157 | type=DEBIT/CA
+4556;2023-05-03;Compte courant Anthony (Wise);Transport / voyages;Remises (GBP);10.34;Wise GBP statement_2017-07-06_2026-11-09.csv | id=BALANCE_CASHBACK-1f815354-fee6
+4560;2023-05-02;Compte courant Anthony (Wise);Frais bancaires;Apple.com/bill 0805540003 (GBP);-0.07;Wise GBP statement_2017-07-06_2026-11-09.csv | id=FEE-CARD-700840604 | type=DEBI
+4559;2023-05-02;Compte courant Anthony (Wise);Transport / voyages;Apple.com/bill 0805540003 (GBP);-17.58;Wise GBP statement_2017-07-06_2026-11-09.csv | id=CARD-700840604 | type=DEBIT/CA
+4562;2023-04-08;Compte courant Anthony (Wise);Frais bancaires;Paypal *Paiement 4x 0187153625 (GBP);-0.07;Wise GBP statement_2017-07-06_2026-11-09.csv | id=FEE-CARD-667096415 | type=DEBI
+4561;2023-04-08;Compte courant Anthony (Wise);Transport / voyages;Paypal *Paiement 4x 0187153625 (GBP);-16.02;Wise GBP statement_2017-07-06_2026-11-09.csv | id=CARD-667096415 | type=DEBIT/CA
+4564;2023-04-06;Compte courant Anthony (Wise);Frais bancaires;Cofidis VILLENEUVE D (GBP);-0.13;Wise GBP statement_2017-07-06_2026-11-09.csv | id=FEE-CARD-663795147 | type=DEBI
+4563;2023-04-06;Compte courant Anthony (Wise);Prêt;Cofidis VILLENEUVE D (GBP);-30.77;Wise GBP statement_2017-07-06_2026-11-09.csv | id=CARD-663795147 | type=DEBIT/CA
+4871;2023-04-06;Compte courant Anthony (Wise);Prêt;Cofidis VILLENEUVE D (EUR);-0.09;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-663795147 | type=DEBIT/CA
+4872;2023-04-05;Compte courant Anthony (Wise);Autre;Paypal *Cdiscount 35314369001 (EUR);-19.89;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-663412959 | type=DEBIT/CA
+4873;2023-04-04;Compte courant Anthony (Wise);Autre;Remises (EUR);0.13;Wise EUR statement_2017-07-06_2026-11-09.csv | id=BALANCE_CASHBACK-1d1d0fa0-e232
+4565;2023-04-04;Compte courant Anthony (Wise);Transport / voyages;Remises (GBP);10.18;Wise GBP statement_2017-07-06_2026-11-09.csv | id=BALANCE_CASHBACK-1d1d08e7-d1e0
+4874;2023-04-02;Compte courant Anthony (Wise);Autre;Apple.com/bill ITUNES.COM (EUR);-19.99;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-658567360 | type=DEBIT/CA
+4875;2023-04-01;Compte courant Anthony (Wise);Autre;Delicia Do Brasi AUBAGNE (EUR);-70.10;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-657256783 | type=DEBIT/CA
+4876;2023-03-29;Compte courant Anthony (Wise);Autre;Pizza Mamamia LYON (EUR);-23.86;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-653218442 | type=DEBIT/CA
+4878;2023-03-25;Compte courant Anthony (Wise);Autre;Brasserie Des SENNECEY L (EUR);-6.00;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-647945262 | type=DEBIT/CA
+4881;2023-03-25;Compte courant Anthony (Wise);Autre;Voisin OULLINS (EUR);-17.00;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-647785311 | type=DEBIT/CA
+4877;2023-03-25;Compte courant Anthony (Wise);Transport / voyages;Aprr Nfc ST APOLLINAIR (EUR);-8.90;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-648381803 | type=DEBIT/CA
+4879;2023-03-25;Compte courant Anthony (Wise);Transport / voyages;Aprr ST APOLLINAIR (EUR);-2.30;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-647908158 | type=DEBIT/CA
+4880;2023-03-25;Compte courant Anthony (Wise);Transport / voyages;Aprr ST APOLLINAIR (EUR);-6.50;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-647848718 | type=DEBIT/CA
+4882;2023-03-23;Compte courant Anthony (Wise);Autre;Ninkasi Gerland LYON 7 (EUR);-26.75;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-645277375 | type=DEBIT/CA
+4883;2023-03-21;Compte courant Anthony (Wise);Autre;Mcdo Bhest Sc SOLAIZE (EUR);-19.20;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-642508770 | type=DEBIT/CA
+4336;2023-03-19;Compte courant Anthony (Wise);Frais bancaires;Wise Charges for: BALANCE-916958913 (MAD);-7.98;Wise MAD statement_2017-07-06_2026-11-09.csv | id=FEE-BALANCE-916958913 | type=D
+4885;2023-03-15;Compte courant Anthony (Wise);Autre;Mcdo Bhest Sc SOLAIZE (EUR);-10.85;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-634424326 | type=DEBIT/CA
+4886;2023-03-09;Compte courant Anthony (Wise);Autre;Paypal *Rakutentveu Mou 35314369001 (EUR);-4.99;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-626993878 | type=DEBIT/CA
+4887;2023-03-09;Compte courant Anthony (Wise);Autre;Paypal *Paiement 4x 0187153625 (EUR);-18.25;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-626761338 | type=DEBIT/CA
+4338;2023-03-09;Compte courant Anthony (Wise);Transport / voyages;Yz Event Marrakech MARRAKECH (MAD);-62.05;Wise MAD statement_2017-07-06_2026-11-09.csv | id=CARD-627256725 | type=DEBIT/CA
+4339;2023-03-09;Compte courant Anthony (Wise);Transport / voyages;Cafe Des Epices         > MARRAKECH   > (MAD);-31.50;Wise MAD statement_2017-07-06_2026-11-09.csv | id=CARD-626932929 | type=DEBIT/CA
+4340;2023-03-08;Compte courant Anthony (Wise);Transport / voyages;The White Camel MARRAKECH (MAD);-265.00;Wise MAD statement_2017-07-06_2026-11-09.csv | id=CARD-625925674 | type=DEBIT/CA
+4341;2023-03-07;Compte courant Anthony (Wise);Transport / voyages;The White Camel1 MARRAKECH (MAD);-155.00;Wise MAD statement_2017-07-06_2026-11-09.csv | id=CARD-624706339 | type=DEBIT/CA
+4888;2023-03-06;Compte courant Anthony (Wise);Prêt;Cofidis VILLENEUVE D (EUR);-35.26;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-622303120 | type=DEBIT/CA
+4342;2023-03-06;Compte courant Anthony (Wise);Transport / voyages;Dar Moukawil Ke MARRAKECH (MAD);-435.00;Wise MAD statement_2017-07-06_2026-11-09.csv | id=CARD-622845920 | type=DEBIT/CA
+4343;2023-03-06;Compte courant Anthony (Wise);Transport / voyages;Av Abdelkrim Khattab AV ABDELKRIM (MAD);-137.50;Wise MAD statement_2017-07-06_2026-11-09.csv | id=CARD-622597549 | type=DEBIT/CA
+4344;2023-03-05;Compte courant Anthony (Wise);Transport / voyages;Getyourguide Deutschla Berlin (MAD);-287.00;Wise MAD statement_2017-07-06_2026-11-09.csv | id=CARD-622036900 | type=DEBIT/CA
+4345;2023-03-05;Compte courant Anthony (Wise);Transport / voyages;Jardin Majorelle Boutiqu MARRAKECH (MAD);-180.00;Wise MAD statement_2017-07-06_2026-11-09.csv | id=CARD-621790152 | type=DEBIT/CA
+4347;2023-03-04;Compte courant Anthony (Wise);Transport / voyages;Jardin Majorelle E-Com MARRAKECH (MAD);-300.00;Wise MAD statement_2017-07-06_2026-11-09.csv | id=CARD-620859048 | type=DEBIT/CA
+4567;2023-03-03;Compte courant Anthony (Wise);Frais bancaires;Wise Charges for: BALANCE-888473352 (GBP);-6.32;Wise GBP statement_2017-07-06_2026-11-09.csv | id=FEE-BALANCE-888473352 | type=D
+4889;2023-03-02;Compte courant Anthony (Wise);Autre;Remises (EUR);0.14;Wise EUR statement_2017-07-06_2026-11-09.csv | id=BALANCE_CASHBACK-1a8768b0-96b3
+4568;2023-03-02;Compte courant Anthony (Wise);Transport / voyages;Remises (GBP);8.94;Wise GBP statement_2017-07-06_2026-11-09.csv | id=BALANCE_CASHBACK-1a877ed3-4e0f
+4890;2023-03-01;Compte courant Anthony (Wise);Autre;Mcdo Bhest Sc SOLAIZE (EUR);-14.70;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-616095268 | type=DEBIT/CA
+4891;2023-02-22;Compte courant Anthony (Wise);Autre;Kfc IRIGNY (EUR);-13.80;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-607139169 | type=DEBIT/CA
+4892;2023-02-15;Compte courant Anthony (Wise);Autre;Cnak TARBES (EUR);-13.95;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-598141163 | type=DEBIT/CA
+4893;2023-02-14;Compte courant Anthony (Wise);Achats;Amazon Eu Sar PARIS (EUR);-65.89;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-597149502 | type=DEBIT/CA
+4894;2023-02-12;Compte courant Anthony (Wise);Alimentation / restauration;Carrefour Exp BIARRITZ (EUR);-2.67;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-594628796 | type=DEBIT/CA
+4895;2023-02-10;Compte courant Anthony (Wise);Autre;Alvima Boulange OULLINS (EUR);-11.20;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-591850883 | type=DEBIT/CA
+4896;2023-02-08;Compte courant Anthony (Wise);Autre;La Petite Cav OULLINS (EUR);-14.00;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-590010617 | type=DEBIT/CA
+4897;2023-02-07;Compte courant Anthony (Wise);Autre;Paypal *Paiement 4x 0187153625 (EUR);-18.25;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-588275137 | type=DEBIT/CA
+4898;2023-02-03;Compte courant Anthony (Wise);Prêt;Cofidis VILLENEUVE D (EUR);19.91;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-578204068 | type=CREDIT/C
+4569;2023-02-03;Compte courant Anthony (Wise);Transport / voyages;Remises (GBP);6.74;Wise GBP statement_2017-07-06_2026-11-09.csv | id=BALANCE_CASHBACK-185b0d46-a67b
+4899;2023-02-02;Compte courant Anthony (Wise);Virements internes;Argent reçu de LYFPAY avec la référence LYF 121643486 31/01/LYF 121643486 31/01 (EUR);10.50;Wise EUR statement_2017-07-06_2026-11-09.csv | id=TRANSFER-599837274 | type=CRED
+4900;2023-02-01;Compte courant Anthony (Wise);Autre;Enjoy Tacos pierre benite (EUR);-17.29;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-581139097 | type=DEBIT/CA
+4901;2023-01-31;Compte courant Anthony (Wise);Autre;Lomou LYON (EUR);-15.20;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-579851694 | type=DEBIT/CA
+4902;2023-01-30;Compte courant Anthony (Wise);Autre;Apple.com/bill ITUNES.COM (EUR);-29.49;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-578738809 | type=DEBIT/CA
+4903;2023-01-29;Compte courant Anthony (Wise);Prêt;Cofidis VILLENEUVE D (EUR);-55.17;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-578204068 | type=DEBIT/CA
+4904;2023-01-29;Compte courant Anthony (Wise);Virements internes;Argent reçu de PALAIRET OU PALAIRET-FERREIRA avec la référence Argent perso Fevrier/NOT PROVIDED (EUR);400.00;Wise EUR statement_2017-07-06_2026-11-09.csv | id=TRANSFER-595969809 | type=CRED
+4570;2023-01-20;Compte courant Anthony (Wise);Transport / voyages;Remises (GBP);4.73;Wise GBP statement_2017-07-06_2026-11-09.csv | id=BALANCE_CASHBACK-172f0106-91d1
+4905;2023-01-09;Compte courant Anthony (Wise);Autre;Paypal *Bricoprives 35314369001 (EUR);-418.76;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-554474978 | type=DEBIT/CA
+4572;2023-01-09;Compte courant Anthony (Wise);Frais bancaires;Paypal *Bricoprives 35314369001 (GBP);-0.38;Wise GBP statement_2017-07-06_2026-11-09.csv | id=FEE-CARD-554474978 | type=DEBI
+4571;2023-01-09;Compte courant Anthony (Wise);Transport / voyages;Paypal *Bricoprives 35314369001 (GBP);-93.86;Wise GBP statement_2017-07-06_2026-11-09.csv | id=CARD-554474978 | type=DEBIT/CA
+4906;2023-01-08;Compte courant Anthony (Wise);Virements internes;Argent reçu de PALAIRET OU PALAIRET-FERREIRA avec la référence Janvier/NOT PROVIDED (EUR);400.00;Wise EUR statement_2017-07-06_2026-11-09.csv | id=TRANSFER-580395227 | type=CRED
+4907;2023-01-06;Compte courant Anthony (Wise);Autre;Ugc Reservati NEUILLY SU (EUR);-2.00;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-551401239 | type=DEBIT/CA
+4908;2023-01-06;Compte courant Anthony (Wise);Autre;Boulangerie C OULLINS (EUR);-22.40;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-550775745 | type=DEBIT/CA
+4909;2023-01-03;Compte courant Anthony (Wise);Virements internes;Argent reçu de OKALI avec la référence UID11670298/Lydia-Anthony-Palairet//LYDIA/2022-12-31/3/2561 (EUR);10.90;Wise EUR statement_2017-07-06_2026-11-09.csv | id=TRANSFER-576133123 | type=CRED
+4910;2022-12-31;Compte courant Anthony (Wise);Autre;Timefortheplanet +33766862177 (EUR);-50.00;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-544288356 | type=DEBIT/CA
+4911;2022-12-21;Compte courant Anthony (Wise);Autre;Boulangerie Tera BRON (EUR);-13.00;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-532376788 | type=DEBIT/CA
+4912;2022-12-21;Compte courant Anthony (Wise);Autre;Maison Des Pains LA MULATIERE (EUR);-9.10;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-532119877 | type=DEBIT/CA
+4913;2022-12-16;Compte courant Anthony (Wise);Autre;Brasserie Gou CHASSE SUR (EUR);-25.83;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-526651631 | type=DEBIT/CA
+4914;2022-12-14;Compte courant Anthony (Wise);Autre;Enjoy Tacos pierre benite (EUR);-10.50;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-524245733 | type=DEBIT/CA
+4915;2022-12-12;Compte courant Anthony (Wise);Autre;Paypal *Rhinoshield 35314369001 (EUR);-73.21;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-522033307 | type=DEBIT/CA
+4916;2022-12-11;Compte courant Anthony (Wise);Autre;Etsy.com - Menuothebrand Dublin (EUR);-139.00;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-521402928 | type=DEBIT/CA
+4917;2022-12-11;Compte courant Anthony (Wise);Autre;Burger King PIERRE-BEN (EUR);-11.40;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-521134839 | type=DEBIT/CA
+4918;2022-12-10;Compte courant Anthony (Wise);Autre;Ikea VENISSIEUX (EUR);-2.00;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-519713646 | type=DEBIT/CA
+4919;2022-12-09;Compte courant Anthony (Wise);Autre;Enjoy Tacos pierre benite (EUR);-21.70;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-518666575 | type=DEBIT/CA
+4920;2022-12-07;Compte courant Anthony (Wise);Virements internes;Argent reçu de PALAIRET OU PALAIRET-FERREIRA avec la référence Argent de poche/NOT PROVIDED (EUR);388.00;Wise EUR statement_2017-07-06_2026-11-09.csv | id=TRANSFER-555914290 | type=CRED
+4573;2022-12-02;Compte courant Anthony (Wise);Virements internes;Argent envoyé à Ingrid Palairet (GBP);20.00;Wise GBP statement_2017-07-06_2026-11-09.csv | id=TRANSFER-552781506 | type=CRED
+4574;2022-12-02;Compte courant Anthony (Wise);Virements internes;Argent envoyé à Ingrid Palairet (GBP);-20.00;Wise GBP statement_2017-07-06_2026-11-09.csv | id=TRANSFER-552781506 | type=DEBI
+4576;2022-08-15;Compte courant Anthony (Wise);Frais bancaires;Wise Charges for: TRANSFER-475242882 (GBP);-0.28;Wise GBP statement_2017-07-06_2026-11-09.csv | id=FEE-TRANSFER-475242882 | type=
+4575;2022-08-15;Compte courant Anthony (Wise);Virements internes;Argent envoyé à Palairet Edward (fee: 0,28 GBP) (GBP);-8.43;Wise GBP statement_2017-07-06_2026-11-09.csv | id=TRANSFER-475242882 | type=DEBI
+4578;2022-07-22;Compte courant Anthony (Wise);Frais bancaires;Jumbo Car ALAJUELA (GBP);-0.98;Wise GBP statement_2017-07-06_2026-11-09.csv | id=FEE-CARD-348726731 | type=DEBI
+4323;2022-07-22;Compte courant Anthony (Wise);Transport / voyages;Jumbo Car ALAJUELA (USD);-452.16;Wise USD statement_2017-07-06_2026-11-09.csv | id=CARD-348726731 | type=DEBIT/CA
+4577;2022-07-22;Compte courant Anthony (Wise);Transport / voyages;Jumbo Car ALAJUELA (GBP);-239.33;Wise GBP statement_2017-07-06_2026-11-09.csv | id=CARD-348726731 | type=DEBIT/CA
+4324;2022-07-14;Compte courant Anthony (Wise);Transport / voyages;Jumbo Car ALAJUELA (USD);452.16;Wise USD statement_2017-07-06_2026-11-09.csv | id=CARD-348726731 | type=CREDIT/C
+4579;2022-07-14;Compte courant Anthony (Wise);Transport / voyages;Acquisition de cartes Wise (GBP);-4.26;Wise GBP statement_2017-07-06_2026-11-09.csv | id=CARD_ORDER_CHECKOUT-invoice-34
+4580;2022-07-14;Compte courant Anthony (Wise);Transport / voyages;Jumbo Car ALAJUELA (GBP);615.22;Wise GBP statement_2017-07-06_2026-11-09.csv | id=CARD-348726731 | type=CREDIT/C
+4582;2022-07-09;Compte courant Anthony (Wise);Frais bancaires;Oficina Cahuita LIMON (GBP);-3.26;Wise GBP statement_2017-07-06_2026-11-09.csv | id=FEE-CARD-358821673 | type=DEBI
+4581;2022-07-09;Compte courant Anthony (Wise);Transport / voyages;Oficina Cahuita LIMON (GBP);-254.98;Wise GBP statement_2017-07-06_2026-11-09.csv | id=CARD-358821673 | type=DEBIT/CA
+4584;2022-07-07;Compte courant Anthony (Wise);Frais bancaires;Bahia Aventuras PUNTARENAS (GBP);-0.70;Wise GBP statement_2017-07-06_2026-11-09.csv | id=FEE-CARD-356452209 | type=DEBI
+4583;2022-07-07;Compte courant Anthony (Wise);Transport / voyages;Bahia Aventuras PUNTARENAS (GBP);-171.25;Wise GBP statement_2017-07-06_2026-11-09.csv | id=CARD-356452209 | type=DEBIT/CA
+4586;2022-07-06;Compte courant Anthony (Wise);Frais bancaires;Bahia Aventuras PUNTARENAS (GBP);-0.41;Wise GBP statement_2017-07-06_2026-11-09.csv | id=FEE-CARD-355610645 | type=DEBI
+4588;2022-07-06;Compte courant Anthony (Wise);Frais bancaires;Artvillas Costa Rica PUNTARENAS (GBP);-1.24;Wise GBP statement_2017-07-06_2026-11-09.csv | id=FEE-CARD-355589738 | type=DEBI
+4585;2022-07-06;Compte courant Anthony (Wise);Transport / voyages;Bahia Aventuras PUNTARENAS (GBP);-100.73;Wise GBP statement_2017-07-06_2026-11-09.csv | id=CARD-355610645 | type=DEBIT/CA
+4587;2022-07-06;Compte courant Anthony (Wise);Transport / voyages;Artvillas Costa Rica PUNTARENAS (GBP);-303.26;Wise GBP statement_2017-07-06_2026-11-09.csv | id=CARD-355589738 | type=DEBIT/CA
+4590;2022-07-05;Compte courant Anthony (Wise);Frais bancaires;Parque Nacional Marin PUNTARENAS (GBP);-0.05;Wise GBP statement_2017-07-06_2026-11-09.csv | id=FEE-CARD-354900918 | type=DEBI
+4589;2022-07-05;Compte courant Anthony (Wise);Transport / voyages;Parque Nacional Marin PUNTARENAS (GBP);-11.37;Wise GBP statement_2017-07-06_2026-11-09.csv | id=CARD-354900918 | type=DEBIT/CA
+4592;2022-07-04;Compte courant Anthony (Wise);Frais bancaires;Parque Nacional Volca ALAJUELA (GBP);-0.11;Wise GBP statement_2017-07-06_2026-11-09.csv | id=FEE-CARD-353824230 | type=DEBI
+4591;2022-07-04;Compte courant Anthony (Wise);Transport / voyages;Parque Nacional Volca ALAJUELA (GBP);-27.95;Wise GBP statement_2017-07-06_2026-11-09.csv | id=CARD-353824230 | type=DEBIT/CA
+4594;2022-07-03;Compte courant Anthony (Wise);Frais bancaires;Canoa Aventura S.a. ALAJUELA (GBP);-0.45;Wise GBP statement_2017-07-06_2026-11-09.csv | id=FEE-CARD-353116862 | type=DEBI
+4593;2022-07-03;Compte courant Anthony (Wise);Transport / voyages;Canoa Aventura S.a. ALAJUELA (GBP);-110.76;Wise GBP statement_2017-07-06_2026-11-09.csv | id=CARD-353116862 | type=DEBIT/CA
+4596;2022-07-02;Compte courant Anthony (Wise);Frais bancaires;Hotel Arenal Paraiso ALAJUELA (GBP);-0.49;Wise GBP statement_2017-07-06_2026-11-09.csv | id=FEE-CARD-352387115 | type=DEBI
+4598;2022-07-02;Compte courant Anthony (Wise);Frais bancaires;Museo Nacional $ SAN JOSE (GBP);-0.07;Wise GBP statement_2017-07-06_2026-11-09.csv | id=FEE-CARD-352181248 | type=DEBI
+4595;2022-07-02;Compte courant Anthony (Wise);Transport / voyages;Hotel Arenal Paraiso ALAJUELA (GBP);-119.11;Wise GBP statement_2017-07-06_2026-11-09.csv | id=CARD-352387115 | type=DEBIT/CA
+4597;2022-07-02;Compte courant Anthony (Wise);Transport / voyages;Museo Nacional $ SAN JOSE (GBP);-18.20;Wise GBP statement_2017-07-06_2026-11-09.csv | id=CARD-352181248 | type=DEBIT/CA
+4600;2022-07-01;Compte courant Anthony (Wise);Frais bancaires;Hotel Fleur De Lys SAN JOSE (GBP);-0.30;Wise GBP statement_2017-07-06_2026-11-09.csv | id=FEE-CARD-351293514 | type=DEBI
+4599;2022-07-01;Compte courant Anthony (Wise);Transport / voyages;Hotel Fleur De Lys SAN JOSE (GBP);-74.03;Wise GBP statement_2017-07-06_2026-11-09.csv | id=CARD-351293514 | type=DEBIT/CA
+4602;2022-06-29;Compte courant Anthony (Wise);Frais bancaires;Villa Calas ALAJUELA (GBP);-0.33;Wise GBP statement_2017-07-06_2026-11-09.csv | id=FEE-CARD-349541454 | type=DEBI
+4604;2022-06-29;Compte courant Anthony (Wise);Frais bancaires;Tres Generaciones ALAJUELA (GBP);-0.16;Wise GBP statement_2017-07-06_2026-11-09.csv | id=FEE-CARD-349253636 | type=DEBI
+4606;2022-06-29;Compte courant Anthony (Wise);Frais bancaires;Hotel Villa San Ignac ALAJUELA (GBP);-0.20;Wise GBP statement_2017-07-06_2026-11-09.csv | id=FEE-CARD-349135309 | type=DEBI
+4608;2022-06-29;Compte courant Anthony (Wise);Frais bancaires;Jumbo Car ALAJUELA (GBP);-0.98;Wise GBP statement_2017-07-06_2026-11-09.csv | id=FEE-CARD-348726731 | type=DEBI
+4325;2022-06-29;Compte courant Anthony (Wise);Transport / voyages;Jumbo Car ALAJUELA (USD);-452.16;Wise USD statement_2017-07-06_2026-11-09.csv | id=CARD-348726731 | type=DEBIT/CA
+4601;2022-06-29;Compte courant Anthony (Wise);Transport / voyages;Villa Calas ALAJUELA (GBP);-79.68;Wise GBP statement_2017-07-06_2026-11-09.csv | id=CARD-349541454 | type=DEBIT/CA
+4603;2022-06-29;Compte courant Anthony (Wise);Transport / voyages;Tres Generaciones ALAJUELA (GBP);-37.85;Wise GBP statement_2017-07-06_2026-11-09.csv | id=CARD-349253636 | type=DEBIT/CA
+4605;2022-06-29;Compte courant Anthony (Wise);Transport / voyages;Hotel Villa San Ignac ALAJUELA (GBP);-48.75;Wise GBP statement_2017-07-06_2026-11-09.csv | id=CARD-349135309 | type=DEBIT/CA
+4607;2022-06-29;Compte courant Anthony (Wise);Transport / voyages;Jumbo Car ALAJUELA (GBP);-614.24;Wise GBP statement_2017-07-06_2026-11-09.csv | id=CARD-348726731 | type=DEBIT/CA
+4609;2022-06-27;Compte courant Anthony (Wise);Transport / voyages;Europcar London Gatwic (GBP);100.00;Wise GBP statement_2017-07-06_2026-11-09.csv | id=CARD-344464430 | type=CREDIT/C
+4610;2022-06-26;Compte courant Anthony (Wise);Transport / voyages;Wondertree 1974 GATWICK (GBP);-33.45;Wise GBP statement_2017-07-06_2026-11-09.csv | id=CARD-346407120 | type=DEBIT/CA
+4611;2022-06-26;Compte courant Anthony (Wise);Transport / voyages;Coffee Lounge 1818234 GATWICK (GBP);-9.60;Wise GBP statement_2017-07-06_2026-11-09.csv | id=CARD-346237672 | type=DEBIT/CA
+4613;2022-06-26;Compte courant Anthony (Wise);Transport / voyages;Shell Gatwicknorth London (GBP);-41.06;Wise GBP statement_2017-07-06_2026-11-09.csv | id=CARD-346212550 | type=DEBIT/CA
+4614;2022-06-24;Compte courant Anthony (Wise);Transport / voyages;Europcar London Gatwic (GBP);-146.74;Wise GBP statement_2017-07-06_2026-11-09.csv | id=CARD-344464430 | type=DEBIT/CA
+4615;2022-06-24;Compte courant Anthony (Wise);Transport / voyages;Gatwick North Termina London (GBP);-50.00;Wise GBP statement_2017-07-06_2026-11-09.csv | id=CARD-344451933 | type=DEBIT/CA
+4326;2022-06-06;Compte courant Anthony (Wise);Transport / voyages;Tab*Bahia Aventuras Bahia Ballena (USD);-52.00;Wise USD statement_2017-07-06_2026-11-09.csv | id=CARD-329620272 | type=DEBIT/CA
+4327;2022-06-05;Compte courant Anthony (Wise);Transport / voyages;Tab*Bahia Aventuras Bahia Ballena (USD);-88.40;Wise USD statement_2017-07-06_2026-11-09.csv | id=CARD-328351541 | type=DEBIT/CA
+4328;2022-06-05;Compte courant Anthony (Wise);Transport / voyages;Parque Nacional Manue PUNTARENAS (USD);-36.16;Wise USD statement_2017-07-06_2026-11-09.csv | id=CARD-328346021 | type=DEBIT/CA
+4329;2022-06-04;Compte courant Anthony (Wise);Transport / voyages;Hotel Cerro Lodge PUNTARENAS (USD);-50.52;Wise USD statement_2017-07-06_2026-11-09.csv | id=CARD-328050399 | type=DEBIT/CA
+4617;2022-05-31;Compte courant Anthony (Wise);Frais bancaires;Et Car Hire LONDON (GBP);-0.87;Wise GBP statement_2017-07-06_2026-11-09.csv | id=FEE-CARD-324068464 | type=DEBI
+4616;2022-05-31;Compte courant Anthony (Wise);Transport / voyages;Et Car Hire LONDON (GBP);-248.47;Wise GBP statement_2017-07-06_2026-11-09.csv | id=CARD-324068464 | type=DEBIT/CA
+4332;2022-05-26;Compte courant Anthony (Wise);Alimentation / restauration;Sistema Nacional De A SAN JOSE (USD);-33.90;Wise USD statement_2017-07-06_2026-11-09.csv | id=CARD-320369740 | type=DEBIT/CA
+4333;2022-05-26;Compte courant Anthony (Wise);Alimentation / restauration;Fh* La Paz Waterfall +18554955551 (USD);-107.80;Wise USD statement_2017-07-06_2026-11-09.csv | id=CARD-320352135 | type=DEBIT/CA
+4619;2022-05-26;Compte courant Anthony (Wise);Frais bancaires;Wise Charges for: BALANCE-470858825 (GBP);-2.78;Wise GBP statement_2017-07-06_2026-11-09.csv | id=FEE-BALANCE-470858825 | type=D
+4330;2022-05-26;Compte courant Anthony (Wise);Transport / voyages;Parque Nacional Tortu LIMON (USD);-33.90;Wise USD statement_2017-07-06_2026-11-09.csv | id=CARD-320429572 | type=DEBIT/CA
+4331;2022-05-26;Compte courant Anthony (Wise);Transport / voyages;La Tirimbina HEREDIA (USD);-145.16;Wise USD statement_2017-07-06_2026-11-09.csv | id=CARD-320383823 | type=DEBIT/CA
+4921;2021-12-07;Compte courant Anthony (Wise);Autre;Darty.com BONDY (EUR);-107.55;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-218785030 | type=DEBIT/CA
+4621;2021-12-07;Compte courant Anthony (Wise);Frais bancaires;Darty.com BONDY (GBP);-0.13;Wise GBP statement_2017-07-06_2026-11-09.csv | id=FEE-CARD-218785030 | type=DEBI
+4620;2021-12-07;Compte courant Anthony (Wise);Transport / voyages;Darty.com BONDY (GBP);-36.09;Wise GBP statement_2017-07-06_2026-11-09.csv | id=CARD-218785030 | type=DEBIT/CA
+4923;2021-05-03;Compte courant Anthony (Wise);Frais bancaires;Wise Charges for: BALANCE-198813307 (EUR);-0.58;Wise EUR statement_2017-07-06_2026-11-09.csv | id=FEE-BALANCE-198813307 | type=D
+4623;2021-05-03;Compte courant Anthony (Wise);Transport / voyages;Coinbase Juyrzwhbb CHEAPSIDE (GBP);-30.00;Wise GBP statement_2017-07-06_2026-11-09.csv | id=CARD-136464826 | type=DEBIT/CA
+4624;2021-05-03;Compte courant Anthony (Wise);Transport / voyages;Coinbase Mwe8zfk2r CHEAPSIDE (GBP);-93.31;Wise GBP statement_2017-07-06_2026-11-09.csv | id=CARD-136460348 | type=DEBIT/CA
+4924;2021-05-01;Compte courant Anthony (Wise);Autre;Compte rechargé (EUR);130.53;Wise EUR statement_2017-07-06_2026-11-09.csv | id=TRANSFER-242823833 | type=CRED
+4925;2021-05-01;Compte courant Anthony (Wise);Frais bancaires;Wise Charges for: TRANSFER-242823833 (EUR);-0.53;Wise EUR statement_2017-07-06_2026-11-09.csv | id=FEE-TRANSFER-242823833 | type=
+4926;2021-04-11;Compte courant Anthony (Wise);Autre;Moonpay 3600 Valletta (EUR);-30.00;Wise EUR statement_2017-07-06_2026-11-09.csv | id=CARD-130986019 | type=DEBIT/CA
+4927;2021-04-05;Compte courant Anthony (Wise);Autre;Compte rechargé (EUR);150.62;Wise EUR statement_2017-07-06_2026-11-09.csv | id=TRANSFER-233508625 | type=CRED
+4928;2021-04-05;Compte courant Anthony (Wise);Frais bancaires;Wise Charges for: TRANSFER-233508625 (EUR);-0.62;Wise EUR statement_2017-07-06_2026-11-09.csv | id=FEE-TRANSFER-233508625 | type=
+4626;2020-12-17;Compte courant Anthony (Wise);Frais bancaires;Wise Charges for: TRANSFER-198373819 (GBP);-0.42;Wise GBP statement_2017-07-06_2026-11-09.csv | id=FEE-TRANSFER-198373819 | type=
+4625;2020-12-17;Compte courant Anthony (Wise);Virements internes;Argent envoyé à Anne-Laure Itey Charlemagne (fee: 0,42 GBP) (GBP);-27.03;Wise GBP statement_2017-07-06_2026-11-09.csv | id=TRANSFER-198373819 | type=DEBI
+4628;2019-12-02;Compte courant Anthony (Wise);Frais bancaires;Wise Charges for: TRANSFER-107339715 (GBP);-2.44;Wise GBP statement_2017-07-06_2026-11-09.csv | id=FEE-TRANSFER-107339715 | type=
+4627;2019-12-02;Compte courant Anthony (Wise);Virements internes;Argent envoyé à Anthony Palairet (fee: 2,44 GBP) (GBP);-513.57;Wise GBP statement_2017-07-06_2026-11-09.csv | id=TRANSFER-107339715 | type=DEBI
+4630;2018-04-29;Compte courant Anthony (Wise);Frais bancaires;Wise Charges for: TRANSFER-34965277 (GBP);-59.82;Wise GBP statement_2017-07-06_2026-11-09.csv | id=FEE-TRANSFER-34965277 | type=D

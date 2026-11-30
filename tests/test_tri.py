@@ -126,7 +126,9 @@ def test_seuil_par_axe_theme_vs_entite(tmp_path, monkeypatch):
     avec le seuil projet 0.60."""
     from hermes_local.knowledge import tri
     _patch(monkeypatch, tmp_path)
-    f = tmp_path / "contrat.txt"
+    # nom de fichier neutre : un mot-clé dans le NOM compte x3 (signal fort),
+    # on veut ici tester le seuil sur le seul contenu (0.67 < 0.75)
+    f = tmp_path / "zz.txt"
     f.write_text("contrat et clause signés.", encoding="utf-8")
     assert tri.analyser(f, use_ia=False)["etat"] == tri.ETAT_A_VALIDER  # 0.67 < 0.75
     monkeypatch.setattr(Config, "TRI_MIN_CONFIDENCE_AXE",
@@ -405,7 +407,7 @@ def _run_cli(*args, tmp_path):
     env.pop("HERMES_MASTER_KEY", None)
     env.pop("MISTRAL_API_KEY", None)
     return subprocess.run([sys.executable, str(ROOT / "cli.py"), *args],
-                          capture_output=True, text=True, cwd=ROOT, env=env, timeout=120)
+                          capture_output=True, text=True, encoding="utf-8", errors="replace", cwd=ROOT, env=env, timeout=120)
 
 
 def test_cli_tri_analyser_traiter_attente_valider(tmp_path):
@@ -579,7 +581,7 @@ def test_registre_hash_persistant(tmp_path, monkeypatch):
     assert tri.deja_indexe("abc123")["destination"].endswith("doc.txt")
     tri.marquer_indexe("abc123", base / "y" / "doc.txt")  # doublon : 2e destination
     entry = tri.deja_indexe("abc123")
-    assert len(entry["destinations"]) == 2 and entry["destination"].endswith("x/doc.txt")
+    assert len(entry["destinations"]) == 2 and entry["destination"].endswith("x" + os.sep + "doc.txt")
 
 
 def test_doublon_reference_croisee(tmp_path, monkeypatch):

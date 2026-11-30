@@ -1,6 +1,7 @@
 import json
 import os
 import stat
+import sys
 from datetime import date, datetime, timedelta
 from email.message import EmailMessage
 from pathlib import Path
@@ -139,6 +140,7 @@ def test_relecture_sans_ia_retourne_texte(tmp_path, monkeypatch):
 
 # ---------------------------------------------------------------- vault / backup / crypto bytes
 
+@pytest.mark.skipif(sys.platform == "win32", reason="chmod 0o600 non supporté par NTFS")
 def test_vault_chiffre_au_repos(tmp_path):
     from hermes_local.securite.crypto import LocalCrypto
     from hermes_local.securite.vault import Vault

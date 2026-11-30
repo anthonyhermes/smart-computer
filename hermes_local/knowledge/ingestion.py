@@ -43,9 +43,82 @@ import shutil
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
+from hermes_local.knowledge import tri as _tri_mod
 from typing import Any, Dict, List, Optional
 
 from hermes_local.core.config import Config
+
+
+def stats_decisions(path: Optional[Path] = None, depuis: Optional[str] = None) -> Dict[str, Any]:
+    """Résumé du journal de tri (tri/decisions.jsonl) : totaux, répartition par
+    etat/categorie/espace/methode, sensibles, doublons (hash vus > 1 fois) et
+    activité par jour sur les 7 derniers jours. `depuis` (AAAA-MM-JJ) filtre
+    les entrées antérieures à cette date."""
+    import collections
+    p = Path(path or (Config.TRI_DIR / "decisions.jsonl"))
+    if not p.exists():
+        return {"fichier": str(p), "total": 0, "absent": True}
+    date_min = None
+    if depuis:
+        date_min = datetime.fromisoformat(depuis).date()
+    total = 0
+    by_etat: Dict[str, int] = collections.Counter()
+    by_categorie: Dict[str, int] = collections.Counter()
+    by_espace: Dict[str, int] = collections.Counter()
+    by_methode: Dict[str, int] = collections.Counter()
+    by_jour: Dict[str, int] = collections.Counter()
+    hashs: Dict[str, int] = collections.Counter()
+    sensibles = 0
+    with open(p, encoding="utf-8", errors="replace") as f:
+        for line in f:
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                d = json.loads(line)
+            except ValueError:
+                continue
+            ts = d.get("ts")
+            jour = None
+            if ts:
+                try:
+                    jour = datetime.fromisoformat(ts).date()
+                except ValueError:
+                    jour = None
+            if date_min is not None and (jour is None or jour < date_min):
+                continue
+            total += 1
+            by_etat[d.get("etat", "?")] += 1
+            cat = d.get("categorie") or "?"
+            by_categorie[cat] += 1
+            esp = d.get("espace") or "?"
+            by_espace[esp] += 1
+            by_methode[d.get("methode", "?")] += 1
+            if d.get("sensible"):
+                sensibles += 1
+            h = d.get("hash")
+            if h:
+                hashs[h] += 1
+            if jour is not None:
+                by_jour[jour.isoformat()] += 1
+    doublons = sum(1 for h, n in hashs.items() if n > 1)
+    return {
+        "fichier": str(p),
+        "depuis": depuis,
+        "total": total,
+        "sensibles": sensibles,
+        "doublons_hash": doublons,
+        "par_etat": dict(by_etat.most_common()),
+        "par_categorie": dict(by_categorie.most_common(10)),
+        "par_espace": dict(by_espace.most_common()),
+        "par_methode": dict(by_methode.most_common()),
+        "par_jour_7j": dict(sorted(by_jour.items())[-7:]),
+        "par_semaine": dict(sorted(  # A175 : répartition par semaine ISO
+            (f"{y}-S{w:02d}", n) for (y, w), n in collections.Counter(
+                datetime.fromisoformat(j).isocalendar()[:2] for j in by_jour
+            ).items()
+        )),
+    }
 
 logger = logging.getLogger(__name__)
 
@@ -109,7 +182,7 @@ def charger_regles_utilisateur(base_dir=None) -> List[Dict[str, Any]]:
                 and r.get("categorie") and isinstance(r.get("mots"), list)):
             regles.append({
                 "espace": r["espace"],
-                "categorie": str(r["categorie"]).lower(),
+                "categorie": str(r["categorie"]),
                 "sensible": bool(r.get("sensible", False)),
                 "mots": [str(m).lower() for m in r["mots"]],
             })
@@ -150,7 +223,10 @@ def _texte_apercu(path: Path, max_chars: int = 4000) -> str:
     """
     try:
         from hermes_local.knowledge.knowledge_base import extract_text_from_file
-        return extract_text_from_file(path, max_pages=Config.OCR_PREVIEW_MAX_PAGES)[:max_chars]
+        # max_pages + max_chars : l'aperçu ne lit que les premières pages et
+        # s'arrête à max_chars caractères (early-exit, sans lire tout le PDF)
+        return extract_text_from_file(path, max_pages=Config.OCR_PREVIEW_MAX_PAGES,
+                                      max_chars=max_chars)
     except Exception as e:
         logger.info("Extraction impossible pour %s (%s)", path.name, e)
         return ""
@@ -199,7 +275,7 @@ def _classer_ia(nom: str, texte: str) -> Optional[Dict[str, Any]]:
         match = re.search(r"\{.*\}", reponse, re.DOTALL)
         data = json.loads(match.group() if match else reponse)
         espace = data.get("espace")
-        categorie = str(data.get("categorie", "")).lower()
+        categorie = str(data.get("categorie", ""))
         if espace in ("pro", "prive") and categorie:
             return {"espace": espace, "categorie": categorie,
                     "sensible": bool(data.get("sensible", espace == "prive")),
@@ -401,7 +477,10 @@ def _vers_sas_validation(f: Path, cls: Dict[str, Any], res: ResultatTri) -> None
 def ingerer(dossier: Optional[Path] = None, dry_run: bool = False,
             indexer: bool = True, chiffrer_sensibles: bool = True,
             use_ia: bool = True, collection: Optional[str] = None,
-            crypto=None, mode_sensible: Optional[str] = None) -> List[ResultatTri]:
+            crypto=None, mode_sensible: Optional[str] = None,
+            taille_max_mo: Optional[float] = None,
+            ext_blacklist: Optional[set] = None,
+            depuis: Optional[str] = None) -> List[ResultatTri]:
     """
     Traite tout le contenu du dossier d'ingestion (défaut : Config.INGEST_DIR
     = ~/.hermes_local/tri/input ; l'ancienne inbox est migrée d'abord).
@@ -422,6 +501,33 @@ def ingerer(dossier: Optional[Path] = None, dry_run: bool = False,
         logger.warning("Dossier d'ingestion inexistant : %s", dossier)
         return resultats
 
+    # --- Fix 1b : idempotence du registre (cartouche) ---
+    import hashlib as _hashlib
+    REGISTRE_PATH = Path(Config.TRI_INDEX_FILE)
+
+    def _charger_registre(p: Path):
+        if not p.exists():
+            return {}
+        try:
+            return json.loads(p.read_text(encoding="utf-8"))
+        except Exception:
+            return {}
+
+    def _sha256_fichier(p: Path) -> str:
+        h = _hashlib.sha256()
+        with open(p, "rb") as fh:
+            for chunk in iter(lambda: fh.read(1 << 20), b""):
+                h.update(chunk)
+        return h.hexdigest()
+
+    registre = _charger_registre(REGISTRE_PATH)  # Fix 1b : registry load for idempotency
+    # Fix 6d: the registry may be a JSON list (pre-Fix-2 format); normalize to dict
+    if isinstance(registre, list):
+        registre = {h: None for h in registre}
+    doublons_dir = dossier / "_doublons"
+    doublons_dir.mkdir(exist_ok=True)
+    logger.info("Fix 1b : registre chargé (%d entrées) — _doublons=%s", len(registre), doublons_dir)
+
     kbs: Dict[str, Any] = {}
 
     def _kb_pour(espace: str):
@@ -434,10 +540,32 @@ def ingerer(dossier: Optional[Path] = None, dry_run: bool = False,
             kbs[col] = KnowledgeBase(collection=col)
         return kbs[col]
 
+    import hashlib as _h2
+    bl = {e.lower() if e.startswith(".") else f".{e.lower()}" for e in (ext_blacklist or set())}
+    depuis_ts = None
+    if depuis:
+        depuis_ts = datetime.fromisoformat(depuis).timestamp()
     for f in sorted(dossier.iterdir()):
         if not f.is_file() or f.name.startswith("."):
             continue
+        # A161/A162/A164 : filtres de lot — ignorés silencieusement (pas traités)
+        if bl and f.suffix.lower() in bl:
+            logger.info("ingest: %s ignoré (ext blacklistée)", f.name)
+            continue
+        if taille_max_mo is not None and f.stat().st_size > taille_max_mo * 1e6:
+            logger.info("ingest: %s ignoré (%.1f Mo > --taille-max %.1f Mo)",
+                        f.name, f.stat().st_size / 1e6, taille_max_mo)
+            continue
+        if depuis_ts is not None and f.stat().st_mtime < depuis_ts:
+            continue
         try:
+            # Fix 1b : si déjà indexé, passer sans traitement
+            sha = _sha256_fichier(f)
+            if sha in registre:
+                logger.info("DEBUG sha=%s registre_has=%s file=%s", sha[:12], sha in registre, f)
+                shutil.move(str(f), str(doublons_dir / f.name))
+                logger.info("%s : déjà indexé — déplacé vers _doublons (idempotence Fix 1b)", f.name)
+                continue
             cls = classer_fichier(f, use_ia=use_ia)
         except Exception as e:
             resultats.append(ResultatTri(source=str(f), destination=None, espace="?",
@@ -472,6 +600,8 @@ def ingerer(dossier: Optional[Path] = None, dry_run: bool = False,
             verrouiller_dossier(Config.PRIVE_VERROUILLE_DIR)
             verrouiller_dossier(dest.parent)
             shutil.move(str(f), str(dest))
+            registre[sha] = str(dest)
+            _tri_mod.marquer_indexe(sha, str(dest), meta=None)
             res.destination = str(dest)
             res.verrouille = True
             kb = _kb_pour(cls["espace"])
@@ -505,6 +635,8 @@ def ingerer(dossier: Optional[Path] = None, dry_run: bool = False,
                     res.destination = str(dest)
             else:
                 shutil.move(str(f), str(dest))
+                registre[sha] = str(dest)
+                _tri_mod.marquer_indexe(sha, str(dest), meta=None)
                 res.destination = str(dest)
                 kb = _kb_pour(cls["espace"])
                 if kb is not None:

@@ -1,6 +1,11 @@
 import stat
+import sys
 
 import pytest
+
+# NTFS ne gère que le bit read-only : les sémantiques POSIX chmod 0o600
+# n'y sont pas disponibles (stat retournera 0o666).
+WINDOWS = sys.platform == "win32"
 
 cryptography = pytest.importorskip("cryptography")
 
@@ -15,6 +20,7 @@ def test_roundtrip_texte_avec_cle(tmp_path):
     assert LocalCrypto(key=key).decrypt_text(token) == "donnée secrète éèê"
 
 
+@pytest.mark.skipif(WINDOWS, reason="chmod 0o600 non supporté par NTFS")
 def test_cle_maitre_persistee_dans_fichier(tmp_path):
     key_file = tmp_path / ".master_key"
     c1 = LocalCrypto(key_file=key_file)
@@ -46,6 +52,7 @@ def test_mauvaise_cle_maitre(tmp_path):
         LocalCrypto(key=LocalCrypto.generate_key()).decrypt_text(token)
 
 
+@pytest.mark.skipif(WINDOWS, reason="chmod 0o600 non supporté par NTFS")
 def test_roundtrip_fichier(tmp_path):
     src = tmp_path / "note.txt"
     src.write_text("contenu sensible", encoding="utf-8")
@@ -58,6 +65,7 @@ def test_roundtrip_fichier(tmp_path):
     assert dec.read_text(encoding="utf-8") == "contenu sensible"
 
 
+@pytest.mark.skipif(WINDOWS, reason="chmod 0o600 non supporté par NTFS")
 def test_roundtrip_fichier_binaire(tmp_path):
     """Un PDF/binaire (non UTF-8) est chiffré avec le préfixe HBIN et restauré à l'identique."""
     src = tmp_path / "scan.pdf"
@@ -86,6 +94,7 @@ def test_roundtrip_binaire_avec_mot_de_passe(tmp_path):
     assert dec.read_bytes() == payload
 
 
+@pytest.mark.skipif(WINDOWS, reason="chmod 0o600 non supporté par NTFS")
 def test_decrypt_fichier_texte_permissions_600(tmp_path):
     src = tmp_path / "note.txt"
     src.write_text("secret", encoding="utf-8")

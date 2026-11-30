@@ -37,13 +37,6 @@
 #>
 $ErrorActionPreference = 'Stop'
 
-# Console en UTF-8 : sans cela, Windows décode la sortie du lanceur et celle de
-# sh.exe (messages français accentués de setup_hermes.sh) en page de code OEM
-# (CP850) et les accents s'affichent brouillés ("tÃ©lÃ©chargement", "D├®p├┤t"...).
-# Best effort : sans effet silencieux si la console ne le permet pas.
-try { [Console]::OutputEncoding = [System.Text.Encoding]::UTF8 } catch { }
-try { $null = chcp.com 65001 } catch { }
-
 # Remplacé au build (build_exe.ps1) par l'archive zip du dépôt en base64.
 $RepoArchiveB64 = '__HERMES_REPO_ARCHIVE_B64__'
 

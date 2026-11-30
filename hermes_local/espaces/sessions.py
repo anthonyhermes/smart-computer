@@ -93,6 +93,19 @@ class SessionManager:
             msgs = [m for m in msgs if m.get("role") in roles]
         return [{"role": m["role"], "content": m["content"]} for m in msgs]
 
+    def to_markdown(self, session_id: str) -> str:
+        """Exporte une session en Markdown (titre + messages horodatés)."""
+        s = self.get(session_id)
+        lignes = [f"# Session {s.get('id', '?')} — {s.get('name') or '(sans nom)'}", "",
+                  f"Créée le {s.get('created_at', '')}", ""]
+        for m in s.get("messages", []):
+            ts = f" — {m['ts']}" if m.get("ts") else ""
+            lignes.append(f"## {m.get('role', '?')}{ts}")
+            lignes.append("")
+            lignes.append(m.get("content", ""))
+            lignes.append("")
+        return "\n".join(lignes)
+
     def list(self) -> List[Dict[str, Any]]:
         """Liste les sessions (id, name, nb messages, création), plus récentes d'abord."""
         out = []
