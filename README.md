@@ -88,6 +88,10 @@ Commandes utiles :
 - `python cli.py chat --model auto "..."` — choisit le modèle selon la RAM réellement disponible à l'instant T (bascule sur le modèle léger sous `HERMES_RAM_LIBRE_MIN_GO`)
 - Réglages fins : `HERMES_RAM_HEADROOM_GO` (marge OS déduite du budget, défaut 1 Go), `HERMES_RAM_RUNTIME_FACTOR` (RAM estimée = taille × facteur, défaut 1,3 pour couvrir le cache KV), `HERMES_BENCH_RUNS` (défaut 3), `HERMES_BENCH_MAX_AGE_JOURS` (défaut 7)
 
+## 📱 Version iPhone (iOS, TestFlight)
+
+Une app iOS **100 % locale** (SwiftUI, zéro dépendance tierce, zéro réseau) embarque le cœur de Hermes Local sur iPhone 14 : espaces pro/privé, tâches, notes, agenda, base de connaissances (recherche plein texte FTS5) et coffre chiffré AES-256-GCM (clé dans le Keychain). L'espace privé est chiffré au repos. Voir [`ios/README.md`](ios/README.md) pour l'architecture et la procédure TestFlight complète (compte Apple Developer, upload, testeurs).
+
 ## 🚀 Installation
 
 ### 1. Prérequis

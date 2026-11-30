@@ -1,0 +1,7 @@
+# Projet Xcode généré (xcodegen generate) : non versionné
+*.xcodeproj/
+xcuserdata/
+DerivedData/
+build/
+*.xcarchive/
+*.ipa

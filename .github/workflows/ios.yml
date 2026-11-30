@@ -1,0 +1,66 @@
+name: ios
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  tests-ios:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Installer XcodeGen
+        run: brew install xcodegen
+      - name: Générer le projet Xcode
+        run: cd ios && xcodegen generate
+      - name: Tests unitaires (simulateur iPhone 14)
+        run: cd ios && xcodebuild test -scheme HermesLocal -destination 'platform=iOS Simulator,name=iPhone 14' -derivedDataPath build/DerivedData
+
+  # Upload TestFlight manuel (nécessite les secrets App Store Connect + certificats de signature)
+  upload-testflight:
+    name: Upload TestFlight (manuel)
+    if: github.event_name == 'workflow_dispatch'
+    needs: tests-ios
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Installer XcodeGen
+        run: brew install xcodegen
+      - name: Générer le projet Xcode
+        run: cd ios && xcodegen generate
+      - name: Archiver
+        run: |
+          cd ios
+          xcodebuild archive -scheme HermesLocal -destination 'generic/platform=iOS' \
+            -archivePath build/HermesLocal.xcarchive \
+            CODE_SIGN_STYLE=Automatic -allowProvisioningUpdates
+      - name: Exporter l'IPA
+        run: |
+          cd ios
+          mkdir -p build
+          cat > build/ExportOptions.plist <<'__EOF__'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "https://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>method</key><string>app-store</string>
+            <key>teamID</key><string>${{ secrets.APPLE_TEAM_ID }}</string>
+            <key>signingStyle</key><string>automatic</string>
+            <key>uploadSymbols</key><true/>
+          </dict>
+          </plist>
+          __EOF__
+          xcodebuild -exportArchive -archivePath build/HermesLocal.xcarchive \
+            -exportPath build -exportOptionsPlist build/ExportOptions.plist
+      - name: Upload vers App Store Connect (TestFlight)
+        env:
+          APP_STORE_CONNECT_API_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
+          APP_STORE_CONNECT_API_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_API_ISSUER_ID }}
+          APP_STORE_CONNECT_API_KEY_B64: ${{ secrets.APP_STORE_CONNECT_API_KEY_B64 }}
+        run: |
+          mkdir -p ~/.appstoreconnect/private_keys
+          echo "$APP_STORE_CONNECT_API_KEY_B64" | base64 -d > ~/.appstoreconnect/private_keys/AuthKey_$APP_STORE_CONNECT_API_KEY_ID.p8
+          xcrun altool --upload-app --type ios --file ios/build/HermesLocal.ipa \
+            --apiKey "$APP_STORE_CONNECT_API_KEY_ID" --apiIssuer "$APP_STORE_CONNECT_API_ISSUER_ID"
