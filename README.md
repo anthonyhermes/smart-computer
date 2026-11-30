@@ -296,6 +296,44 @@ Config.USE_CACHE = True
 Config.FALLBACK_TO_API = False  # opt-in : laissez False pour rester 100% local
 ```
 
+## 🛠️ Maintenance & opérations
+
+Commandes ajoutées (toutes locales, testées) :
+
+- `python cli.py maintenance` — stats du cache SQLite, `--purge-cache --ttl-jours N` (défaut 30), `--vacuum`, `--rebuild-registre`
+- `python cli.py tri stats` — statistiques du journal de tri (`tri/decisions.jsonl` : totaux, etat/categorie/espace/methode, sensibles, doublons, 7 derniers jours)
+- `python cli.py kb search "..." --ext pdf --since 2026-01-01 [--hybride --alpha 0.3]` — filtres métadonnées + recherche hybride BM25
+- `python cli.py kb ask "..." --hybride` — RAG avec contexte hybride
+- `python cli.py kb backup` — sauvegarde horodatée de la base vectorielle (`~/.hermes_local/backups/kb_<ts>/` + manifeste)
+- `python cli.py kb rm --older-than 2025-01-01` — purge des documents anciens (file_mtime)
+- `python cli.py tri traiter --ocr-workers 2` — OCR parallèle pour un run
+- `python cli.py chat --session last` — reprendre la dernière session
+- `python scripts/security_check.py` — audit sécurité du dépôt (secrets, .env, tests) ; exécuté aussi en CI
+- `python scripts/gen_cli_doc.py` — régénère `docs/CLI.md`
+- `HERMES_*` variables documentées dans `.env.example` ; logging JSON dans `~/.hermes_local/logs/hermes.log` (rotation 5 Mo × 3)
+
+## 🧰 Scripts utilitaires (`scripts/`)
+
+Tous en lecture seule ou à effet local documenté ; testés (voir `tests/test_iter*.py`) :
+
+- `backup_chiffre.py` — snapshot chiffré GPG (AES256) de `~/.hermes_local`, rotation `--keep`, `--list`/`--verify`/`--dry-run`
+- `bench_auto.py` — relance `ressources bench` si le cache a plus de `--max-jours` (défaut 7 j), log JSON
+- `check_all.py` — porte one-command : pytest (sélection ou `--full`) + `security_check.py` + `gen_cli_doc.py --check` (+ `--with-releases`) ; `--quick` pour les boucles
+- `gen_cli_doc.py` — génère `docs/CLI.md` depuis le parser (`--check` = vérification CI)
+- `gen_releases.py` — `docs/RELEASES.md` depuis `git log` (groupé par date, UTF-8)
+- `health_check.py` — alertes lecture seule RAM / disque C: / Ollama / température CPU / saturation HERMES récente (`--sat-depuis-min`), score_sante 0-100, `--historique` + `--sparkline`, `--check-env`, exit 0/1, `--log`
+- `doctor.py` — diagnostic complet unifié (health + kb stats/health + tri stats), JSON, exit 1 si alerte (aussi via `hermes doctor`)
+- `dashboard.py` — dashboard HTML statique auto-rafraîchi (score santé, sparkline RAM 30 j, stats KB/tri)
+- `rapport_quotidien.py` — rapport quotidien JSON/JSONL (health + KB + tri + commits du jour), exit 1 si alerte
+- `lint_md.py` — lint de `optimisations_pc.md` (règle HERMES : « Dernière mise à jour » datée, résultats de tests cités, pas de chiffres non vérifiés)
+- `resume_hebdo.py` — résumé `git log` des N derniers jours (lecture seule)
+- `kb_rapport.py` — rapport HTML statique d'une KB (stats, extensions, années, top récents)
+- `rapport_hebdo.py` — dashboard HTML de l'état du PC (recaps + métriques live, `--no-live`)
+- `reindex_metadonnees.py` — réindexe les métadonnées d'une KB en place, sans ré-embedding (`--dry-run`, `--max`)
+- `security_check.py` — audit secrets/.env/tests du dépôt (`--json` en CI)
+
+*(Section testée : chaque `scripts/*.py` doit y être listé — `tests/test_iter31.py`.)*
+
 ## 📂 Structure du projet
 
 ```

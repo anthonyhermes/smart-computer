@@ -341,7 +341,27 @@ class Config:
     # garde-fou RAM actif (HERMES_TRI_RAM_GARDEFOU_GO, défaut 2.0 Go — ne PAS
     # descendre à 1 Go, risque de exit 137/OOM)
     OCR_WORKERS = int(os.environ.get("HERMES_OCR_WORKERS", "1"))
-    
+    # Images OCRisées à cette taille max (px, côté long) avant envoi au moteur :
+    # 1280 suffit pour détecter du texte (screenshots/scans) et divise par ~10
+    # le coût OCR des photos plein format (iPhone 4032px). 0 = désactive le
+    # downscaling (OCR pleine résolution, lent + gourmand).
+    OCR_IMAGE_MAX_PX = int(os.environ.get("HERMES_OCR_IMAGE_MAX_PX", "1280"))
+    # 0 = ne PAS OCR les images (classées par nom seul) — utile pour les gros
+    # lots de photos où le texte embarqué n'intéresse pas.
+    OCR_IMAGES = os.environ.get("HERMES_OCR_IMAGES", "1") not in ("0", "false", "no")
+    # 1 = le tri ignore les images : elles restent dans tri/input sans aucune
+    # décision (tri des photos — lieux, personnes… — fait à part, plus tard).
+    TRI_SKIP_IMAGES = os.environ.get("HERMES_TRI_SKIP_IMAGES", "0") in ("1", "true", "yes")
+    TRI_IMAGE_SKIP_SUFFIXES = {".jpg", ".jpeg", ".png", ".tif", ".tiff", ".bmp",
+                               ".webp", ".heic", ".heif", ".gif", ".raw", ".cr2",
+                               ".nef", ".dng"}
+    # Indexation KB : nombre max de caractères vectorisés par fichier (au-delà,
+    # seul le début est indexé). 0 = illimité (comportement historique, mais un
+    # gros CSV/TXT peut alors bloquer les embeddings Ollama pendant des heures).
+    KB_INDEX_MAX_CHARS = int(os.environ.get("HERMES_KB_INDEX_MAX_CHARS", "200000"))
+    # C182 : taille max d'un fichier indexé (Mo) — au-delà, refus explicite
+    KB_FILE_MAX_MO = float(os.environ.get("HERMES_KB_FILE_MAX_MO", "500"))
+
     # ========================================================================
     # API EXTERNES
     # ========================================================================

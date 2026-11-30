@@ -262,8 +262,13 @@ def ram_totale_go(snap: Optional[Dict[str, Any]] = None) -> Optional[float]:
 
 
 def ram_libre_go(snap: Optional[Dict[str, Any]] = None) -> Optional[float]:
-    snap = snap if snap is not None else snapshot()
-    ram = snap.get("ram") or {}
+    # NE PAS appeler snapshot() ici : snapshot() inclut gpu_info() qui shell-out
+    # (vulkaninfo/powershell) et peut pendre — le garde-fou RAM du tri ne doit
+    # dépendre que d'une lecture mémoire locale (psutil ou ctypes).
+    if snap is not None:
+        ram = snap.get("ram") or {}
+        return _go(ram.get("disponible_octets"))
+    ram = ram_info() or {}
     return _go(ram.get("disponible_octets"))
 
 

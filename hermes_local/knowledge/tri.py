@@ -96,6 +96,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from hermes_local.core.config import Config
+from hermes_local.core.safe_path import assert_within, PathTraversalError
 from hermes_local.knowledge import ingestion
 from hermes_local.knowledge.ner import RE_DATE
 from hermes_local.knowledge.recherche import score_mots_cles
@@ -239,7 +240,7 @@ def nom_fichier_normalise(path, texte: str = "", categorie: str = "",
     """Nom cible normalisé : AAAA-MM-JJ_Categorie_Emetteur.ext"""
     path = Path(path)
     d = date or date_document(texte, path)[0]
-    cat = _slug_fichier(categorie or "document")
+    cat = _slug_fichier(str(categorie or "document").replace("/", "-"))
     em = _slug_fichier(emetteur or path.stem)
     return f"{d}_{cat}_{em}{path.suffix.lower()}"
 
@@ -497,7 +498,9 @@ def _candidats_regles(texte: str, nom_fichier: str) -> List[Candidat]:
         touches = 0
         for mot in regle["mots"]:
             tige = mot[:5]
-            if any(t.startswith(tige) for t in contenu) or any(t.startswith(tige) for t in fichier):
+            if any(t.startswith(tige) for t in fichier):
+                touches += 3  # mot-clé dans le NOM DE FICHIER = signal fort (marque, client...)
+            elif any(t.startswith(tige) for t in contenu):
                 touches += 1
         if touches > 0:
             source = "regle_perso" if (regle["espace"], regle["categorie"]) in persos else "regle_defaut"
@@ -540,6 +543,14 @@ def _candidats_entites(texte: str, nom_fichier: str) -> List[Candidat]:
 # Chemins cibles
 # ============================================================================
 
+def _chemin_categorie(base: Path, categorie: str) -> Path:
+    """Catégorie pouvant contenir des '/' -> sous-dossiers imbriqués
+    (ex. 'Anthony/SUEZ/Daikin' -> base/Anthony/SUEZ/Daikin)."""
+    parts = [_slug_dossier(p) for p in str(categorie or "").split("/") if str(p).strip()]
+    cand = base.joinpath(*parts) if parts else base / "sans-nom"
+    return assert_within(base, cand, what="catégorie de tri")  # C183 anti path-traversal
+
+
 def chemin_cible(c: Candidat) -> Path:
     """Chemin PHYSIQUE du candidat. Les sensibles gardent la protection
     existante : espace_prive/verrouille/<categorie>/."""
@@ -555,10 +566,10 @@ def chemin_cible(c: Candidat) -> Path:
         p = Config.PRIVE_DIR / "Personnes" / cible
         return p / sous if sous else p
     if c.espace == "pro":
-        return Config.PRO_DOCS_DIR / cat
+        return _chemin_categorie(Config.PRO_DOCS_DIR, c.categorie)
     if c.sensible:
         return Config.PRIVE_VERROUILLE_DIR / cat
-    return Config.PRIVE_DIR / cat
+    return _chemin_categorie(Config.PRIVE_DIR, c.categorie)
 
 
 def _relatif(p: Path) -> str:
@@ -603,7 +614,8 @@ def _assurer_sous_dossiers_personne(base: Path) -> None:
 
 def analyser(path, use_ia: bool = True, min_confidence: Optional[float] = None,
              min_gap: Optional[float] = None,
-             hash_precalc: Optional[str] = None) -> Dict[str, Any]:
+             hash_precalc: Optional[str] = None,
+             skip_ocr: bool = False) -> Dict[str, Any]:
     """
     Analyse un document et propose un tri STRICT. Ne déplace rien, n'indexe
     rien, ne crée aucun dossier. NIVEAU 1 : espace pro/prive (mêmes seuils de
@@ -618,7 +630,8 @@ def analyser(path, use_ia: bool = True, min_confidence: Optional[float] = None,
     seuils = {"min_confidence": min_confidence, "min_gap": min_gap,
               "par_axe": dict(getattr(Config, "TRI_MIN_CONFIDENCE_AXE", {})),
               "sensible_min": seuil_sensible}
-    texte = ingestion._texte_apercu(path)
+    # A168 : skip_ocr=True -> pas de lecture de contenu (nom de fichier seul)
+    texte = "" if skip_ocr else ingestion._texte_apercu(path)
     hash_ = hash_precalc or sha256_fichier(path)
     date, date_source = date_document(texte, path)
 
@@ -767,7 +780,8 @@ def _suggestion_categorie(nom: str, texte: str) -> Optional[str]:
 
 def trier(dossier=None, dry_run: bool = False, indexer: bool = True, use_ia: bool = True,
           chiffrer_sensibles: bool = True, crypto=None, mode_sensible: Optional[str] = None,
-          collection: Optional[str] = None, delai_stabilite: Optional[float] = None) -> List[Dict[str, Any]]:
+          collection: Optional[str] = None, delai_stabilite: Optional[float] = None,
+          max_fichiers: Optional[int] = None, skip_ocr: bool = False) -> List[Dict[str, Any]]:
     """
     Tri strict de l'entrée (défaut Config.INGEST_DIR = tri/input) :
     - fichier instable (écriture en cours) -> laissé dans l'entrée, réessayé au
@@ -831,8 +845,18 @@ def trier(dossier=None, dry_run: bool = False, indexer: bool = True, use_ia: boo
     lock = _acquerir_run_lock()
     check_every = max(1, int(getattr(Config, "TRI_RAM_CHECK_EVERY", 25)))
     garde_fou = float(getattr(Config, "TRI_RAM_GARDEFOU_GO", 2.0))
+    traites = 0
     for n, f in enumerate(sorted(dossier.iterdir())):
         if not f.is_file() or f.name.startswith("."):
+            continue
+        # A167 : --max N -> on s'arrête proprement après N fichiers traités
+        if max_fichiers is not None and traites >= max_fichiers:
+            logger.info("tri: --max %d atteint — arrêt propre (reprise au prochain run)", max_fichiers)
+            break
+        # HERMES_TRI_SKIP_IMAGES=1 : les photos restent dans l'entrée, non
+        # traitées (le tri des photos — lieux, personnes… — est un chantier
+        # séparé). Aucun hash, aucune décision, aucun déplacement.
+        if getattr(Config, "TRI_SKIP_IMAGES", False) and f.suffix.lower() in getattr(Config, "TRI_IMAGE_SKIP_SUFFIXES", set()):
             continue
         # Garde-fou RAM (anti exit 137/OOM) : si la RAM libre passe sous le
         # seuil, on attend un peu que ça se libère, puis on s'arrête PROPREMENT
@@ -879,7 +903,7 @@ def trier(dossier=None, dry_run: bool = False, indexer: bool = True, use_ia: boo
                         if deja.get("destination") else Config.PRIVE_DIR / CATEGORIE_SECOURS)
             dest_dir.mkdir(parents=True, exist_ok=True)
             nom = nom_fichier_normalise(f, "", deja.get("categorie") or CATEGORIE_SECOURS)
-            dest = _eviter_collision(dest_dir / nom)
+            dest = assert_within(Config.BASE_DIR, _eviter_collision(dest_dir / nom), what="destination de tri")  # C183
             shutil.move(str(f), str(dest))
             marquer_indexe(h, dest)  # référence croisée, pas de réindexation
             res = {"fichier": str(f), "nom_original": f.name, "hash": h,
@@ -894,13 +918,14 @@ def trier(dossier=None, dry_run: bool = False, indexer: bool = True, use_ia: boo
             resultats.append(res)
             continue
         try:
-            res = analyser(f, use_ia=use_ia, hash_precalc=h)
+            res = analyser(f, use_ia=use_ia, hash_precalc=h, skip_ocr=skip_ocr)
         except Exception as e:
             resultats.append({"fichier": str(f), "etat": "erreur", "erreur": str(e),
                               "destination": None, "indexe": False})
             continue
         res["fichier"] = str(f)
         res["nom_original"] = f.name
+        traites += 1  # A167 : compte les fichiers effectivement traités
         _log_scores(res)
 
         if dry_run:
@@ -921,7 +946,7 @@ def trier(dossier=None, dry_run: bool = False, indexer: bool = True, use_ia: boo
             emetteur = c.get("cible", "") if c and c.get("axe") in (AXE_PROJET, AXE_PERSONNE) else ""
             nom = nom_fichier_normalise(f, res.get("apercu", ""), res["categorie"],
                                         emetteur=emetteur, date=res.get("date"))
-            dest = _eviter_collision(dest_dir / nom)
+            dest = assert_within(Config.BASE_DIR, _eviter_collision(dest_dir / nom), what="destination de tri")  # C183
             if res["sensible"] and mode == "fichier" and chiffrer_sensibles:
                 try:
                     from hermes_local.securite.crypto import LocalCrypto
@@ -951,7 +976,7 @@ def trier(dossier=None, dry_run: bool = False, indexer: bool = True, use_ia: boo
             # nom de fichier ni de contenu en clair dans les logs).
             from hermes_local.espaces.espaces import verrouiller_dossier
             verrouiller_dossier(attente)
-            dest = _eviter_collision(attente / f.name)
+            dest = assert_within(Config.BASE_DIR, _eviter_collision(attente / f.name), what="sas attente")  # C183
             shutil.move(str(f), str(dest))
             res["destination"] = str(dest)
             sidecar = attente / (dest.name + ".tri.json")
@@ -1020,7 +1045,7 @@ def purger_attente(ttl_jours: Optional[int] = None, dry_run: bool = False) -> Li
                "scores": entry.get("scores", []), "candidat": entry.get("candidat")}
         if not dry_run:
             secours.mkdir(parents=True, exist_ok=True)
-            dest = _eviter_collision(secours / f.name)
+            dest = assert_within(Config.BASE_DIR, _eviter_collision(secours / f.name), what="secours")  # C183
             shutil.move(str(f), str(dest))
             res["destination"] = str(dest)
             (Path(Config.TRI_ATTENTE_DIR) / (f.name + ".tri.json")).unlink(missing_ok=True)
@@ -1119,7 +1144,7 @@ def valider(fichier, action: str, dans: Optional[str] = None, categorie: Optiona
     emetteur = (nom or cmeta.get("cible", "")) if axe_final in (AXE_PERSONNE, AXE_PROJET) else ""
     nom_cible = nom_fichier_normalise(f, "", res.get("categorie") or meta.get("categorie", ""),
                                       emetteur=emetteur, date=meta.get("date"))
-    dest = _eviter_collision(dest_dir / nom_cible)
+    dest = assert_within(Config.BASE_DIR, _eviter_collision(dest_dir / nom_cible), what="validation")  # C183
 
     if sensible and mode == "fichier" and chiffrer_sensibles:
         from hermes_local.securite.crypto import LocalCrypto
@@ -1184,7 +1209,7 @@ def reclasser(fichier, dans: str, categorie: Optional[str] = None, espace: Optio
     if not cible.is_dir():
         raise ValueError(f"dossier non confirmé (inexistant) : {dans}")
     h = sha256_fichier(f)
-    dest = _eviter_collision(cible / f.name)  # reclassement : nom courant conservé
+    dest = assert_within(Config.BASE_DIR, _eviter_collision(cible / f.name), what="reclassement")  # C183 : nom courant conservé
     res: Dict[str, Any] = {"fichier": str(f), "nom_original": f.name, "hash": h,
                            "etat": ETAT_CLASSE, "destination": None, "indexe": False,
                            "methode": f"reclassement manuel -> {dans}", "seuils": _seuils()}
@@ -1211,14 +1236,73 @@ def reclasser(fichier, dans: str, categorie: Optional[str] = None, espace: Optio
     return res
 
 
+def lister_regles() -> List[Dict[str, Any]]:
+    """A176 : règles perso (regles_classement.json), telles quelles."""
+    return ingestion.charger_regles_utilisateur()
+
+
+def exporter_regles(path) -> int:
+    """A176 : exporte les règles perso en JSON. Retourne le nb de règles."""
+    regles = lister_regles()
+    Path(path).write_text(json.dumps(regles, indent=2, ensure_ascii=False), encoding="utf-8")
+    return len(regles)
+
+
+def importer_regles(path) -> int:
+    """A176 : importe des règles perso depuis un JSON (liste de {espace, categorie, mots})."""
+    data = json.loads(Path(path).read_text(encoding="utf-8"))
+    if not isinstance(data, list):
+        raise ValueError("Le fichier doit contenir une liste JSON de règles")
+    p = Path(Config.BASE_DIR) / ingestion.FICHIER_REGLES_UTILISATEUR
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
+    return len(data)
+
+
+def renommer_categorie(espace: str, ancien: str, nouveau: str) -> Path:
+    """A174 : renomme une catégorie (dossier déplacé + règles perso mises à jour)."""
+    base = Config.PRO_DOCS_DIR if espace == "pro" else Config.PRIVE_DIR
+    src = assert_within(base, _chemin_categorie(base, ancien), what="catégorie source")  # C183
+    dst = assert_within(base, _chemin_categorie(base, nouveau), what="catégorie cible")  # C183
+    if src.exists():
+        if dst.exists():
+            raise ValueError(f"La catégorie cible existe déjà : {dst}")
+        shutil.move(str(src), str(dst))
+    # met à jour les règles perso pointant sur l'ancienne catégorie
+    regles = lister_regles()
+    for r in regles:
+        if r.get("espace") == espace and r.get("categorie") == ancien:
+            r["categorie"] = nouveau
+    p = Path(Config.BASE_DIR) / ingestion.FICHIER_REGLES_UTILISATEUR
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(json.dumps(regles, indent=2, ensure_ascii=False), encoding="utf-8")
+    return dst
+
+
+def suggestions_regles(min_score: float = 0.5, top: int = 10) -> List[Dict[str, Any]]:
+    """A178 : candidats récurrents dans le sas d'attente -> suggestions de règles perso."""
+    import collections
+    compteur: Dict[tuple, list] = collections.defaultdict(list)
+    for r in lister_attente():
+        for c in r.get("candidats", []):
+            if (c.get("score") or 0) >= min_score:
+                cle = (c.get("espace", "?"), c.get("categorie", "?"), c.get("cible", ""))
+                compteur[cle].append(c.get("score"))
+    out = [{"espace": k[0], "categorie": k[1], "cible": k[2],
+            "nb": len(v), "score_moyen": round(sum(v) / len(v), 3)}
+           for k, v in compteur.items()]
+    out.sort(key=lambda x: (-x["nb"], -x["score_moyen"]))
+    return out[:top]
+
+
 def _ajouter_regle_perso(espace: str, categorie: str, mots: List[str]) -> None:
     """Alimente regles_classement.json (règles perso, prioritaires) avec les
     mots-clés fournis EXPLICITEMENT lors d'un reclassement manuel."""
     p = Path(Config.BASE_DIR) / ingestion.FICHIER_REGLES_UTILISATEUR
     regles = ingestion.charger_regles_utilisateur()
     regles = [r for r in regles
-              if not (r["espace"] == espace and r["categorie"] == categorie.lower())]
-    regles.insert(0, {"espace": espace, "categorie": categorie.lower(),
+              if not (r["espace"] == espace and r["categorie"] == categorie)]
+    regles.insert(0, {"espace": espace, "categorie": categorie,
                        "sensible": False, "mots": [m.lower() for m in mots]})
     p.parent.mkdir(parents=True, exist_ok=True)
     p.write_text(json.dumps(regles, indent=2, ensure_ascii=False), encoding="utf-8")

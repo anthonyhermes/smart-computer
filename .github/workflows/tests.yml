@@ -10,6 +10,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # historique complet pour gen_releases.py (RELEASES.md)
 
       - name: Set up Python 3.12
         uses: actions/setup-python@v5
@@ -26,3 +28,12 @@ jobs:
 
       - name: Run unit tests
         run: python -m pytest tests/ -q
+
+      - name: Doc CLI à jour (gen_cli_doc.py --check)
+        run: python scripts/gen_cli_doc.py --check
+
+      - name: Audit sécurité du dépôt (security_check.py)
+        run: python scripts/security_check.py --json
+
+      - name: Porte check_all (security + doc CLI + RELEASES.md)
+        run: python scripts/check_all.py --quick --with-releases

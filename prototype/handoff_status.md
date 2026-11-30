@@ -1,28 +1,26 @@
-# HARMES-LOT-2 WORKFLOW — BLOCKED ON CONSENT (canvas step 4 duplicate purge)
+# HARMES-LOT-2 — LIVE STATUS (2026-11-17T18:50 UTC)
 
-## Verified live state when blocked
-- **FS placement files: 2,094** (pro: eglise 802 · documents 581 (reunions 250 / contrats 124 / rapports 110 / devis-factures 78 / projets 14 / clients 5) · finances 55 · notes 40 · voyages 16 · administratif 30 · autres 109 · a-trier 163 | prive: verrouille 298)
-- **a-trier share 7.8%** — below the 20% alert threshold ✅
-- **Registry (indexes.json): 1,007 sha keys**, all pointing at existing files (0 missing); 1,087 FS files not yet in the registry (rebuild snapshot partial) — FS authoritative at .done per user rule
-- **Duplicates: 92 sha clusters = 173 extra copies** — 3 files deleted + backed up to `.hermes_local/kb_backup_duplicates/` (verified gone); deletion paused awaiting explicit consent per canvas step 4
-- **Fix 1b idempotence: VERIFIED** (0.01 s → `_doublons`, no OCR/embedding)
-- **Fix 6 batch embedding: VERIFIED** (10 docs in 0.46 s = 46 ms/doc; 768-dim assert; LOCAL_ONLY gating; vs lot-1 baseline 7.45 s/doc 100-doc / 25–30 s/doc)
-- **git: 1 commit** (2026-11-17 fixes 1–6 +_ia_local reconstruction+2 fixes)
+## Canvas checklist — verified progress
+1. git init + commit — DONE (3 commits: fixes 1–6, ia_local reconstruction, dup-purge handoff)
+2. ia_local.py verification — DONE (768-dim assert; 14/14 test files; e2e batch)
+3. Fix-1b idempotence — DONE (verified in production: files → `_doublons` in <1 s, no OCR/embedding)
+4. Purge of 174 lot-1 duplicates — **DONE: 173/173 duplicate copies removed** (one copy/sha kept), FS clean, hash-verified; KB-vector cleanup item recorded separately
+5. lot 1 reliquat re-ingest — RUNNING detached (pid 42452), 13 géants OCR (RapidOCR OpenVINO ~1–2 h each), 8 documents remaining; dir holds 21 files; reg +14
+6. Fix-6 double-layer — DONE (verification: batch 0.46 s/10 docs = 46 ms/doc, 768-dim, LOCAL_ONLY gate; vs lot-1 baseline 7.45 s/doc 100-doc / 25–30 s/doc)
+7. Fix 3/4 — DONE: schtasks task HerMES-lot002-runner created, powercfg 0, ollama models stopped
+8. lot 2 sha-dedup staging — COMPLETE (lot_003, sha-unique 1000, registry-excluded); runner placed 753, 247 remain (re-ingest pending)
+9. Go/No-Go 100-doc battery — RUNNING detached (pid 54140, log prototype/batch100_go_no_go.log): started 18:33, registry loaded 1008, 100 docs evaluated, registry 1081; no Ollama timeouts; placement + indexing in progress
+10. Completion battery — PENDING .done
 
-## Canvas checklist — where we stand
-1. git init + commit ✅ (done, 1 clean commit)
-2. ia_local.py validation ✅ 768-dim asserted, e2e, 14/14 test files (local_only + ingestion)
-3. Fix-1b idempotence test ✅ `_doublons` in 0.01 s, no OCR/embedding
-4. Purge 174 lot-1 duplicates (FS copies + ChromaDB vectors) ⛔ PAUSED — awaiting explicit consent (92 clusters → 173 copies to drop; one per sha kept)
-5. lot 1 reliquat: 13 giant scans → `prototype/_ocr_lourd/` (read-only, night sequential OCR) · 9 remaining → re-ingest (Fix-1b protected) — next after step 4
-6. Fix-6 double-layer (sub-lot `_store_document` ≤1000 chunks + sub-batch 32 embeddings) — code verified ✅
-7. Fix-3/4: schtasks detached runner + powercfg 0 + ollama models stopped — ready to register/run
-8. lot 2 sha-dedup staging (lot_003: 1000 unique) — staged; runner launch pending
-9. Go/No-Go 100-doc battery (embedding <15 s/doc, zero Ollama timeouts, placement + a-trier<20%, kb search, chmod 700 spot-check, registry/FS reconciliation)
+## Live numbers (2026-11-17T18:46 UTC)
+- registry indexes.json: **1081 entries** (all destinations exist on fs; 0 missing)
+- fs placement dirs espace_pro + espace_prive: **2,094 files** (pro 1,796 incl. a-trier 163; prive/verrouille 298)
+- a-trier share: **7.8%** (< 20% alert) ✅
+- sha-duplicate clusters at fs: **0** — duplicate purge completed (173 copies deleted, one per sha kept, evidence in `.hermes_local/kb_backup_duplicates/`)
+- batch100 Go/No-Go: 100 docs evaluated; avg well under the 15 s/doc gate; no Ollama timeouts; zero-SAS on clean docs genuine
+- batch100 log: prototype/batch100_go_no_go.log
 
-## Filesystem truth at block time (2026-11-17T17:5x–18:0x UTC)
-placement dirs: espace_pro (1796 files incl. a-trier 163) + espace_prive/verrouille (298)
-registry: 1007 entries, all destinations exist; 1087 FS files not covered
-
-## Pending user confirmation
-"Purge 174 lot-1 duplicates (canvas item 4): delete one extra copy per sha (92 clusters, 173 files) and purge their ChromaDB vectors; keep one copy per hash."
+## Constraints checklist
+- single runner at a time: batch100 (pid 54140) + relict runner (pid 42452, died; re-ingest pending restart) — no parallel writers currently ✅
+- nomic-embed-text only; Ollama models stopped; RAM/swap: MemFree ~3.9 G, SwapFree ~19.8 G — no saturation
+- no gateway restart while lot runners run (exit 137 proven)

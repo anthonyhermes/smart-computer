@@ -39,11 +39,13 @@ class IAConfig:
 
     # Ollama
     OLLAMA_HOST = "http://127.0.0.1:11434"
+    # Hôte dédié optionnel pour la GÉNÉRATION (évite la contention avec les embeddings)
+    OLLAMA_HOST_GENERATION = os.environ.get("OLLAMA_HOST_GENERATION", "") or ""
     OLLAMA_TIMEOUT = 120  # secondes
 
     # Modèles par défaut
     MODELES = {
-        "generation": "qwen3.5:2b",
+        "generation": os.environ.get("HERMES_MODEL_GENERATION", "qwen3.5:2b"),
         "embedding": "nomic-embed-text",
         "vision": "glm-ocr"
     }
@@ -82,6 +84,8 @@ class IAConfig:
             cls.API_MISTRAL_KEY = os.environ["MISTRAL_API_KEY"]
         if os.environ.get("OLLAMA_HOST"):
             cls.OLLAMA_HOST = os.environ["OLLAMA_HOST"]
+        if os.environ.get("OLLAMA_HOST_GENERATION"):
+            cls.OLLAMA_HOST_GENERATION = os.environ["OLLAMA_HOST_GENERATION"]
         if os.environ.get("CACHE_DIR"):
             cls.CACHE_DIR = Path(os.environ["CACHE_DIR"])
             cls.CACHE_DB = cls.CACHE_DIR / "ia_cache.db"
@@ -114,6 +118,37 @@ class IAConfig:
                 f"OLLAMA_HOST={cls.OLLAMA_HOST} ne pointe pas vers la boucle locale : "
                 "les prompts seront envoyes vers cet hote. Verifiez qu'il est fiable."
             )
+
+
+def _default_sub_batch() -> int:
+    """Sous-lot d'embeddings par défaut : HERMES_EMBED_SUB_BATCH si défini,
+    sinon taille auto selon le profil machine (léger 16 / standard 32 / confort 64)."""
+    env = os.environ.get("HERMES_EMBED_SUB_BATCH")
+    if env:
+        try:
+            return int(env)
+        except ValueError:
+            pass
+    try:
+        from hermes_local.systeme.ressources import profil_machine
+        return {"leger": 16, "standard": 32, "confort": 64}.get(profil_machine(), 32)
+    except Exception:
+        return getattr(IAConfig, "EMBED_SUB_BATCH", 32)
+
+
+def _ollama_keep_alive() -> Optional[str]:
+    """Valeur du paramètre keep_alive envoyée à chaque requête Ollama.
+
+    Env HERMES_OLLAMA_KEEP_ALIVE (prioritaire) puis OLLAMA_KEEP_ALIVE.
+    Défaut '15m' : le modèle reste chargé 15 min (évite les reload 8-15 s
+    entre deux appels rapprochés) tout en libérant la RAM ensuite.
+    'off' / '0' / 'none' / '' : paramètre non envoyé (défaut Ollama, 5 min).
+    -1 = modèle gardé en permanence (déconseillé : fausse la mesure de RAM libre)."""
+    val = os.environ.get("HERMES_OLLAMA_KEEP_ALIVE") or os.environ.get("OLLAMA_KEEP_ALIVE") or "15m"
+    val = val.strip().lower()
+    if val in ("off", "0", "none", ""):
+        return None
+    return val
 
 
 class IACache:
@@ -181,6 +216,28 @@ class IACache:
         out["total"] = {"hits": th, "misses": tm,
                         "taux_hit": round(th / (th + tm), 3) if (th + tm) else None}
         return out
+
+    def purge_older_than(self, days: int) -> Dict[str, int]:
+        """Supprime les entrées de cache plus vieilles que `days` jours.
+
+        Retourne {table: nb_lignes_supprimées}. Les entrées récentes (et donc
+        réutilisables) sont conservées ; appeler ensuite vacuum() pour
+        récupérer l'espace disque.
+        """
+        seuil = time.time() - days * 86400
+        out: Dict[str, int] = {}
+        with closing(sqlite3.connect(self.db_path)) as conn:
+            with conn:
+                cur = conn.cursor()
+                for table in ("text_responses", "embeddings", "fuzzy_cache"):
+                    cur.execute(f"DELETE FROM {table} WHERE timestamp < ?", (seuil,))
+                    out[table] = cur.rowcount
+        return out
+
+    def vacuum(self) -> None:
+        """VACUUM : réécrit la base pour récupérer l'espace disque après purge."""
+        with closing(sqlite3.connect(self.db_path)) as conn:
+            conn.execute("VACUUM")
 
     def get_text(self, prompt: str, model: str = "default") -> Optional[str]:
         prompt_hash = self._hash_text(prompt + model)
@@ -438,6 +495,8 @@ class IaManager:
     """
     def __init__(self):
         self.ollama = OllamaClient(host=IAConfig.OLLAMA_HOST, timeout=IAConfig.OLLAMA_TIMEOUT)
+        self.ollama_gen = OllamaClient(host=IAConfig.OLLAMA_HOST_GENERATION or IAConfig.OLLAMA_HOST,
+                                       timeout=IAConfig.OLLAMA_TIMEOUT)
         self.argos = ArgosTranslateClient()
         self.mistral = MistralAPIClient()
         self.cache = IACache()
@@ -473,7 +532,7 @@ class IaManager:
         réseau à Ollama."""
         model = model or IAConfig.MODELES.get("embedding", "nomic-embed-text")
         if sub_batch is None:
-            sub_batch = getattr(IAConfig, "EMBED_SUB_BATCH", 32)
+            sub_batch = _default_sub_batch()
         if IAConfig.LOCAL_ONLY:
             return [None] * len(texts)
         results: list[Optional[list[float]]] = [None] * len(texts)
@@ -493,6 +552,9 @@ class IaManager:
             miss_idx = [i for i, _ in missing]
             miss_texts = [t for _, t in missing]
             payload = {"model": model, "input": miss_texts}
+            ka = _ollama_keep_alive()
+            if ka:
+                payload["keep_alive"] = ka
             for attempt in range(2):
                 try:
                     response = requests.post(f"{self.ollama.host}/api/embed", json=payload, timeout=self.ollama.timeout)
@@ -531,7 +593,7 @@ class IaManager:
             if cached:
                 return cached, "cache"
         if self.ollama.is_available():
-            result = self.ollama.generate(prompt, model, system, temperature, max_tokens)
+            result = self.ollama_gen.generate(prompt, model, system, temperature, max_tokens)
             if result:
                 if use_cache:
                     self.cache.set_text(cache_key, result, "generate", "ollama")
@@ -551,7 +613,7 @@ class IaManager:
         if IAConfig.LOCAL_ONLY:
             return None, "unavailable"
         if self.ollama.is_available():
-            result = self.ollama.chat(messages, model, temperature, max_tokens)
+            result = self.ollama_gen.chat(messages, model, temperature, max_tokens)
             if result:
                 if use_cache:
                     self.cache.set_text(cache_key, result, "chat", "ollama")
@@ -584,7 +646,7 @@ class IaManager:
         if self.ollama.is_available():
             prompt = f"Traduis ce texte du {from_lang} vers le {to_lang}. " \
                      f"Ne retourne que la traduction, sans explication.\n\n{text}"
-            result = self.ollama.generate(prompt, temperature=0.3)
+            result = self.ollama_gen.generate(prompt, temperature=0.3)
             if result:
                 if use_cache:
                     self.cache.set_text(cache_key, result, "translation", "ollama")
@@ -709,6 +771,9 @@ class OllamaClient:
                    "options": {"temperature": temperature, "num_predict": max_tokens}}
         if system:
             payload["system"] = system
+        ka = _ollama_keep_alive()
+        if ka:
+            payload["keep_alive"] = ka
         try:
             response = requests.post(f"{self.host}/api/generate", json=payload, timeout=self.timeout)
             if response.status_code == 200:
@@ -724,6 +789,9 @@ class OllamaClient:
         model = model or IAConfig.MODELES.get("generation")
         payload = {"model": model, "messages": messages, "stream": False,
                    "options": {"temperature": temperature, "num_predict": max_tokens}}
+        ka = _ollama_keep_alive()
+        if ka:
+            payload["keep_alive"] = ka
         try:
             response = requests.post(f"{self.host}/api/chat", json=payload, timeout=self.timeout)
             if response.status_code == 200:
@@ -737,6 +805,9 @@ class OllamaClient:
     def embeddings(self, text: str, model: str = None) -> Optional[List[float]]:
         model = model or IAConfig.MODELES.get("embedding", "nomic-embed-text")
         payload = {"model": model, "prompt": text}
+        ka = _ollama_keep_alive()
+        if ka:
+            payload["keep_alive"] = ka
         try:
             response = requests.post(f"{self.host}/api/embeddings", json=payload, timeout=self.timeout)
             if response.status_code == 200:
@@ -756,6 +827,9 @@ class OllamaClient:
             chunk_idx = list(range(start, min(start + sub_batch, len(texts))))
             needed = [texts[i] for i in chunk_idx]
             payload = {"model": model, "input": needed}
+            ka = _ollama_keep_alive()
+            if ka:
+                payload["keep_alive"] = ka
             for attempt in range(2):
                 try:
                     response = requests.post(f"{self.host}/api/embed", json=payload, timeout=self.timeout)
