@@ -2446,7 +2446,9 @@ def cmd_ingest(args) -> int:
             "erreurs": sum(1 for x in d if x.get("erreur")),
             "duree_s": round(_t.time() - t0, 2),
         }
-        Path(args.rapport).write_text(json.dumps(rapport, ensure_ascii=False, indent=2), encoding="utf-8")
+        rp = Path(args.rapport)
+        rp.parent.mkdir(parents=True, exist_ok=True)  # fix main 01bfe46 : crée l'arborescence cible
+        rp.write_text(json.dumps(rapport, ensure_ascii=False, indent=2), encoding="utf-8")
         print(f"Rapport -> {args.rapport} ({rapport['total']} fichiers, {rapport['duree_s']} s)", file=sys.stderr)
     if args.json:
         _print_json([r.to_dict() for r in resultats])
@@ -2508,8 +2510,10 @@ def cmd_scan(args) -> int:
     if copie is not None:
         d["copie"] = copie
     if args.rapport:
-        Path(args.rapport).write_text(json.dumps(d, indent=2, ensure_ascii=False),
-                                      encoding="utf-8")
+        rp = Path(args.rapport)
+        rp.parent.mkdir(parents=True, exist_ok=True)  # fix main 01bfe46 : crée l'arborescence cible
+        rp.write_text(json.dumps(d, indent=2, ensure_ascii=False),
+                      encoding="utf-8")
     if args.json:
         _print_json(d)
         return 0
