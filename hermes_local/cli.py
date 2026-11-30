@@ -72,7 +72,8 @@ def cmd_status(args) -> int:
         c = IACache()
         db = Path(c.db_path)
         statut["cache"] = {
-            **c.stats(),
+            **(statut.get("cache") or {}),
+            "stats": c.stats(),
             "db": str(db),
             "taille_mo": round(db.stat().st_size / 1e6, 1) if db.exists() else 0,
         }

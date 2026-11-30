@@ -126,7 +126,9 @@ def test_seuil_par_axe_theme_vs_entite(tmp_path, monkeypatch):
     avec le seuil projet 0.60."""
     from hermes_local.knowledge import tri
     _patch(monkeypatch, tmp_path)
-    f = tmp_path / "contrat.txt"
+    # nom de fichier neutre : un mot-clé dans le NOM compte x3 (signal fort),
+    # on veut ici tester le seuil sur le seul contenu (0.67 < 0.75)
+    f = tmp_path / "zz.txt"
     f.write_text("contrat et clause signés.", encoding="utf-8")
     assert tri.analyser(f, use_ia=False)["etat"] == tri.ETAT_A_VALIDER  # 0.67 < 0.75
     monkeypatch.setattr(Config, "TRI_MIN_CONFIDENCE_AXE",
