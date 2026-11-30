@@ -33,8 +33,10 @@ logger = logging.getLogger(__name__)
 
 class IAConfig:
     """Configuration centralisée pour les appels IA"""
-    # Chemins
-    CACHE_DIR = Path.home() / ".hermes_cache"
+    # Chemins — consolidation : tout sous ~/.hermes_local (jamais de fichier
+    # projet à la racine de la home). HERMES_CACHE_DIR pour surcharger.
+    CACHE_DIR = Path(os.environ.get(
+        "HERMES_CACHE_DIR", str(Path.home() / ".hermes_local" / "cache")))
     CACHE_DB = CACHE_DIR / "ia_cache.db"
 
     # Ollama
