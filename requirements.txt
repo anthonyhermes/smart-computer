@@ -18,10 +18,13 @@ beautifulsoup4>=4.12.0,<5
 # Pour les embeddings et vector store
 chromadb>=0.4.0,<2
 
-# OCR (PDF scannés et images -> texte, 100 % local) : RapidOCR ONNX par défaut
-# (pack latin téléchargé au 1er usage, zéro binaire système) ; pytesseract +
-# binaire tesseract restent le fallback (Config.OCR_ENGINE / HERMES_OCR_ENGINE)
-rapidocr-onnxruntime>=1.4.0,<2
+# OCR (PDF scannés et images -> texte, 100 % local) : RapidOCR + OpenVINO
+# (backend CPU Intel ~5x plus rapide qu'ONNX Runtime ; repli auto sur
+# onnxruntime, voir Config.OCR_BACKEND / HERMES_OCR_BACKEND).
+# pytesseract + binaire tesseract restent le fallback ultime (HERMES_OCR_ENGINE).
+rapidocr>=3.10,<4
+openvino>=2026.0
+onnxruntime>=1.16
 pytesseract>=0.3.10,<1
 Pillow>=10.0.0
 

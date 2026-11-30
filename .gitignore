@@ -73,3 +73,14 @@ addins/office.js
 # Exécutable d'installation généré (build_exe.ps1 en local, workflow build-installer-exe en CI)
 scripts/windows/setup_hermes.exe
 scripts/windows/setup_hermes.exe.sha256
+
+# Rapports générés (ne jamais versionner)
+rapports/
+*.log
+prototype/*.log
+prototype/*_last.txt
+
+# documents personnels de test (prototype) — jamais versionnés
+prototype/batch_stage/
+prototype/measure_stage/
+prototype/logs_battery/

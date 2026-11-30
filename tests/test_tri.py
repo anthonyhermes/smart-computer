@@ -405,7 +405,7 @@ def _run_cli(*args, tmp_path):
     env.pop("HERMES_MASTER_KEY", None)
     env.pop("MISTRAL_API_KEY", None)
     return subprocess.run([sys.executable, str(ROOT / "cli.py"), *args],
-                          capture_output=True, text=True, cwd=ROOT, env=env, timeout=120)
+                          capture_output=True, text=True, encoding="utf-8", errors="replace", cwd=ROOT, env=env, timeout=120)
 
 
 def test_cli_tri_analyser_traiter_attente_valider(tmp_path):
@@ -579,7 +579,7 @@ def test_registre_hash_persistant(tmp_path, monkeypatch):
     assert tri.deja_indexe("abc123")["destination"].endswith("doc.txt")
     tri.marquer_indexe("abc123", base / "y" / "doc.txt")  # doublon : 2e destination
     entry = tri.deja_indexe("abc123")
-    assert len(entry["destinations"]) == 2 and entry["destination"].endswith("x/doc.txt")
+    assert len(entry["destinations"]) == 2 and entry["destination"].endswith("x" + os.sep + "doc.txt")
 
 
 def test_doublon_reference_croisee(tmp_path, monkeypatch):

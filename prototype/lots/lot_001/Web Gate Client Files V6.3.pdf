@@ -1,0 +1,22 @@
+[PDF]
+Version = 2.0
+
+[Package Definition]
+Name = Web Gate Client Files V6.3
+Version = 6.3.1
+Publisher = Schneider Electric
+Language = English
+Programs = Setup
+MifFileName = Web Gate Client Files V6.3.mif
+MifName = Web Gate Client Files V6.3
+MifVersion = 6.3.1
+MifPublisher = Schneider Electric
+
+[Setup]
+Name = Automated Minimum Installation
+CommandLine = msiexec /m "Web Gate Client Files V6.3.mif" /qn /I "Web Gate Client Files V6.3.msi"
+SupportedClients = Win 9x, Win NT (i386)
+UserInputRequired = False
+RemoveProgram = True
+UnInstallKey = {29319050-63ED-4E3D-B5F9-419DFE86BF1D}
+

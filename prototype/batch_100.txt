@@ -1,0 +1,100 @@
+C:/Users/antho/.hermes_local/tri/input\_MANIFESTE.txt
+C:/Users/antho/.hermes_local/tri/input\_verification_sha256.txt
+C:/Users/antho/.hermes_local/tri/input\_log_ia.txt
+C:/Users/antho/.hermes_local/tri/input\_log_ia_runtime.txt
+C:/Users/antho/.hermes_local/tri/input\KB_MIGRATION_BGEM3.md
+C:/Users/antho/.hermes_local/tri/input\STRUCTURE_IA_ETAT.md
+C:/Users/antho/.hermes_local/tri/input\MANIFEST__1.txt
+C:/Users/antho/.hermes_local/tri/input\requirements.txt
+C:/Users/antho/.hermes_local/tri/input\requirements_freeze_20261111.txt
+C:/Users/antho/.hermes_local/tri/input\glossary__3.txt
+C:/Users/antho/.hermes_local/tri/input\rapport_2025__3.pdf
+C:/Users/antho/.hermes_local/tri/input\sample_document__2.txt
+C:/Users/antho/.hermes_local/tri/input\rapport_2025__2.md
+C:/Users/antho/.hermes_local/tri/input\devis_2025_0042__2.docx
+C:/Users/antho/.hermes_local/tri/input\B_3.1_26FR30046_O_SIF_MEM_ENS_004_E_PERRIER_Mémoire_Technique_EN__2.docx
+C:/Users/antho/.hermes_local/tri/input\bordereau__2.html
+C:/Users/antho/.hermes_local/tri/input\jeu_de_shared_2025__2.pptx
+C:/Users/antho/.hermes_local/tri/input\B_3.1_26FR30046_O_SIF_MEM_ENS_004_E_PERRIER_Mémoire_Technique__2.docx
+C:/Users/antho/.hermes_local/tri/input\glossary__2.txt
+C:/Users/antho/.hermes_local/tri/input\B_3.1_26FR30046_O_SIF_MEM_ENS_004_E_PERRIER_Mémoire_Technique_EN__1.docx
+C:/Users/antho/.hermes_local/tri/input\bordereau__1.html
+C:/Users/antho/.hermes_local/tri/input\devis_2025_0042__1.docx
+C:/Users/antho/.hermes_local/tri/input\B_3.1_26FR30046_O_SIF_MEM_ENS_004_E_PERRIER_Mémoire_Technique__1.docx
+C:/Users/antho/.hermes_local/tri/input\jeu_de_shared_2025__1.pptx
+C:/Users/antho/.hermes_local/tri/input\rapport_2025__2.pdf
+C:/Users/antho/.hermes_local/tri/input\rapport_2025__1.md
+C:/Users/antho/.hermes_local/tri/input\sample_document__1.txt
+C:/Users/antho/.hermes_local/tri/input\bordereau__3.html
+C:/Users/antho/.hermes_local/tri/input\rapport_2025__4.pdf
+C:/Users/antho/.hermes_local/tri/input\rapport_2025__3.md
+C:/Users/antho/.hermes_local/tri/input\jeu_de_shared_2025__3.pptx
+C:/Users/antho/.hermes_local/tri/input\devis_2025_0042__3.docx
+C:/Users/antho/.hermes_local/tri/input\B_3.1_26FR30046_O_SIF_MEM_ENS_004_E_PERRIER_Mémoire_Technique__3.docx
+C:/Users/antho/.hermes_local/tri/input\sample_document__3.txt
+C:/Users/antho/.hermes_local/tri/input\B_3.1_26FR30046_O_SIF_MEM_ENS_004_E_PERRIER_Mémoire_Technique_EN__3.docx
+C:/Users/antho/.hermes_local/tri/input\glossary__4.txt
+C:/Users/antho/.hermes_local/tri/input\README__11.md
+C:/Users/antho/.hermes_local/tri/input\translation_log__1.txt
+C:/Users/antho/.hermes_local/tri/input\ARBORESCENCE__1.md
+C:/Users/antho/.hermes_local/tri/input\README__10.md
+C:/Users/antho/.hermes_local/tri/input\04_evaluation__1.md
+C:/Users/antho/.hermes_local/tri/input\03_prompts__1.md
+C:/Users/antho/.hermes_local/tri/input\02_versionnement__1.md
+C:/Users/antho/.hermes_local/tri/input\01_secrets__1.md
+C:/Users/antho/.hermes_local/tri/input\00_principes__1.md
+C:/Users/antho/.hermes_local/tri/input\arborescence_fichiers.txt
+C:/Users/antho/.hermes_local/tri/input\README__2.md
+C:/Users/antho/.hermes_local/tri/input\README__7.md
+C:/Users/antho/.hermes_local/tri/input\MANIFEST.txt
+C:/Users/antho/.hermes_local/tri/input\README__5.md
+C:/Users/antho/.hermes_local/tri/input\ARBORESCENCE.md
+C:/Users/antho/.hermes_local/tri/input\README__9.md
+C:/Users/antho/.hermes_local/tri/input\validation_2026-11-09.csv
+C:/Users/antho/.hermes_local/tri/input\ARS_sous_produits_desinfection.pdf
+C:/Users/antho/.hermes_local/tri/input\Filtre autonettoyant manuel HYDRA  JETLY.pdf
+C:/Users/antho/.hermes_local/tri/input\fndae22bis_dispositions_constructives__1.pdf
+C:/Users/antho/.hermes_local/tri/input\9789241549950-eng.pdf
+C:/Users/antho/.hermes_local/tri/input\ARS_preconisations_sous_produits_desinfection.pdf
+C:/Users/antho/.hermes_local/tri/input\Wastewater_Engineering_Treatment_Resource_Recovery_Metcalf_Eddy_5th-unlocked__1.pdf
+C:/Users/antho/.hermes_local/tri/input\Wastewater_Engineering_Treatment_Resource_Recovery_Metcalf_Eddy_5th-unlocked__2.pdf
+C:/Users/antho/.hermes_local/tri/input\Membrane_and_Desalination_Technologies__1.pdf
+C:/Users/antho/.hermes_local/tri/input\Membrane_and_Desalination_Technologies__2.pdf
+C:/Users/antho/.hermes_local/tri/input\wastewater_engineering_treatment_and_reu__2.pdf
+C:/Users/antho/.hermes_local/tri/input\wastewater_engineering_treatment_and_reu__4.pdf
+C:/Users/antho/.hermes_local/tri/input\test_orchestrateur_2026-11-09.pdf
+C:/Users/antho/.hermes_local/tri/input\ORCHESTRATOR_README.md
+C:/Users/antho/.hermes_local/tri/input\CDI Amoéba.pdf
+C:/Users/antho/.hermes_local/tri/input\CDI Chardon et Couchoud.pdf
+C:/Users/antho/.hermes_local/tri/input\README__6.md
+C:/Users/antho/.hermes_local/tri/input\TF-Avis-Correctif-2017-1769650955120.pdf
+C:/Users/antho/.hermes_local/tri/input\Déclaration des revenus 2016.pdf
+C:/Users/antho/.hermes_local/tri/input\Déclaration des revenus 2015.pdf
+C:/Users/antho/.hermes_local/tri/input\Déclaration des revenus 2014.pdf
+C:/Users/antho/.hermes_local/tri/input\Déclaration des revenus 2013.pdf
+C:/Users/antho/.hermes_local/tri/input\Déclaration des revenus 2012.pdf
+C:/Users/antho/.hermes_local/tri/input\Déclaration des revenus 2011.pdf
+C:/Users/antho/.hermes_local/tri/input\Déclaration des revenus 2010.pdf
+C:/Users/antho/.hermes_local/tri/input\Avis d_imposition sur revenus de 2016.pdf
+C:/Users/antho/.hermes_local/tri/input\Avis d_imposition sur revenus de 2015.pdf
+C:/Users/antho/.hermes_local/tri/input\Avis d_imposition sur revenus de 2014.pdf
+C:/Users/antho/.hermes_local/tri/input\Avis d_imposition sur revenus de 2013.pdf
+C:/Users/antho/.hermes_local/tri/input\Avis d_imposition sur revenus de 2012.pdf
+C:/Users/antho/.hermes_local/tri/input\Avis d_imposition sur revenus de 2011.pdf
+C:/Users/antho/.hermes_local/tri/input\Avis d_imposition sur revenus de 2010.pdf
+C:/Users/antho/.hermes_local/tri/input\Accusé de réception bordereau de situation fiscale.pdf
+C:/Users/antho/.hermes_local/tri/input\DISPATCH_README.md
+C:/Users/antho/.hermes_local/tri/input\manifest_waterai.txt
+C:/Users/antho/.hermes_local/tri/input\finance_report_FINAL_2026-11-09.csv
+C:/Users/antho/.hermes_local/tri/input\export_2026-11-09.csv
+C:/Users/antho/.hermes_local/tri/input\statement_79490295_VND_2017-07-07_2026-11-09.csv
+C:/Users/antho/.hermes_local/tri/input\statement_83669521_CNY_2017-07-07_2026-11-09.csv
+C:/Users/antho/.hermes_local/tri/input\statement_547063_EUR_2017-07-07_2026-11-09.csv
+C:/Users/antho/.hermes_local/tri/input\statement_547060_GBP_2017-07-07_2026-11-09.csv
+C:/Users/antho/.hermes_local/tri/input\statement_51186366_MAD_2017-07-07_2026-11-09.csv
+C:/Users/antho/.hermes_local/tri/input\statement_50314223_AED_2017-07-07_2026-11-09.csv
+C:/Users/antho/.hermes_local/tri/input\statement_30945381_CRC_2017-07-07_2026-11-09.csv
+C:/Users/antho/.hermes_local/tri/input\statement_147750458_BRL_2017-07-07_2026-11-09.csv
+C:/Users/antho/.hermes_local/tri/input\statement_14109372_USD_2017-07-07_2026-11-09.csv
+C:/Users/antho/.hermes_local/tri/input\statement_14109340_SGD_2017-07-07_2026-11-09.csv
+C:/Users/antho/.hermes_local/tri/input\statement_14109320_PLN_2017-07-07_2026-11-09.csv

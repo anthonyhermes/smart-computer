@@ -159,6 +159,22 @@ class Config:
     # Stabilité du fichier avant hash (anti "hash prématuré" : fichier encore en
     # cours d'écriture via drop/synchro cloud) — délai en secondes
     TRI_FICHIER_STABLE_S = float(os.environ.get("HERMES_TRI_FICHIER_STABLE_S", "1.0"))
+    # Registre SHA-256 (indexes.json) : conservé en mémoire et flushé sur disque
+    # tous les N marquages (et en fin de run) — évite une réécriture complète +
+    # fsync + backup .bak à CHAQUE fichier (O(n²) en I/O, cause de ralentissements
+    # sur les gros lots)
+    TRI_INDEX_FLUSH_EVERY = int(os.environ.get("HERMES_TRI_INDEX_FLUSH_EVERY", "50"))
+    # Un seul run de tri à la fois (lock tri/.run.lock avec pid) : deux runners
+    # simultanés ont provoqué des exit 137 (OOM) documentés
+    TRI_LOCK = os.environ.get("HERMES_TRI_LOCK", "1") not in ("0", "false", "no")
+    # Garde-fou RAM pendant le tri : tous les TRI_RAM_CHECK_EVERY fichiers, si la
+    # RAM libre passe sous TRI_RAM_GARDEFOU_GO, on attend puis on s'arrête
+    # PROPREMENT (état resumable) au lieu de subir un kill OOM (exit 137)
+    TRI_RAM_CHECK_EVERY = int(os.environ.get("HERMES_TRI_RAM_CHECK_EVERY", "25"))
+    TRI_RAM_GARDEFOU_GO = float(os.environ.get("HERMES_TRI_RAM_GARDEFOU_GO", "2.0"))
+    # Sous-lot d'embeddings envoyé à Ollama /api/embed (batch) — ajustable selon
+    # la RAM disponible (machine légère : 16, confort : 32+)
+    EMBED_SUB_BATCH = int(os.environ.get("HERMES_EMBED_SUB_BATCH", "32"))
     # Journal d'audit des décisions (règle, scores, seuils, version) + distribution
     # des scores (calibration des seuils) — JSONL persistants sous tri/
     TRI_DECISIONS_FILE = TRI_DIR / "decisions.jsonl"
@@ -187,7 +203,7 @@ class Config:
     # Modèles par défaut
     DEFAULT_MODELS = {
         "generation": "qwen3.5:2b",
-        "embedding": "bge-m3",
+        "embedding": "nomic-embed-text",
         "vision": "glm-ocr"
     }
     
@@ -195,6 +211,7 @@ class Config:
     OLLAMA_MODELS_REQUIRED = [
         "qwen3.5:2b",
         "bge-m3",
+        "nomic-embed-text",
         "glm-ocr"
     ]
     
@@ -289,14 +306,24 @@ class Config:
     # OCR (PDF scannés / images -> texte, 100 % local)
     # ========================================================================
     
-    # Moteur OCR : "rapidocr" (défaut, ONNX embarqué, pack latin) ou "tesseract"
+    # Moteur OCR : "rapidocr" (défaut, ONNX/OpenVINO embarqué) ou "tesseract"
     # (binaire système requis) ; si le moteur choisi est indisponible, l'autre
     # est essayé en fallback (voir knowledge_base._ocr_image_bytes)
     OCR_ENGINE = os.environ.get("HERMES_OCR_ENGINE", "rapidocr")
-    
+
+    # Backend d'inférence pour rapidocr>=3 : "openvino" (recommandé sur CPU
+    # Intel, ~5x plus rapide qu'ONNX Runtime) ou "onnxruntime".
+    # Repli automatique sur onnxruntime si OpenVINO est absent/cassé.
+    OCR_BACKEND = os.environ.get("HERMES_OCR_BACKEND", "openvino")
+
+    # Langue du modèle de reconnaissance. "fr" = français (accents, œ, €, °).
+    # Modèle PP-OCRv6 (small) : multilingue par construction — un seul modèle
+    # couvre fr/en/es/de/it/pt/nl... Le réglage sert à l'alphabet/décodage.
+    OCR_LANG = os.environ.get("HERMES_OCR_LANG", "fr")
+
     # Modèles OCR téléchargés au premier usage puis réutilisés hors-ligne
     OCR_MODELS_DIR = MODELS_DIR / "ocr"
-    
+
     # Pack latin (PaddleOCR -> ONNX) : couvre le français et les accents
     OCR_MODELS_REPO = "https://huggingface.co/monkt/paddleocr-onnx/resolve/main"
     OCR_LATIN_FILES = {
@@ -309,7 +336,32 @@ class Config:
     # scanné subissent l'OCR à cette étape (suffisant pour classer) ;
     # l'indexation KB relit ensuite le document complet
     OCR_PREVIEW_MAX_PAGES = int(os.environ.get("HERMES_OCR_PREVIEW_MAX_PAGES", "3"))
-    
+    # Workers parallèles pour l'OCR des PDF scannés (l'OCR libère le GIL) :
+    # 1 = séquentiel (défaut, sûr en RAM) ; 2 recommandé sur 12 cœurs avec le
+    # garde-fou RAM actif (HERMES_TRI_RAM_GARDEFOU_GO, défaut 2.0 Go — ne PAS
+    # descendre à 1 Go, risque de exit 137/OOM)
+    OCR_WORKERS = int(os.environ.get("HERMES_OCR_WORKERS", "1"))
+    # Images OCRisées à cette taille max (px, côté long) avant envoi au moteur :
+    # 1280 suffit pour détecter du texte (screenshots/scans) et divise par ~10
+    # le coût OCR des photos plein format (iPhone 4032px). 0 = désactive le
+    # downscaling (OCR pleine résolution, lent + gourmand).
+    OCR_IMAGE_MAX_PX = int(os.environ.get("HERMES_OCR_IMAGE_MAX_PX", "1280"))
+    # 0 = ne PAS OCR les images (classées par nom seul) — utile pour les gros
+    # lots de photos où le texte embarqué n'intéresse pas.
+    OCR_IMAGES = os.environ.get("HERMES_OCR_IMAGES", "1") not in ("0", "false", "no")
+    # 1 = le tri ignore les images : elles restent dans tri/input sans aucune
+    # décision (tri des photos — lieux, personnes… — fait à part, plus tard).
+    TRI_SKIP_IMAGES = os.environ.get("HERMES_TRI_SKIP_IMAGES", "0") in ("1", "true", "yes")
+    TRI_IMAGE_SKIP_SUFFIXES = {".jpg", ".jpeg", ".png", ".tif", ".tiff", ".bmp",
+                               ".webp", ".heic", ".heif", ".gif", ".raw", ".cr2",
+                               ".nef", ".dng"}
+    # Indexation KB : nombre max de caractères vectorisés par fichier (au-delà,
+    # seul le début est indexé). 0 = illimité (comportement historique, mais un
+    # gros CSV/TXT peut alors bloquer les embeddings Ollama pendant des heures).
+    KB_INDEX_MAX_CHARS = int(os.environ.get("HERMES_KB_INDEX_MAX_CHARS", "200000"))
+    # C182 : taille max d'un fichier indexé (Mo) — au-delà, refus explicite
+    KB_FILE_MAX_MO = float(os.environ.get("HERMES_KB_FILE_MAX_MO", "500"))
+
     # ========================================================================
     # API EXTERNES
     # ========================================================================

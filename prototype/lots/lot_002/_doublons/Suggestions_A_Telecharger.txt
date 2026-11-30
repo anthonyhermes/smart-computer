@@ -1,0 +1,194 @@
+DOCUMENTS SUGGÉRÉS À AJOUTER — Litterature Traitement des eaux
+Généré le : 19 avril 2026
+Statut : Recherche effectuée. Liens directs vérifiés.
+======================================================================
+LÉGENDE :
+  [LIBRE]     = accès gratuit, lien direct fourni
+  [COMMERCIAL]= achat nécessaire (IWA Publishing, Wiley, Springer…)
+  [PORTAIL]   = accès via site institutionnel, inscription gratuite possible
+  [LOGICIEL]  = outil en ligne ou téléchargeable gratuitement
+======================================================================
+
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+01_Normes_Reglementation\EU_Directives\
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+[LIBRE] Directive (UE) 2024/3019 — Traitement des eaux résiduaires urbaines (refonte)
+  → Remplace la directive 91/271/CEE. Adoptée le 27 novembre 2024.
+  → PDF officiel EUR-Lex (FR) :
+    https://eur-lex.europa.eu/legal-content/FR/TXT/PDF/?uri=OJ:L_202403019
+  → Nom de fichier suggéré : Directive_UE_2024-3019_ERU_Refonte_FR.pdf
+  → Dossier cible : 01_Normes_Reglementation\EU_Directives\
+
+[PORTAIL] Règlement UE 2024/1787 — Substances prioritaires dans l'eau (révision DCE)
+  → Mise à jour de la liste des substances (glyphosate, PFAS, pharmaceutiques…)
+  → Disponible sur EUR-Lex : https://eur-lex.europa.eu/
+    Rechercher : "2024/1787" ou "substances prioritaires eau 2024"
+  → Nom de fichier suggéré : Reglement_UE_2024-1787_Substances_Prioritaires_FR.pdf
+  → Dossier cible : 01_Normes_Reglementation\EU_Directives\
+
+[PORTAIL] Arrêté français sur les eaux résiduaires urbaines (2024)
+  → Note : L'arrêté du 27 juin 2024 mentionné n'a pas été confirmé sur Légifrance.
+    La nouvelle directive UE 2024/3019 sera transposée en droit français d'ici 2027.
+  → Surveiller : https://www.legifrance.gouv.fr (chercher "eaux résiduaires urbaines 2024")
+
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+02_Fiches_Techniques\Procedes\Traitement_Chimique\
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+[COMMERCIAL] Coagulation and Flocculation in Water and Wastewater Treatment (3e éd.)
+  → Auteur : John Bratby | Éditeur : IWA Publishing
+  → Référence incontournable sur les mécanismes de coagulation/floculation (Fe, Al³⁺)
+  → Achat : https://iwaponline.com/ebooks/book/286/Coagulation-and-Flocculation-in-Water-and
+  → Nom de fichier suggéré : Bratby_Coagulation_Flocculation_3ed_IWA.pdf
+  → Dossier cible : 02_Fiches_Techniques\Procedes\Traitement_Chimique\
+
+[LIBRE] Advanced Oxidation Processes for Water and Wastewater Treatment — Guidance 2024
+  → Article open access (Heliyon / PMC) : vue d'ensemble des procédés AOP
+  → PDF gratuit :
+    https://pmc.ncbi.nlm.nih.gov/articles/PMC11079112/pdf/
+  → Nom de fichier suggéré : AOP_Guidance_Systematic_Research_2024.pdf
+  → Dossier cible : 02_Fiches_Techniques\Procedes\Traitement_Chimique\
+
+[LIBRE] Guide pratique des micropolluants — Agence de l'Eau Seine-Normandie (2018)
+  → Fiches pédagogiques par famille de substances (pesticides, PFAS, médicaments…)
+  → Disponible via :
+    https://www.eau-seine-normandie.fr/domaines-d-action/micropolluants
+    (cliquer sur "Télécharger le guide")
+  → Nom de fichier suggéré : Guide_Micropolluants_AE_SeineNormandie_2018.pdf
+  → Dossier cible : 02_Fiches_Techniques\Procedes\Traitement_Chimique\
+
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+02_Fiches_Techniques\Produits_Chimiques\Coagulants_Floculants\
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+[PORTAIL] Fiches techniques Kemira / SNF — Polymères coagulants/floculants 2024-2025
+  → Documentation produit mise à jour (disponible sur demande ou via portails pro)
+  → Kemira : https://www.kemira.com/fr/solutions/traitement-de-leau/
+  → SNF : https://www.snf.com/fr/marches-et-applications/traitement-des-eaux/
+  → Dossier cible : 02_Fiches_Techniques\Produits_Chimiques\Coagulants_Floculants\
+
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+02_Fiches_Techniques\Procedes\Traitement_Biologique\
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+[COMMERCIAL] Industrial Wastewater Treatment: A Guide for SMEs — UNESCO-IHE (2024)
+  → Guide pratique pour PME/PMI, optimisation et conformité réglementaire
+  → Achat / accès : https://www.ihe-delft.nl/en/publications
+  → Nom de fichier suggéré : UNESCO_IHE_Industrial_WWT_SMEs_2024.pdf
+  → Dossier cible : 02_Fiches_Techniques\Procedes\Traitement_Biologique\
+
+[PORTAIL] Rapports OIEau / Astee — Optimisation STEP industrielles (2024-2025)
+  → Retours d'expérience et bonnes pratiques opérationnelles
+  → OIEau : https://www.oieau.fr/publications
+  → Astee : https://www.astee.org/publications/
+  → Dossier cible : 02_Fiches_Techniques\Procedes\Traitement_Biologique\
+
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+04_Eau_Potable\Qualite_Analyse\  (sous-dossier à créer)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+[LIBRE] WHO — State of the World's Drinking Water (2023)
+  → Rapport OMS : état mondial de l'eau potable, recommandations, qualité
+  → PDF gratuit (OMS) :
+    https://cdn.who.int/media/docs/default-source/wash-documents/water-safety-and-quality/state-of-drinking-water-report-web.2_v-lowres.pdf
+  → Nom de fichier suggéré : WHO_State_Drinking_Water_2023.pdf
+  → Dossier cible : 04_Eau_Potable\Qualite_Analyse\
+
+[COMMERCIAL] Electrochemical Methods for Water Analysis (2023)
+  → Techniques de mesure de la conductivité et interprétation physico-chimique
+  → Éditeur : Wiley / Springer (chercher sur Springer Link ou ScienceDirect)
+  → Dossier cible : 04_Eau_Potable\Qualite_Analyse\
+
+[PORTAIL] Rapport ARS Auvergne-Rhône-Alpes — Qualité eau potable (2024-2025)
+  → Données par commune, bilan annuel
+  → Accès : https://www.auvergne-rhone-alpes.ars.sante.fr/
+    (section : Eau potable > Bilan qualité)
+  → Dossier cible : 04_Eau_Potable\Qualite_Analyse\
+
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+09_Ouvrages_Reference\Chimie_Aquatique\
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+[COMMERCIAL] Aquatic Chemistry (4e éd., 2024) — Stumm & Morgan
+  → Mise à jour du classique déjà présent dans votre bibliothèque (3e éd.)
+  → Éditeur : Wiley. Achat via Wiley Online Library ou Amazon
+  → Nom de fichier suggéré : Stumm_Morgan_Aquatic_Chemistry_4ed_2024.pdf
+  → Dossier cible : 09_Ouvrages_Reference\Chimie_Aquatique\
+
+[COMMERCIAL] Solubility and pH Calculations for Environmental Engineers (2023)
+  → Exercices pratiques avec PHREEQC et Visual MINTEQ
+  → Chercher sur ScienceDirect ou Springer Link
+  → Dossier cible : 09_Ouvrages_Reference\Chimie_Aquatique\
+
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+09_Ouvrages_Reference\Outils_Logiciels\  (sous-dossier à créer)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+[LOGICIEL] NIST46 — Base de données constantes de stabilité (Martell & Smith)
+  → 6166 ligands, 112 559 lignes de données, constantes thermodynamiques
+  → Accès en ligne gratuit : https://www.nist.gov/srd/nist46
+  → Note : pas de PDF — outil web interactif
+
+[LOGICIEL] HYDRA/MEDUSA — Modélisation des équilibres chimiques en solution
+  → Logiciel gratuit (Royal Institute of Technology, Stockholm)
+  → Téléchargement : https://www.kth.se/che/medusa/
+  → Utile pour modéliser précipitation hydroxydes métalliques (Fe, Al, Ca…)
+
+[LOGICIEL] PHREEQC — USGS, modélisation géochimique en eau
+  → Gratuit, référence internationale
+  → Téléchargement : https://www.usgs.gov/software/phreeqc-version-3
+  → Documentation PDF incluse dans l'installation
+
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+09_Ouvrages_Reference\Generalistes\
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+[COMMERCIAL] Data Management for Water Professionals — AWWA (2024)
+  → Centralisation des données, bonnes pratiques, interopérabilité
+  → Achat : https://www.awwa.org/Publications-Resources
+  → Dossier cible : 09_Ouvrages_Reference\Generalistes\
+
+[COMMERCIAL] Dashboards for Water Utilities — OMS/UN-Water (2024)
+  → KPI, visualisations, exemples de tableaux de bord opérationnels
+  → Chercher sur : https://www.unwater.org/publications
+  → Dossier cible : 09_Ouvrages_Reference\Generalistes\
+
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+RÉCAPITULATIF PAR PRIORITÉ
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+TÉLÉCHARGEABLES IMMÉDIATEMENT (lien direct, gratuit) :
+  1. Directive UE 2024/3019 ERU (refonte)   → eur-lex.europa.eu
+  2. WHO State of Drinking Water 2023        → cdn.who.int
+  3. AOP Guidance open access 2024          → pmc.ncbi.nlm.nih.gov
+  4. Guide micropolluants AESN              → eau-seine-normandie.fr
+
+À SURVEILLER (portails institutionnels, accès gratuit probable) :
+  5. Arrêté ERU France 2024-2025            → legifrance.gouv.fr
+  6. Rapports OIEau / Astee 2024-2025       → oieau.fr / astee.org
+  7. ARS AuRA rapport eau potable 2025      → auvergne-rhone-alpes.ars.sante.fr
+  8. Fiches Kemira / SNF (sur demande)
+
+À ACHETER (éditeurs spécialisés) :
+  9. Bratby — Coagulation & Flocculation 3e éd. (IWA Publishing)
+  10. Stumm & Morgan — Aquatic Chemistry 4e éd. (Wiley)
+  11. UNESCO-IHE — Industrial WWT SMEs 2024
+  12. Solubility & pH Calculations 2023 (Springer/Wiley)
+  13. AWWA — Data Management for Water Professionals 2024
+
+LOGICIELS GRATUITS (pas de PDF, mais indispensables) :
+  14. HYDRA/MEDUSA (équilibres chimiques)
+  15. PHREEQC v3 (géochimie)
+  16. NIST46 (constantes de stabilité en ligne)
+
+======================================================================

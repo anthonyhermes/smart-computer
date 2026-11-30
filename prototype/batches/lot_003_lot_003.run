@@ -1,0 +1,3 @@
+=== run_lot lot_003 start 2026-11-17T15:18:40 pid=29828
+=== finish 2026-11-17T15:43:12 n=753 wall=1472.4s
+summary: 753 placed, avg=1.955s/doc

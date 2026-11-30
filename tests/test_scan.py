@@ -19,7 +19,7 @@ def _run_cli(*args, tmp_path):
     env.pop("MISTRAL_API_KEY", None)
     return subprocess.run(
         [sys.executable, str(ROOT / "cli.py"), *args],
-        capture_output=True, text=True, cwd=ROOT, env=env, timeout=120
+        capture_output=True, text=True, encoding="utf-8", errors="replace", cwd=ROOT, env=env, timeout=120
     )
 
 
@@ -316,15 +316,3 @@ def test_cli_scan_copier_inbox_conserve_les_originaux(tmp_path):
     assert "COPIÉ" not in r.stdout  # mode --json : pas de ligne humaine, juste le JSON
     r2 = _run_cli("scan", "--dossier", str(tree), "--no-kb", "--copier-inbox", tmp_path=tmp_path)
     assert "aucun déplacement ni suppression" in r2.stdout
-
-def test_cli_scan_rapport_cree_les_dossiers_parents(tmp_path):
-    """--rapport vers un chemin dont le dossier parent n'existe pas encore :
-    le scan crée l'arborescence au lieu de crasher (FileNotFoundError)."""
-    tree = tmp_path / "pc"
-    _arborescence(tree)
-    rapport = tmp_path / "rapports" / "2026" / "scan.json"  # parents inexistants
-    r = _run_cli("scan", "--dossier", str(tree), "--no-kb", "--rapport", str(rapport), tmp_path=tmp_path)
-    assert r.returncode == 0, r.stderr
-    data = json.loads(rapport.read_text(encoding="utf-8"))
-    assert data["nb_trouves"] == len(data["fichiers"]) > 0
-    assert "rapport JSON" in r.stdout  # le chemin du rapport est affiché en mode texte

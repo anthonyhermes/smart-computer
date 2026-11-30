@@ -1,0 +1,10 @@
+=== run_lot lot_002 start 2026-11-17T15:03:31 pid=51128
+=== finish 2026-11-17T15:03:31 n=0 wall=0.0s
+=== FAIL 2026-11-17T15:03:31 wall=0.0s error=ZeroDivisionError('float division by zero')
+Traceback (most recent call last):
+  File "C:\Users\antho\AppData\Local\hermes-local\smart-computer\prototype\lots\..\..\prototype\lots\batch_runner.py", line 36, in <module>
+    run_lot(sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else None)
+  File "C:\Users\antho\AppData\Local\hermes-local\smart-computer\prototype\lots\..\..\prototype\lots\batch_runner.py", line 16, in run_lot
+    log = open(log_path, "w", encoding="utf-8")
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+PermissionError: [Errno 13] Permission denied: 'C:\\Users\\antho\\AppData\\Local\\hermes-local\\smart-computer\\prototype\\batches\\lot_002_lot_002.run'

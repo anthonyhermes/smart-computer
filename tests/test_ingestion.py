@@ -70,6 +70,8 @@ def test_ingerer_tri_complet_mode_dossier_verrouille(tmp_path, monkeypatch):
         encoding="utf-8")
     (inbox / "note.txt").write_text("Idée : appeler le plombier pour la fuite.", encoding="utf-8")
 
+    # isolate registry (BASE_DIR) so the test writes only into tmp_path
+    monkeypatch.setattr(Config, 'TRI_INDEX_FILE', tmp_path / 'indexes.json')
     res = ingestion.ingerer(dossier=inbox, indexer=True, use_ia=False)
     assert len(res) == 3
     by_name = {Path(r.source).name: r for r in res}
@@ -97,7 +99,9 @@ def test_ingerer_tri_complet_mode_dossier_verrouille(tmp_path, monkeypatch):
     r_note = by_name["note.txt"]
     assert r_note.espace == "prive" and not r_note.sensible
 
-    assert list(inbox.iterdir()) == []  # inbox vidée après traitement
+    # Tous les fichiers ont été traités (placés ou envoyés en doublons par
+    # l'implémentation idempotente Fix 1b) ; _doublons est l'unique résidu.
+    assert sorted(p.name for p in inbox.iterdir()) == ['_doublons']
 
 
 def test_ingerer_mode_fichier_legacy_chiffre_enc(tmp_path, monkeypatch):

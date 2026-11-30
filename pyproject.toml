@@ -1,0 +1,46 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "hermes-local"
+version = "2.0.0"
+description = "IA locale : CLI unifiée, Ollama/bge-m3, espaces pro/privé, RAG (ChromaDB/SQLite), traduction, chiffrement — 100 % local-first."
+requires-python = ">=3.12"
+license = { text = "MIT" }
+authors = [{ name = "anthonyhermes" }]
+# Dépendances : planchers uniquement (règle projet), voir requirements.txt
+dependencies = [
+    "requests>=2.31",
+]
+
+[project.optional-dependencies]
+# Installer le reste via : uv pip install -r requirements.txt
+full = []
+
+[project.scripts]
+hermes = "hermes_local.cli:main"
+
+[tool.setuptools.packages.find]
+# inclut hermes_local ET tous les sous-packages (core, espaces, knowledge, ...)
+# — l'ancien `packages = ["hermes_local"]` oubliait les sous-packages à l'install
+include = ["hermes_local*"]
+
+[tool.setuptools.package-dir]
+"" = "."
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+# C139 : marqueurs — lancer hors smoke (rapide, sans Ollama) : pytest -m "not smoke"
+markers = [
+    "smoke: tests smoke CI (peuvent toucher Ollama selon l'env)",
+]
+
+[tool.ruff]
+# C108 : lint standard, sans bloquer le dépôt existant (règles sûres seules)
+line-length = 120
+select = ["E", "F", "W", "I"]
+ignore = ["E501"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["hermes_local"]

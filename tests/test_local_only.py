@@ -78,7 +78,7 @@ def _run_cli(*args, tmp_path, extra_env=None):
         env.update(extra_env)
     return subprocess.run(
         [sys.executable, str(ROOT / "cli.py"), *args],
-        capture_output=True, text=True, cwd=ROOT, env=env, timeout=120
+        capture_output=True, text=True, encoding="utf-8", errors="replace", cwd=ROOT, env=env, timeout=120
     )
 
 

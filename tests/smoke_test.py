@@ -21,6 +21,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 os.environ.setdefault("CACHE_DIR", tempfile.mkdtemp(prefix="hermes_ci_"))
 
+import pytest
+
+# C139 : ces tests sont marqués "smoke" (pytest -m "not smoke" les exclut)
+pytestmark = pytest.mark.smoke
+
 from hermes_local.core.ia_local import IACache, IAConfig, ia_manager
 from hermes_local.core.hermes_integration import bridge, TaskConfig, TaskType, HermesWorkflow
 
@@ -70,6 +75,62 @@ def test_workflow_placeholder():
     assert results[0].success and results[0].result == "doc=D"
 
 
+
+def test_maintenance_cmd():
+    import io
+    import json
+    from contextlib import redirect_stdout
+    from hermes_local.cli import cmd_maintenance
+
+    class A:
+        purge_cache = True
+        ttl_jours = 30
+        vacuum = True
+        rebuild_registre = True
+        json = True
+
+    buf = io.StringIO()
+    with redirect_stdout(buf):
+        rc = cmd_maintenance(A())
+    assert rc == 0
+    rapport = json.loads(buf.getvalue())
+    assert "purge" in rapport and "taille_apres_octets" in rapport
+
+
+def test_tri_stats_cmd():
+    import io
+    import json
+    from contextlib import redirect_stdout
+    from hermes_local.cli import cmd_tri
+
+    class A:
+        tri_cmd = "stats"
+        json = True
+
+    buf = io.StringIO()
+    with redirect_stdout(buf):
+        rc = cmd_tri(A())
+    assert rc == 0
+    st = json.loads(buf.getvalue())
+    assert "total" in st
+
+
+def test_sessions_stats_cmd():
+    import io
+    import json
+    from contextlib import redirect_stdout
+    from hermes_local.cli import cmd_sessions_stats
+
+    class A:
+        dir = None
+        json = True
+
+    buf = io.StringIO()
+    with redirect_stdout(buf):
+        rc = cmd_sessions_stats(A())
+    assert rc == 0
+    st = json.loads(buf.getvalue())
+    assert "sessions" in st and "messages" in st
 if __name__ == "__main__":
     class _MonkeyPatch:
         """Shim minimal : la CI exécute ce fichier en script, sans pytest installé."""
@@ -80,4 +141,7 @@ if __name__ == "__main__":
     test_api_fallback_opt_in(_MonkeyPatch())
     test_bridge_custom()
     test_workflow_placeholder()
+    test_maintenance_cmd()
+    test_tri_stats_cmd()
+    test_sessions_stats_cmd()
     print("SMOKE OK")

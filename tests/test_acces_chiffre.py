@@ -20,7 +20,7 @@ def _run_cli(*args, tmp_path):
     env.pop("MISTRAL_API_KEY", None)
     return subprocess.run(
         [sys.executable, str(ROOT / "cli.py"), *args],
-        capture_output=True, text=True, cwd=ROOT, env=env, timeout=120
+        capture_output=True, text=True, encoding="utf-8", errors="replace", cwd=ROOT, env=env, timeout=120
     )
 
 
@@ -94,7 +94,8 @@ def test_decrypt_dir_puis_encrypt_dir_roundtrip(tmp_path):
     assert r.returncode == 0, r.stderr
     assert (work / "releve.txt").read_text(encoding="utf-8") == "IBAN FR76 solde 1234"
     assert (work / "sous" / "scan.pdf").read_bytes() == b"%PDF-\x00\xff\x80 binaire"
-    assert stat.S_IMODE((work / "releve.txt").stat().st_mode) == 0o600
+    if sys.platform != "win32":  # NTFS ne gère que le bit read-only
+        assert stat.S_IMODE((work / "releve.txt").stat().st_mode) == 0o600
     assert not list(work.rglob("*.enc"))  # que du clair dans le dossier de travail
 
     # on rechiffre le dossier de travail en supprimant les clairs
@@ -111,6 +112,7 @@ def test_decrypt_dir_puis_encrypt_dir_roundtrip(tmp_path):
     assert (tmp_path / "work2" / "releve.txt").read_text(encoding="utf-8") == "IBAN FR76 solde 1234"
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="chmod 0o700 non supporté par NTFS")
 def test_decrypt_dir_sortie_permissions_0700(tmp_path):
     """Red team : le répertoire de travail --sortie doit être 0700 (noms de fichiers non listables)."""
     prive = tmp_path / "base" / "espace_prive" / "medical"
@@ -143,6 +145,8 @@ def test_decrypt_dir_echec_partiel_code_retour_1(tmp_path):
 
 def test_decrypt_dir_ignore_symlink_hors_dossier(tmp_path):
     """Red team : un symlink .enc pointant hors du dossier ne doit pas être suivi."""
+    if sys.platform == "win32":
+        pytest.skip("symlink Windows requiert un privilège admin (WinError 1314)")
     if not hasattr(os, "symlink"):
         pytest.skip("symlink indisponible sur cette plateforme")
     prive = tmp_path / "base" / "espace_prive" / "medical"

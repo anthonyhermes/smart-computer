@@ -1,0 +1,187 @@
+=== INVENTAIRE DES FICHIERS — Littérature Traitement des Eaux ===
+Généré le: 2026-04-19 19:30:55
+
+RÉSUMÉ:
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+01_Normes_Reglementation:                  8 fichiers
+02_Fiches_Techniques:                     60 fichiers
+03_Procedures_Manuels:                     7 fichiers
+04_Eau_Potable:                           14 fichiers
+05_Eaux_Usees:                            23 fichiers
+06_Eaux_Industrielles:                     4 fichiers
+07_Eaux_Pluviales_Surface:                 1 fichiers
+08_RAG_Metadata:                           4 fichiers
+09_Ouvrages_Reference:                    27 fichiers
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+TOTAL:                                   150 fichiers
+
+
+DÉTAIL PAR CATÉGORIE:
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+📁 01_Normes_Reglementation:
+   01_Normes_Reglementation/EU_Directives/DCE_2000-60-CE_Directive_Cadre_Eau_FR.pdf
+   01_Normes_Reglementation/EU_Directives/Directive_2020-2184-UE_Eau_Potable_FR.pdf
+   01_Normes_Reglementation/EU_Directives/Directive_91-271-CEE_ERU_FR.pdf
+   01_Normes_Reglementation/EU_Directives/Directive_91-676-CEE_Nitrates_FR.pdf
+   01_Normes_Reglementation/EU_Directives/Directive_UE_2024-3019_ERU_Refonte_FR.pdf.pdf
+   01_Normes_Reglementation/Legislation_Nationale/EauFrance_guide_evaluation_etat_eaux_2023.pdf
+   01_Normes_Reglementation/Legislation_Nationale/FAQ_boues_STEU_2021.pdf
+   01_Normes_Reglementation/WHO_OMS/WHO_Guidelines_Drinking_Water_4th_ed_2017.pdf
+
+📁 02_Fiches_Techniques:
+   02_Fiches_Techniques/Equipements/Desinfection_UV_Chloration/ARS_preconisations_sous_produits_desinfection.pdf
+   02_Fiches_Techniques/Equipements/Desinfection_UV_Chloration/ARS_sous_produits_desinfection.pdf
+   02_Fiches_Techniques/Equipements/Filtration_Membranes/Filtre autonettoyant manuel HYDRA  JETLY.pdf
+   02_Fiches_Techniques/Equipements/Filtration_Membranes/MEMBRANE FILTRATION GUIDANCE MANUAL.PDF
+   02_Fiches_Techniques/Equipements/Filtration_Membranes/Membrane_and_Desalination_Technologies.pdf
+   02_Fiches_Techniques/Equipements/Filtration_Membranes/fndae14_procedes_membranaires_AEP.pdf
+   02_Fiches_Techniques/Equipements/Instrumentation_Capteurs/OFB_guide_mesurage_turbidite.pdf
+   02_Fiches_Techniques/Fndae29_a.pdf
+   02_Fiches_Techniques/Procedes/Traitement_Biologique/33487 1.pdf
+   02_Fiches_Techniques/Procedes/Traitement_Biologique/Biological_Wastewater_Treatment_II_MBBR.pdf
+   02_Fiches_Techniques/Procedes/Traitement_Biologique/Biological_Wastewater_Treatment_in_Warm.pdf
+   02_Fiches_Techniques/Procedes/Traitement_Biologique/CED_Biological_WWT_III_MBR.pdf
+   02_Fiches_Techniques/Procedes/Traitement_Biologique/CED_Biological_WWT_II_MBBR.pdf
+   02_Fiches_Techniques/Procedes/Traitement_Biologique/CED_Biological_WWT_I_Activated_Sludge.pdf
+   02_Fiches_Techniques/Procedes/Traitement_Biologique/CED_Intro_Domestic_WWT.pdf
+   02_Fiches_Techniques/Procedes/Traitement_Biologique/CED_Secondary_WWT_filtres_biologique.pdf
+   02_Fiches_Techniques/Procedes/Traitement_Biologique/Conseil Général de la Loire MAGE42_Stations_petites_collectivités.pdf
+   02_Fiches_Techniques/Procedes/Traitement_Biologique/Fundamentals_of_Wastewater_Treatment_and.pdf
+   02_Fiches_Techniques/Procedes/Traitement_Biologique/Mathematics Manual for Water and Wastewater - Frank Spellman.pdf
+   02_Fiches_Techniques/Procedes/Traitement_Biologique/Memento_technique_2017_Astee.pdf
+   02_Fiches_Techniques/Procedes/Traitement_Biologique/Traitement de l'azote dans les stations d'épuration biologique des petites collectivités fndae25.pdf
+   02_Fiches_Techniques/Procedes/Traitement_Biologique/Traitement du phosphore dans les petites stations d'épuration à boues activéesFndae29_a.pdf
+   02_Fiches_Techniques/Procedes/Traitement_Biologique/V5_6_Ch6_Wastewater.pdf
+   02_Fiches_Techniques/Procedes/Traitement_Biologique/wastewater microbiology - gabriel bitton-unlocked.pdf
+   02_Fiches_Techniques/Procedes/Traitement_Chimique/2004-277-278-aout-sept-Oturan-p.57.pdf
+   02_Fiches_Techniques/Procedes/Traitement_Chimique/Advanced_Physicochemical_Treatment_Techn.pdf
+   02_Fiches_Techniques/Procedes/Traitement_Chimique/CED_Advanced_Wastewater_Treatment.pdf
+   02_Fiches_Techniques/Procedes/Traitement_Chimique/CED_Chemical_Feeding_WWT.pdf
+   02_Fiches_Techniques/Procedes/Traitement_Chimique/Chapitre2ProcedesL3IP.PDF
+   02_Fiches_Techniques/Procedes/Traitement_Chimique/Enhanced Coagulation and.pdf
+   02_Fiches_Techniques/Procedes/Traitement_Chimique/IPGP_Adsorption_charbon_actif.pdf
+   02_Fiches_Techniques/Procedes/Traitement_Chimique/Jean_Rodier_Bernard_Legube_Nicole_Merlet-unlocked.pdf
+   02_Fiches_Techniques/Procedes/Traitement_Chimique/SCF_charbons_actifs_traitement_eaux.pdf
+   02_Fiches_Techniques/Procedes/Traitement_Chimique/Stum-and-Morgan-Aquatic-Chemistry-pdf-unlocked.pdf
+   02_Fiches_Techniques/Procedes/Traitement_Chimique/The Nalco water handbook-unlocked.pdf
+   02_Fiches_Techniques/Procedes/Traitement_Chimique/Traitement des micropolluants Oturan.pdf
+   02_Fiches_Techniques/Procedes/Traitement_Chimique/Water-Chemistry-Mark-Benjamin-2nd-Ed-unlocked.pdf
+   02_Fiches_Techniques/Procedes/Traitement_Chimique/_Livre.pdf
+   02_Fiches_Techniques/Procedes/Traitement_Chimique/kemira-water-handbook-about-water-treatment-2020-unlocked.pdf
+   02_Fiches_Techniques/Procedes/Traitement_Chimique/kurita-handbook-water-treatment.pdf
+   02_Fiches_Techniques/Procedes/Traitement_Chimique/main.pdf
+   02_Fiches_Techniques/Procedes/Traitement_Chimique/ocsi-cours_pteS1.pdf
+   02_Fiches_Techniques/Procedes/Traitement_Physique/CED_Preliminary_WWT_degrillage_dessablage.pdf
+   02_Fiches_Techniques/Procedes/Traitement_Physique/CED_Primary_Wastewater_Treatment_decantation.pdf
+   02_Fiches_Techniques/Procedes/Traitement_Physique/CED_Wastewater_Treatment_Plants_overview.pdf
+   02_Fiches_Techniques/Procedes/Traitement_Physique/Chapitre2ProcedesL3IP.PDF
+   02_Fiches_Techniques/Procedes/Traitement_Physique/EPA_Physical_Chemical_Treatment_Technology_Guide.pdf
+   02_Fiches_Techniques/Procedes/Traitement_Physique/Fundamentals_of_Wastewater_Flotation.pdf
+   02_Fiches_Techniques/Procedes/Traitement_Physique/GUNT_guide_traitement_eau_FR.pdf
+   02_Fiches_Techniques/Procedes/Traitement_Physique/Handbook of Water and Wastewater Treatment Plant Operations - Frank Spellman.pdf
+   02_Fiches_Techniques/Procedes/Traitement_Physique/MWHs_Water_Treatment-unlocked.pdf
+   02_Fiches_Techniques/Procedes/Traitement_Physique/Memento Technique  de l Eau  Degreemont 1993 compressed-unlocked.pdf
+   02_Fiches_Techniques/Procedes/Traitement_Physique/eau-usee-traitement-2016-light.pdf
+   02_Fiches_Techniques/Procedes/Traitement_Physique/isf.pdf
+   02_Fiches_Techniques/Procedes/Traitement_Physique/mddep_guide_de_conception_des_installations_de_production_d_eau_potable_vol_1_2017.pdf
+   02_Fiches_Techniques/Produits_Chimiques/Coagulants_Floculants/POLYMER_SCIENCE_AND_TECHNOLOGY.pdf
+   02_Fiches_Techniques/Produits_Chimiques/Coagulants_Floculants/Williams 2007, Handbook of Industrial Water Soluble Polymers.pdf
+   02_Fiches_Techniques/Produits_Chimiques/Ksp_Metaux_Traitement_Eaux.xlsx
+   02_Fiches_Techniques/fndae25.pdf
+   02_Fiches_Techniques/fndaehs04bis.pdf
+
+📁 03_Procedures_Manuels:
+   03_Procedures_Manuels/Manuels_Exploitation/Memento_technique_2017_Astee.pdf
+   03_Procedures_Manuels/Modes_Operatoires/33487 1.pdf
+   03_Procedures_Manuels/Modes_Operatoires/Conseil Général de la Loire MAGE42_Stations_petites_collectivités.pdf
+   03_Procedures_Manuels/Modes_Operatoires/Traitement de l'azote dans les stations d'épuration biologique des petites collectivités fndae25.pdf
+   03_Procedures_Manuels/Modes_Operatoires/Traitement du phosphore dans les petites stations d'épuration à boues activéesFndae29_a.pdf
+   03_Procedures_Manuels/Modes_Operatoires/fndae33_a.pdf
+   03_Procedures_Manuels/Modes_Operatoires/fndaehs04bis.pdf
+
+📁 04_Eau_Potable:
+   04_Eau_Potable/Captage_Production/EPA_Water_Treatment_Pilot_Plant_Design.pdf
+   04_Eau_Potable/Captage_Production/fiches_techniques_ouvrages_AEP_assainissement.pdf
+   04_Eau_Potable/Captage_Production/fndae12_traitement_eaux_potables_zones_rurales.pdf
+   04_Eau_Potable/Captage_Production/fndae23_energies_renouvelables_potabilisation.pdf
+   04_Eau_Potable/Captage_Production/mddep_guide_de_conception_des_installations_de_production_d_eau_potable_vol_1_2017.pdf
+   04_Eau_Potable/Controle_Qualite/fndae_hs12bis_degradation_qualite_eau_potable.pdf
+   04_Eau_Potable/Desinfection/EPA_Alternative_Disinfectants_Oxidants_Guidance_Manual.pdf
+   04_Eau_Potable/Desinfection/disprof_bench_3rules_final_508.pdf
+   04_Eau_Potable/Desinfection/guidance_manual_for_compliance_with_the_filtration_and_disinfection_requirements.pdf
+   04_Eau_Potable/Desinfection/microbial and disenfiction byproduct.pdf
+   04_Eau_Potable/Desinfection/swtr_turbidity_gm_final_508.pdf
+   04_Eau_Potable/Distribution_Reseau/fndae27_guide_anti_belier_reseaux.pdf
+   04_Eau_Potable/Water-Quality-Treatment-a-Handbook-on-Drinking-Water-unlocked.pdf
+   04_Eau_Potable/state-of-drinking-water-report-web.2_v-lowres.pdf
+
+📁 05_Eaux_Usees:
+   05_Eaux_Usees/Collecte_Assainissement/fndae_rehabilitation_reseaux_assainissement_rural.pdf
+   05_Eaux_Usees/Fundamentals_of_Wastewater_Flotation.pdf
+   05_Eaux_Usees/MAGE42_Stations_petites_collectivités.pdf
+   05_Eaux_Usees/Rejet_Milieu_Naturel/INRAE_guide_filtre_plante_tropicalise.pdf
+   05_Eaux_Usees/Rejet_Milieu_Naturel/INRAE_note_filtre_plante_flux_vertical.pdf
+   05_Eaux_Usees/Rejet_Milieu_Naturel/ONEMA_IRSTEA_protocole_prelevement_FPR.pdf
+   05_Eaux_Usees/STEP_Boues_Activees/EauFrance_traitement_eaux_usees_domestiques.pdf
+   05_Eaux_Usees/STEP_Boues_Activees/IRSTEA_comparaison_filieres_epuration.pdf
+   05_Eaux_Usees/STEP_Boues_Activees/IRSTEA_comparaison_filieres_epuration_petites_collectivites.pdf
+   05_Eaux_Usees/STEP_Boues_Activees/IWA_Waste_Stabilisation_Ponds_Vol3.pdf
+   05_Eaux_Usees/STEP_Boues_Activees/Montana_Basic_Lagoon_WWT_Manual.pdf
+   05_Eaux_Usees/STEP_Boues_Activees/V5_6_Ch6_Wastewater.pdf
+   05_Eaux_Usees/STEP_Boues_Activees/fndae22_filieres_epuration_petites_collectivites.pdf
+   05_Eaux_Usees/STEP_Boues_Activees/fndae22bis_dispositions_constructives.pdf
+   05_Eaux_Usees/STEP_Boues_Activees/fndae28_pretraitements_compacts.pdf
+   05_Eaux_Usees/STEP_Boues_Activees/fndae28_pretraitements_compacts_clarification.pdf
+   05_Eaux_Usees/STEP_Boues_Activees/fndae30_matieres_vidange_milieu_rural.pdf
+   05_Eaux_Usees/STEP_Boues_Activees/fndae34_traitement_carbone_azote.pdf
+   05_Eaux_Usees/STEP_Boues_Activees/fndae39_reduction_boues_voie_biologique.pdf
+   05_Eaux_Usees/Wastewater_Engineering_Treatment_Resource_Recovery_Metcalf_Eddy_5th-unlocked.pdf
+   05_Eaux_Usees/eau-usee-traitement-2016-light.pdf
+   05_Eaux_Usees/wastewater microbiology - gabriel bitton-unlocked.pdf
+   05_Eaux_Usees/wastewater_engineering_treatment_and_reu.pdf
+
+📁 06_Eaux_Industrielles:
+   06_Eaux_Industrielles/Traitement_Effluents/Copie de 1389 - NDD BAE V8.2 REVB.xlsm
+   06_Eaux_Industrielles/Traitement_Effluents/Données brutes GBFoods.xlsx
+   06_Eaux_Industrielles/Traitement_Effluents/EnCours_Refresco_SIF_NDD_TDE_002_A05_EU_TDE_INDUSTRIE_A012.xlsx
+   06_Eaux_Industrielles/Traitement_Effluents/TBE GbFoods.xlsx
+
+📁 07_Eaux_Pluviales_Surface:
+   07_Eaux_Pluviales_Surface/Gestion_Eaux_Pluviales/CEREMA_filtres_plantes_eaux_pluviales.pdf
+
+📁 08_RAG_Metadata:
+   08_RAG_Metadata/Liste_Fichiers.txt
+   08_RAG_Metadata/Liste_Fichiers_UPDATED.txt
+   08_RAG_Metadata/Suggestions_A_Telecharger.txt
+   08_RAG_Metadata/Telecharger_RAG.ps1
+
+📁 09_Ouvrages_Reference:
+   09_Ouvrages_Reference/Chimie/Chimie générale _ tout le cours en fiches.pdf
+   09_Ouvrages_Reference/Chimie/Chimie générale, 5e édition_text.pdf
+   09_Ouvrages_Reference/Chimie/Chimie générale, Une approche moléculaire, 3e édition_text.pdf
+   09_Ouvrages_Reference/Chimie/Jean_Rodier_Bernard_Legube_Nicole_Merlet-unlocked.pdf
+   09_Ouvrages_Reference/Chimie/NAT-25-D2-ChimieEau.pdf
+   09_Ouvrages_Reference/Chimie/Stum-and-Morgan-Aquatic-Chemistry-pdf-unlocked.pdf
+   09_Ouvrages_Reference/Chimie/Water-Chemistry-Mark-Benjamin-2nd-Ed-unlocked.pdf
+   09_Ouvrages_Reference/Chimie/chimie-generale.pdf
+   09_Ouvrages_Reference/Formation_Cours/Chapitre2ProcedesL3IP.PDF
+   09_Ouvrages_Reference/Formation_Cours/Mathematics_Manual_for_Water_and_Wastewa.pdf
+   09_Ouvrages_Reference/Formation_Cours/cours_hydrogeochimie_eau_potable_assainissement.pdf
+   09_Ouvrages_Reference/Formation_Cours/eau-usee-traitement-2016-light.pdf
+   09_Ouvrages_Reference/Formation_Cours/ocsi-cours_pteS1.pdf
+   09_Ouvrages_Reference/Generalistes/9789241549950-eng.pdf
+   09_Ouvrages_Reference/Generalistes/Handbook of Water and Wastewater Treatment Plant Operations - Frank Spellman.pdf
+   09_Ouvrages_Reference/Generalistes/LEWIS_PUBLISHERS_A_CRC_Press_Company_Wat.pdf
+   09_Ouvrages_Reference/Generalistes/MWHs_Water_Treatment-unlocked.pdf
+   09_Ouvrages_Reference/Generalistes/Memento Technique  de l Eau  Degreemont 1993 compressed-unlocked.pdf
+   09_Ouvrages_Reference/Generalistes/Memento_technique_2017_Astee.pdf
+   09_Ouvrages_Reference/Generalistes/Principles of Water Treatment.pdf
+   09_Ouvrages_Reference/Generalistes/The Nalco water handbook-unlocked.pdf
+   09_Ouvrages_Reference/Generalistes/Wastewater_Engineering_Treatment_Resource_Recovery_Metcalf_Eddy_5th-unlocked.pdf
+   09_Ouvrages_Reference/Generalistes/Water-Quality-Treatment-a-Handbook-on-Drinking-Water-unlocked.pdf
+   09_Ouvrages_Reference/Generalistes/kemira-water-handbook-about-water-treatment-2020-unlocked.pdf
+   09_Ouvrages_Reference/Generalistes/kurita-handbook-water-treatment.pdf
+   09_Ouvrages_Reference/Generalistes/wastewater_engineering_treatment_and_reu.pdf
+   09_Ouvrages_Reference/Outils_Mathematiques/Mathematics Manual for Water and Wastewater - Frank Spellman.pdf
+
