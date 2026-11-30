@@ -1,10 +1,13 @@
 """Tests itération 7 : kb backup, rafales, CI security_check."""
 import json
+import pytest
 import os
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path.home() / "photo-tri"))
+_PHOTO_TRI = Path.home() / "photo-tri"  # scripts perso machine locale (absents en CI)
+if _PHOTO_TRI.is_dir():
+    sys.path.insert(0, str(_PHOTO_TRI))
 
 
 def test_kb_backup(tmp_path, monkeypatch):
@@ -13,9 +16,7 @@ def test_kb_backup(tmp_path, monkeypatch):
     monkeypatch.setattr(cfg.Config, "BASE_DIR", tmp_path / "base")
     (tmp_path / "kb" / "vector_db").mkdir(parents=True)
     (tmp_path / "kb" / "vector_db" / "data.db").write_bytes(b"x" * 1000)
-    import importlib
     import hermes_local.cli as cli
-    importlib.reload(cli)
 
     class A:
         collection = "hermes_kb"
@@ -30,7 +31,7 @@ def test_kb_backup(tmp_path, monkeypatch):
 
 
 def test_rafales_detection(tmp_path):
-    import rafales
+    rafales = pytest.importorskip("rafales")
     d = tmp_path / "img"
     d.mkdir()
     t = 1_700_000_000
@@ -47,7 +48,7 @@ def test_rafales_detection(tmp_path):
 
 
 def test_ci_tests_yaml_avec_security_check():
-    import yaml
+    yaml = pytest.importorskip("yaml")
     root = Path(__file__).resolve().parents[1]
     doc = yaml.safe_load((root / ".github" / "workflows" / "tests.yml").read_text(encoding="utf-8"))
     steps = doc["jobs"][list(doc["jobs"])[0]]["steps"]

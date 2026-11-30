@@ -1,5 +1,6 @@
 """Itération 10min #21 — A88 : list_documents(ext/annee) avec filtre where côté Chroma + filtre Python sqlite."""
 import json
+import pytest
 
 
 def _kb_sqlite(tmp_path, monkeypatch):
@@ -25,6 +26,7 @@ def test_a88_sqlite_filtres(tmp_path, monkeypatch):
 
 def test_a88_chroma_where_ext(tmp_path, monkeypatch):
     """Backend Chroma réel (tmp) : le filtre ext passe par where= côté serveur."""
+    pytest.importorskip("chromadb")
     from hermes_local.knowledge.knowledge_base import KnowledgeBase
     import hermes_local.knowledge.knowledge_base as kbmod
     fake = [0.05] * 768

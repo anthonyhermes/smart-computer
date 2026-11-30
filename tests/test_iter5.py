@@ -4,8 +4,11 @@ import json
 import os
 import sys
 from pathlib import Path
+import pytest
 
-sys.path.insert(0, str(Path.home() / "photo-tri"))
+_PHOTO_TRI = Path.home() / "photo-tri"  # scripts perso machine locale (absents en CI)
+if _PHOTO_TRI.is_dir():
+    sys.path.insert(0, str(_PHOTO_TRI))
 
 
 def test_ocr_workers_flag_parser():
@@ -19,7 +22,7 @@ def test_ocr_workers_flag_parser():
 
 def test_raw_jpeg_link(tmp_path):
     import os
-    import raw_jpeg_link
+    raw_jpeg_link = pytest.importorskip("raw_jpeg_link")
     d = tmp_path / "photos"
     d.mkdir()
     (d / "IMG_0001.ARW").write_bytes(b"RAW" * 100)
@@ -37,7 +40,7 @@ def test_raw_jpeg_link(tmp_path):
 
 
 def test_rapport_carte_html(tmp_path):
-    import rapport_carte
+    rapport_carte = pytest.importorskip("rapport_carte")
     plan = tmp_path / "plan.csv"
     with open(plan, "w", newline="", encoding="utf-8") as f:
         w = csv.writer(f)

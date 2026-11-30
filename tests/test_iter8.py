@@ -4,9 +4,12 @@ import json
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path.home() / "photo-tri"))
+_PHOTO_TRI = Path.home() / "photo-tri"  # scripts perso machine locale (absents en CI)
+if _PHOTO_TRI.is_dir():
+    sys.path.insert(0, str(_PHOTO_TRI))
 
 from hermes_local.knowledge.knowledge_base import KnowledgeBase
+import pytest
 
 
 def _fake_embed(text: str):
@@ -51,7 +54,10 @@ def test_bilan_html(tmp_path):
         w.writerow(["copier", "b.jpg", "d/b.jpg", "2025", "Paris, France"])
     (tmp_path / "lieux.json").write_text(json.dumps({"45.7,4.8": "Lyon, France"}), encoding="utf-8")
     out = tmp_path / "bilan.html"
-    r = subprocess.run([sys.executable, str(Path.home() / "photo-tri" / "bilan_html.py"),
+    script = Path.home() / "photo-tri" / "bilan_html.py"
+    if not script.exists():
+        pytest.skip("script perso photo-tri absent (CI)")
+    r = subprocess.run([sys.executable, str(script),
                         "--rapports", str(R), "--out", str(out)],
                        capture_output=True, text=True)
     assert r.returncode == 0, r.stderr

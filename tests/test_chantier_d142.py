@@ -8,6 +8,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 
 import health_check as hc
+import pytest
 
 
 def test_d142_score_sante_parfait():
@@ -54,6 +55,11 @@ def test_d110_d129_temperature(tmp_path, monkeypatch, capsys):
 
 
 def test_d144_check_env(capsys):
+    import sys
+    from pathlib import Path
+    racine = Path(__file__).resolve().parents[1]
+    if Path(sys.executable).resolve().parent != (racine / ".venv" / "Scripts").resolve():
+        pytest.skip("uniquement dans le .venv du projet (machine locale)")
     alertes = hc.check_env()
     assert isinstance(alertes, list)  # dans le venv projet : aucune alerte
     assert alertes == []

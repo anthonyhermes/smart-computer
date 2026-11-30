@@ -38,7 +38,7 @@ def test_d169_lint_md_detecte_problemes():
 
 def test_d169_lint_sur_vrai_fichier():
     r = subprocess.run([sys.executable, str(ROOT / "scripts" / "lint_md.py"),
-                        "--fichier", r"C:/Users/antho/optimisations_pc.md"],
+                        "--fichier", str(ROOT / "README.md")],
                        capture_output=True, text=True)
     assert r.returncode in (0, 1)  # lint exécuté ; rc 0 si propre
     assert "OK" in r.stdout or "ERREUR" in r.stderr

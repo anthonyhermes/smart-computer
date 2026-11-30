@@ -21,10 +21,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 os.environ.setdefault("CACHE_DIR", tempfile.mkdtemp(prefix="hermes_ci_"))
 
-import pytest
-
-# C139 : ces tests sont marqués "smoke" (pytest -m "not smoke" les exclut)
-pytestmark = pytest.mark.smoke
+try:
+    import pytest
+    # C139 : ces tests sont marqués "smoke" (pytest -m "not smoke" les exclut)
+    pytestmark = pytest.mark.smoke
+except ImportError:
+    pytest = None  # exécution en script (ci.yml) sans pytest installé
 
 from hermes_local.core.ia_local import IACache, IAConfig, ia_manager
 from hermes_local.core.hermes_integration import bridge, TaskConfig, TaskType, HermesWorkflow

@@ -1,5 +1,6 @@
 """Itération 10min #22 — A31-lite : reindex_metadonnees (métadonnées en place, sans ré-embedding)."""
 import json
+import pytest
 
 
 def _kb(tmp_path, monkeypatch, backend):
@@ -34,6 +35,7 @@ def test_a31_sqlite_dry_run_puis_apply(tmp_path, monkeypatch):
 
 
 def test_a31_chroma_dry_run_puis_apply(tmp_path, monkeypatch):
+    pytest.importorskip("chromadb")
     kb = _kb(tmp_path, monkeypatch, "chromadb")
     r = kb.reindex_metadonnees(dry_run=True, max_docs=10)
     assert r["docs_vus"] == 1 and r["docs_modifies"] == 1

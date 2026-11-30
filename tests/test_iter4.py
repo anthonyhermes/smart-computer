@@ -5,8 +5,11 @@ import sys
 from pathlib import Path
 
 from hermes_local.knowledge.knowledge_base import chunk_text
+import pytest
 
-sys.path.insert(0, str(Path.home() / "photo-tri"))
+_PHOTO_TRI = Path.home() / "photo-tri"  # scripts perso machine locale (absents en CI)
+if _PHOTO_TRI.is_dir():
+    sys.path.insert(0, str(_PHOTO_TRI))
 
 
 def test_chunk_text_titre_nouveau_chunk():
@@ -26,7 +29,7 @@ def test_chunk_text_titre_nouveau_chunk():
 
 
 def test_video_dedup_key_et_groupes(tmp_path):
-    import video_dedup
+    video_dedup = pytest.importorskip("video_dedup")
     a = tmp_path / "a.mp4"; a.write_bytes(b"VIDEO" * 100 + b"\x00" * 10)
     b = tmp_path / "copy_a.MOV"; b.write_bytes(a.read_bytes())  # même contenu, ext différente
     c = tmp_path / "c.mp4"; c.write_bytes(b"AUTRE" * 100)

@@ -3,9 +3,12 @@ import json
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path.home() / "photo-tri"))
+_PHOTO_TRI = Path.home() / "photo-tri"  # scripts perso machine locale (absents en CI)
+if _PHOTO_TRI.is_dir():
+    sys.path.insert(0, str(_PHOTO_TRI))
 
 from hermes_local.knowledge.knowledge_base import KnowledgeBase
+import pytest
 
 
 def _fake_embed(text: str):
@@ -29,7 +32,7 @@ def test_kb_export_json(tmp_path):
 
 
 def test_photo_query_filtres(tmp_path):
-    import photo_query
+    photo_query = pytest.importorskip("photo_query")
     cache = {
         "a.jpg": {"path": "a.jpg", "ext": ".jpg", "size": 10_000_000, "date": "2024-05-01T10:00:00", "md5": "m1", "gps": [45.76, 4.83]},
         "b.jpg": {"path": "b.jpg", "ext": ".jpg", "size": 2_000_000, "date": "2025-01-01T10:00:00", "md5": "m2"},

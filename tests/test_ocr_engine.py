@@ -9,6 +9,7 @@ from hermes_local.core.config import Config
 @pytest.fixture(autouse=True)
 def _reset_engine(monkeypatch):
     monkeypatch.setattr(kb, "_rapidocr_engine", None)
+    monkeypatch.setattr(Config, "OCR_CACHE", False, raising=False)  # pas de fuite de cache entre tests
     yield
 
 

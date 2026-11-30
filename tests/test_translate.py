@@ -11,6 +11,8 @@ def _fake_ollama(monkeypatch, reply="TRADUIT"):
 
     monkeypatch.setattr(ia_manager.ollama, "is_available", lambda: True)
     monkeypatch.setattr(ia_manager.ollama, "generate", gen)
+    monkeypatch.setattr(ia_manager.ollama_gen, "is_available", lambda: True)
+    monkeypatch.setattr(ia_manager.ollama_gen, "generate", gen)
     monkeypatch.setattr(ia_manager.argos, "is_available", lambda: False)
     return calls
 

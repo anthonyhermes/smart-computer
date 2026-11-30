@@ -5,8 +5,11 @@ import sys
 from pathlib import Path
 
 from hermes_local.knowledge.knowledge_base import KnowledgeBase, SQLiteVectorStore
+import pytest
 
-sys.path.insert(0, str(Path.home() / "photo-tri"))
+_PHOTO_TRI = Path.home() / "photo-tri"  # scripts perso machine locale (absents en CI)
+if _PHOTO_TRI.is_dir():
+    sys.path.insert(0, str(_PHOTO_TRI))
 
 
 def _fake_embed(text: str):
@@ -33,7 +36,7 @@ def test_recherche_hybride_bm25_et_vectoriel(tmp_path):
 
 
 def test_geo_offline_lookup(tmp_path):
-    import geo_offline
+    geo_offline = pytest.importorskip("geo_offline")
     cache = tmp_path / "lieux.json"
     cache.write_text(json.dumps({
         "45.7640,4.8357": "Lyon, France",

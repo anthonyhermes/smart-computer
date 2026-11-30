@@ -4,19 +4,16 @@ from pathlib import Path
 
 
 def test_status_inclut_cache(tmp_path, monkeypatch):
-    monkeypatch.setenv("CACHE_DIR", str(tmp_path / "cache"))
-    monkeypatch.setenv("BASE_DIR", str(tmp_path / "base"))
-    import importlib
     import hermes_local.core.ia_local as ia
-    importlib.reload(ia)
+    monkeypatch.setattr(ia.IAConfig, "CACHE_DIR", tmp_path / "cache")
+    monkeypatch.setattr(ia.IAConfig, "CACHE_DB", tmp_path / "cache" / "ia_cache.db")
+    # get_status peut appeler Ollama : on neutralise (monkeypatch = restaure)
+    monkeypatch.setattr(ia.ia_manager, "get_status", lambda: {"ollama": "indisponible"})
     from hermes_local.cli import cmd_status
 
     class A:  # args bidon
         pass
 
-    # get_status peut appeler Ollama : on neutralise
-    ia.ia_manager.get_status = lambda: {"ollama": "indisponible"}
-    import hermes_local.cli as cli
     import io, json
     from contextlib import redirect_stdout
     buf = io.StringIO()

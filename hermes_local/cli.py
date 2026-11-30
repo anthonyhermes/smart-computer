@@ -73,6 +73,7 @@ def cmd_status(args) -> int:
         db = Path(c.db_path)
         statut["cache"] = {
             **(statut.get("cache") or {}),
+            **c.stats(),
             "stats": c.stats(),
             "db": str(db),
             "taille_mo": round(db.stat().st_size / 1e6, 1) if db.exists() else 0,
