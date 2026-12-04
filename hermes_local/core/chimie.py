@@ -10,6 +10,7 @@ Compatibilité : Python 3.12+
 """
 
 import logging
+import re
 from typing import Any, Dict
 
 logger = logging.getLogger(__name__)
@@ -54,8 +55,9 @@ def _parse_equation(equation: str):
     if sep is None:
         raise ChimieError("Équation attendue sous la forme 'A + B -> C'")
     gauche, droite = equation.split(sep, 1)
-    reactifs = [r.strip() for r in gauche.split("+") if r.strip()]
-    produits = [p.strip() for p in droite.split("+") if p.strip()]
+    sans_coeff = lambda t: re.sub(r"^\d+\s*", "", t.strip())
+    reactifs = [sans_coeff(r) for r in gauche.split("+") if sans_coeff(r)]
+    produits = [sans_coeff(p) for p in droite.split("+") if sans_coeff(p)]
     if not reactifs or not produits:
         raise ChimieError(f"Équation incomplète : {equation!r}")
     return reactifs, produits
@@ -69,13 +71,15 @@ def equilibrer(equation: str) -> Dict[str, Any]:
         coeff_r, coeff_p = chempy.balance_stoichiometry(set(reactifs), set(produits))
     except Exception as e:
         raise ChimieError(f"Équation non équilibrrable : {equation!r} ({e})") from e
-    eq = " + ".join(f"{v} {k}" for k, v in sorted(coeff_r.items(), key=lambda kv: str(kv[0])))
-    eq += " -> " + " + ".join(f"{v} {k}" for k, v in sorted(coeff_p.items(), key=lambda kv: str(kv[0])))
+    coeff_r = {str(k): int(v) for k, v in coeff_r.items()}
+    coeff_p = {str(k): int(v) for k, v in coeff_p.items()}
+    eq = " + ".join(f"{v} {k}" for k, v in sorted(coeff_r.items()))
+    eq += " -> " + " + ".join(f"{v} {k}" for k, v in sorted(coeff_p.items()))
     return {
         "equation": equation.strip(),
         "equilibree": eq,
-        "reactifs": {str(k): v for k, v in coeff_r.items()},
-        "produits": {str(k): v for k, v in coeff_p.items()},
+        "reactifs": coeff_r,
+        "produits": coeff_p,
     }
 
 

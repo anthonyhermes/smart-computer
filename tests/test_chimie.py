@@ -44,6 +44,17 @@ def test_equilibrer_sans_fleche():
         equilibrer("H2 O2 H2O")
 
 
+def test_equilibrer_avec_coefficients_entree():
+    res = equilibrer("2 Fe + 3 Cl2 -> 2 FeCl3")
+    assert res["reactifs"] == {"Fe": 2, "Cl2": 3}
+    assert res["produits"] == {"FeCl3": 2}
+
+
+def test_equilibrer_resultat_json_serialisable():
+    import json
+    json.dumps(equilibrer("CuSO4 + Ca(OH)2 -> Cu(OH)2 + CaSO4"))
+
+
 def test_reactif_limitant_mol():
     res = reactif_limitant("H2 + O2 -> H2O", {"H2": 4.0, "O2": 1.0}, unite="mol")
     assert res["reactif_limitant"] == "O2"
