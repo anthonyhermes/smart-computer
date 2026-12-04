@@ -31,5 +31,24 @@ reportlab>=4.0.0,<5
 # Chiffrement local (crypto.py)
 cryptography>=42.0.0
 
+# Chimie & procédés (traitement des eaux) — calculs déterministes 100 % local,
+# aucune IA : vérification stœchiométrie / masses molaires / SMILES
+chempy>=0.8
+rdkit>=2023.9
+chemicals>=1.2
+thermo>=0.2
+
+# Calcul scientifique & bilans de procédés
+numpy>=1.26
+scipy>=1.11
+pandas>=2.0
+pint>=0.23
+matplotlib>=3.8
+
+# Eau de process (chaudières, vapeur) et modélisation de procédés membranaires/biologiques
+iapws>=1.5
+pyomo>=6.7
+watertap>=0.5
+
 # Tests (développement)
 pytest>=8.0.0

@@ -1383,6 +1383,72 @@ def cmd_vision(args) -> int:
     return 0
 
 
+def _chimie_json_ou_texte(args, res, lignes):
+    if getattr(args, "json", False):
+        _print_json(res)
+        return 0
+    print("\n".join(lignes))
+    return 0
+
+
+def cmd_chimie_masse(args) -> int:
+    from hermes_local.core.chimie import masse_molaire, ChimieError
+    try:
+        res = masse_molaire(args.formule)
+    except ChimieError as e:
+        print(f"Erreur : {e}", file=sys.stderr)
+        return 1
+    return _chimie_json_ou_texte(args, res, [
+        f"Formule : {res['formule']} ({res['nom']})",
+        f"Masse molaire : {res['masse_molaire_g_mol']} g/mol",
+    ])
+
+
+def cmd_chimie_equilibrer(args) -> int:
+    from hermes_local.core.chimie import equilibrer, ChimieError
+    try:
+        res = equilibrer(args.equation)
+    except ChimieError as e:
+        print(f"Erreur : {e}", file=sys.stderr)
+        return 1
+    return _chimie_json_ou_texte(args, res, [f"Équilibrée : {res['equilibree']}"])
+
+
+def cmd_chimie_limitant(args) -> int:
+    from hermes_local.core.chimie import reactif_limitant, ChimieError
+    q = {}
+    for paire in (args.quantites or "").split(","):
+        if "=" in paire:
+            f, v = paire.split("=", 1)
+            q[f.strip()] = float(v.strip())
+    try:
+        res = reactif_limitant(args.equation, q, unite=args.unite)
+    except (ChimieError, ValueError) as e:
+        print(f"Erreur : {e}", file=sys.stderr)
+        return 1
+    lignes = [
+        f"Réactif limitant : {res['reactif_limitant']}",
+        f"Avancement max : {res['avancement_max_mol']} mol",
+    ]
+    lignes += [f"Reste {f} : {r} mol" for f, r in res["restes_mol"].items()]
+    return _chimie_json_ou_texte(args, res, lignes)
+
+
+def cmd_chimie_smiles(args) -> int:
+    from hermes_local.core.chimie import smiles_info, ChimieError
+    try:
+        res = smiles_info(args.smiles)
+    except ChimieError as e:
+        print(f"Erreur : {e}", file=sys.stderr)
+        return 1
+    return _chimie_json_ou_texte(args, res, [
+        f"SMILES canonique : {res['smiles_canonique']}",
+        f"Formule : {res['formule']}",
+        f"Masse molaire : {res['masse_molaire_g_mol']} g/mol",
+        f"Atomes : {res['nb_atomes']}, liaisons : {res['nb_liaisons']}",
+    ])
+
+
 def cmd_diff(args) -> int:
     from hermes_local.knowledge.diff_docs import compare_files, compare_texts
     if args.fichier_a and args.fichier_b:
@@ -2923,6 +2989,27 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--json", action="store_true")
     p.add_argument("--rapport", help="Écrire aussi le rapport JSON complet dans ce fichier")
     p.set_defaults(func=cmd_scan)
+
+    p = sub.add_parser("chimie", help="Vérifications chimiques déterministes (ChemPy/RDKit, 100 % local)")
+    ch_sub = p.add_subparsers(dest="chimie_cmd", required=True)
+    ch_m = ch_sub.add_parser("masse", help="Masse molaire (g/mol) d'une formule chimique")
+    ch_m.add_argument("--formule", required=True, help="ex: H2SO4, FeCl3")
+    ch_m.add_argument("--json", action="store_true")
+    ch_m.set_defaults(func=cmd_chimie_masse)
+    ch_e = ch_sub.add_parser("equilibrer", help="Équilibrer une équation 'A + B -> C'")
+    ch_e.add_argument("equation")
+    ch_e.add_argument("--json", action="store_true")
+    ch_e.set_defaults(func=cmd_chimie_equilibrer)
+    ch_l = ch_sub.add_parser("limitant", help="Réactif limitant et avancement max")
+    ch_l.add_argument("--equation", required=True, help="ex: 'Fe + Cl2 -> FeCl3'")
+    ch_l.add_argument("--quantites", required=True, help="formule=valeur,... ex: 'Fe=5,Cl2=2'")
+    ch_l.add_argument("--unite", choices=["mol", "g"], default="mol")
+    ch_l.add_argument("--json", action="store_true")
+    ch_l.set_defaults(func=cmd_chimie_limitant)
+    ch_s = ch_sub.add_parser("smiles", help="Valider un SMILES (formule, masse, structure)")
+    ch_s.add_argument("--smiles", required=True)
+    ch_s.add_argument("--json", action="store_true")
+    ch_s.set_defaults(func=cmd_chimie_smiles)
 
     return parser
 

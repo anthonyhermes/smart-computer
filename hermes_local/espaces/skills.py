@@ -120,6 +120,31 @@ def _skill_office_assist(consigne: str, selection: str = "") -> Dict[str, Any]:
     return {"reponse": reponse, "source": source}
 
 
+def _skill_chimie_masse(formule: str) -> Dict[str, Any]:
+    from hermes_local.core.chimie import masse_molaire
+    return masse_molaire(formule)
+
+
+def _skill_chimie_equilibrer(equation: str) -> Dict[str, Any]:
+    from hermes_local.core.chimie import equilibrer
+    return equilibrer(equation)
+
+
+def _skill_chimie_limitant(equation: str, quantites: str = "", unite: str = "mol") -> Dict[str, Any]:
+    from hermes_local.core.chimie import reactif_limitant
+    q = {}
+    for paire in (quantites or "").split(","):
+        if "=" in paire:
+            f, v = paire.split("=", 1)
+            q[f.strip()] = float(v.strip())
+    return reactif_limitant(equation, q, unite=unite)
+
+
+def _skill_chimie_smiles(smiles: str) -> Dict[str, Any]:
+    from hermes_local.core.chimie import smiles_info
+    return smiles_info(smiles)
+
+
 BUILTIN_SKILLS: Dict[str, Skill] = {
     s.nom: s for s in [
         Skill("kb_ask", "Pose une question à la base de connaissances (RAG local)",
@@ -147,6 +172,14 @@ BUILTIN_SKILLS: Dict[str, Skill] = {
         Skill("relecture", "Corrige/relis un texte en local", {"text": "str", "niveau": "str"}, False, _skill_relecture),
         Skill("office_assist", "Applique une consigne sur la sélection d'un document Office (complément task pane)",
               {"consigne": "str", "selection": "str"}, False, _skill_office_assist),
+        Skill("chimie_masse", "Masse molaire (g/mol) exacte d'une formule chimique (ChemPy)",
+              {"formule": "str"}, False, _skill_chimie_masse),
+        Skill("chimie_equilibrer", "Équilibre une équation chimique 'A + B -> C' (ChemPy)",
+              {"equation": "str"}, False, _skill_chimie_equilibrer),
+        Skill("chimie_limitant", "Réactif limitant et avancement max d'une réaction (ChemPy)",
+              {"equation": "str", "quantites": "str", "unite": "str"}, False, _skill_chimie_limitant),
+        Skill("chimie_smiles", "Valide un SMILES : formule, masse molaire, structure (RDKit)",
+              {"smiles": "str"}, False, _skill_chimie_smiles),
     ]
 }
 
