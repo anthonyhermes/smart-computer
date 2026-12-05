@@ -67,13 +67,15 @@ def test_skill_fiche_valide(nom):
 
 
 def test_registre_json_a_jour():
+    from hermes_local.espaces.registry import META_OUTILS
     racine = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     with open(os.path.join(racine, "hermes_local/espaces/skills_registry.json"), encoding="utf-8") as f:
         registre = json.load(f)
     ids_registre = {s["id"] for s in registre["skills"]}
-    assert ids_registre == set(SKILLS_CALCUL), (
-        f"registre désynchronisé : manquants={set(SKILLS_CALCUL) - ids_registre}, "
-        f"en trop={ids_registre - set(SKILLS_CALCUL)}")
+    attendu = set(SKILLS_CALCUL) | META_OUTILS  # méta-outils (confiance 0) inclus aussi
+    assert ids_registre == attendu, (
+        f"registre désynchronisé : manquants={attendu - ids_registre}, "
+        f"en trop={ids_registre - attendu}")
 
 
 def test_schema_fiche_present():
