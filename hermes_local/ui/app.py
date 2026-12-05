@@ -14,7 +14,8 @@ import sqlite3
 from pathlib import Path
 
 _REGISTRE = Path(__file__).resolve().parent.parent / "espaces" / "skills_registry.json"
-_DB = Path(__file__).resolve().parent.parent.parent / ".hermes" / "fiches_calcul.db"
+_DB = Path(os.environ.get("HERMES_UI_DB") or
+           (Path(__file__).resolve().parent.parent.parent / ".hermes" / "fiches_calcul.db"))
 
 
 def _charger_registre() -> dict:
@@ -26,7 +27,7 @@ def _db_ro() -> sqlite3.Connection:
     """Connexion lecture seule (URI mode=ro) : aucun verrou d'écriture possible."""
     if not _DB.exists():
         raise FileNotFoundError(f"base introuvable : {_DB} (archiver d'abord des fiches)")
-    uri = f"file:{ _DB.as_posix()}?mode=ro"
+    uri = f"file:{_DB.as_posix()}?mode=ro"
     return sqlite3.connect(uri, uri=True)
 
 
@@ -68,7 +69,9 @@ def main() -> None:
         return
 
     if not _DB.exists():
-        st.warning(f"Aucune base à {_DB} — archiver des fiches d'abord (eaux_archiver).")
+        st.info(f"Bienvenue — aucune base à {_DB} pour l'instant. "
+                "Archivez des fiches (eaux_archiver) ou lancez un balayage (eaux_balayage) "
+                "pour peupler l'audit.")
         return
 
     if onglet == "Audit Site":
@@ -101,8 +104,14 @@ def main() -> None:
         p = parents[[f"{q['horodatage']} — {q['modele'][:50]}" for q in parents].index(choix)]
         res = p["fiche"]["resultat"]
         st.write("Bornes :", res.get("bornes"))
-        st.dataframe(res.get("tableau", []))
-        st.line_chart({l["valeur"]: l["metrique_cible"] for l in res.get("tableau", [])})
+        tableau = res.get("tableau", [])
+        st.dataframe(tableau)
+        valeurs = [l["valeur"] for l in tableau]
+        numerique = all(isinstance(v, (int, float)) for v in valeurs)
+        if numerique:
+            st.line_chart({l["valeur"]: l["metrique_cible"] for l in tableau if l["metrique_cible"] is not None})
+        else:
+            st.bar_chart({str(l["valeur"]): l["metrique_cible"] for l in tableau if l["metrique_cible"] is not None})
 
     elif onglet == "Suivi longitudinal":
         c1, c2 = st.columns(2)

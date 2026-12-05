@@ -28,7 +28,8 @@ def test_app_se_charge_sans_erreur(tmp_path, monkeypatch):
                 ("t1", fiche["horodatage"], "test", 1, json.dumps(fiche), "S1", "test", "rejet"))
     con.commit()
     con.close()
-    monkeypatch.setattr(app, "_DB", db)
+    monkeypatch.setenv("HERMES_UI_DB", str(db))
+    monkeypatch.setattr(app, "_DB", db)  # double protection : jamais la base locale
 
     at = AppTest.from_file(str(app.__file__), default_timeout=30)
     at.run()
