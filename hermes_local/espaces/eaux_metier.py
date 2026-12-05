@@ -38,7 +38,7 @@ def coherence_analyse(ca_mg_l: float = 0.0, mg_mg_l: float = 0.0, na_mg_l: float
                       conduc_mes_us_cm: float = 0.0,
                       lq_mg_l: float = 0.0, convention_lq: str = "lq_2",
                       lqs_par_parametre: str = "", id_site: str = "",
-                      point_mesure: str = "") -> Dict[str, Any]:
+                      point_mesure: str = "", debit_m3_j: float = 0.0) -> Dict[str, Any]:
     """Audit physico-chimique d'un bulletin d'analyse avant tout calcul (niveau 1).
 
     - Balance ionique : delta = (cations - anions) / (cations + anions), alerte > 5 %.
@@ -92,6 +92,7 @@ def coherence_analyse(ca_mg_l: float = 0.0, mg_mg_l: float = 0.0, na_mg_l: float
     return {
         "id_site": id_site or None,
         "point_mesure": point_mesure or None,
+        "debit_m3_j": debit_m3_j or None,
         "lqs_par_parametre": lqs or None,
         "convention_lq": (convention_lq if traces_lq else None),
         "traces_lq": traces_lq,
