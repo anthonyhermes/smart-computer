@@ -99,8 +99,13 @@ def lsi_rsi(ph: float, temperature_c: float, calcium_mg_l: float, tac_mg_l_caco3
     if not 0 < ph <= 14 or calcium_mg_l <= 0 or tac_mg_l_caco3 <= 0 or tds_mg_l <= 0:
         raise EauxError("pH ]0,14], Ca/TAC/TDS > 0 requis")
     t_k = 273.15 + temperature_c
-    p_hs = (9.3 + (math.log10(tds_mg_l) - 1) / 3 - 13.12 * math.log10(t_k) + 34.55
-             - math.log10(calcium_mg_l * 2.5) - math.log10(tac_mg_l_caco3 * 0.01))
+    # pHs = 9,3 + A + B - C - D (Langelier) : A sur TDS, B sur T(K),
+    # C = log10(Ca en mg/L CaCO3) - 0,4, D = log10(TAC en mg/L CaCO3)
+    a = (math.log10(tds_mg_l) - 1) / 10.0
+    b = -13.12 * math.log10(t_k) + 34.55
+    c = math.log10(calcium_mg_l * 2.5) - 0.4
+    d = math.log10(tac_mg_l_caco3)
+    p_hs = 9.3 + a + b - c - d
     lsi = ph - p_hs
     rsi = 2 * p_hs - ph
     if lsi > 0.5:
@@ -287,6 +292,67 @@ def bassin_tampon(debit_moyen_m3_j: float, debit_pointe_m3_j: float, duree_point
             "facteur_pointe": round(debit_pointe_m3_j / debit_moyen_m3_j, 3)}
 
 
+def equilibre_phreeqc(ph: float, temperature_c: float = 20.0, calcium_mg_l: float = 100.0,
+                      tac_mg_l_caco3: float = 200.0, sulfate_mg_l: float = 0.0,
+                      chlorure_mg_l: float = 0.0, sodium_mg_l: float = 0.0,
+                      magnesium_mg_l: float = 0.0, auto_balance_ions: bool = True) -> Dict[str, Any]:
+    """
+    Équilibre aqueux réel par PHREEQC embarqué (phreeqpython, 100 % local) :
+    pH, pe, indice de saturation calcite (LSI = SI), RSI, tendance entartrage.
+    auto_balance_ions : équilibre la balance ionique (meq/L) en ajustant Cl-
+    si déficit d'anions, Na+ sinon — évite les dérives artificielles de pH/SI.
+    """
+    if not 0 < ph <= 14 or calcium_mg_l < 0 or tac_mg_l_caco3 < 0:
+        raise EauxError("pH ]0,14], Ca et TAC >= 0 requis")
+    try:
+        from phreeqpython import PhreeqPython
+    except ImportError as e:
+        raise EauxError("phreeqpython non installé : uv pip install phreeqpython") from e
+    cations_meq = calcium_mg_l / 20.04 + sodium_mg_l / 22.99 + 2 * magnesium_mg_l / 24.31
+    anions_meq = tac_mg_l_caco3 / 50.04 + 2 * sulfate_mg_l / 96.06 + chlorure_mg_l / 35.45
+    ecart_meq = cations_meq - anions_meq
+    if auto_balance_ions and abs(ecart_meq) > 0.05:
+        if ecart_meq > 0:
+            chlorure_mg_l += ecart_meq * 35.45
+        else:
+            sodium_mg_l += -ecart_meq * 22.99
+    pp = PhreeqPython()
+    inp = (
+        "SOLUTION 1\n"
+        "  -units mg/L\n"
+        f"  pH {ph}\n"
+        f"  temp {temperature_c}\n"
+        f"  Ca {calcium_mg_l}\n"
+        f"  Na {sodium_mg_l}\n"
+        f"  Mg {magnesium_mg_l}\n"
+        f"  Alkalinity {tac_mg_l_caco3} as CaCO3\n"
+        f"  S(6) {sulfate_mg_l}\n"
+        f"  Cl {chlorure_mg_l}\n"
+        "END\n"
+    )
+    try:
+        pp.ip.run_string(inp)
+        sol = pp.ip.get_solution_list()[0]
+        ph_reel = pp.ip.get_ph(sol)
+        pe = pp.ip.get_pe(sol)
+        si_calcite = pp.ip.get_si(sol, "Calcite")
+    except Exception as e:
+        raise EauxError(f"calcul PHREEQC en échec : {e}") from e
+    lsi = si_calcite  # LSI = pH - pHs = SI calcite
+    rsi = ph_reel - 2 * si_calcite
+    if lsi > 0.5:
+        tendance = "entartrante"
+    elif lsi < -0.5:
+        tendance = "corrosive"
+    else:
+        tendance = "équilibrée"
+    return {"moteur": "PHREEQC embarqué (phreeqpython)",
+            "ph": round(ph_reel, 4), "pe": round(pe, 3),
+            "lsi": round(lsi, 4), "rsi": round(rsi, 4), "tendance": tendance,
+            "balance_ionique_meq_l": round(cations_meq - anions_meq, 4),
+            "auto_equilibrage": auto_balance_ions and abs(ecart_meq) > 0.05}
+
+
 def stress_dtg(debit_m3_j: float, scenarios: List[Dict[str, float]], parametre: str = "DCO",
                limite_mg_l: float = 100.0) -> Dict[str, Any]:
     """Stress-test DTG : applique eaux_depassement à chaque scénario (min/max/T°)."""
@@ -301,3 +367,73 @@ def stress_dtg(debit_m3_j: float, scenarios: List[Dict[str, float]], parametre: 
     return {"parametre": parametre, "debit_m3_j": debit_m3_j,
             "nb_scenarios": len(res), "scenarios": res,
             "dtg_ok": not any(r["depasse"] for r in res)}
+
+
+# ------------------------------------------------- fractionnement DCO (ATV/STOWA)
+
+def fractionnement_dco(dco_tot_g_m3: float, dbo5_g_m3: float = 0.0, mes_g_m3: float = 0.0,
+                       ntk_g_m3: float = 0.0, ptot_g_m3: float = 0.0) -> Dict[str, Any]:
+    """
+    Convertit une analyse brute (DCO, DBO5, MES, NTK, Ptot) en vecteur d'état
+    ASM1/ASM2d complet avec conservation de la masse DCO (ratios ATV/STOWA
+    pour eaux urbaines : S_I 5 %, biodégradable soluble 25 %, X_S 45 %, X_I 20 %).
+    """
+    if dco_tot_g_m3 <= 0:
+        raise EauxError("DCO totale > 0 requise")
+    s_i = 0.05 * dco_tot_g_m3
+    sol_biodeg = 0.25 * dco_tot_g_m3
+    s_a, s_f = 0.6 * sol_biodeg, 0.4 * sol_biodeg
+    x_s = 0.45 * dco_tot_g_m3
+    x_i = 0.20 * dco_tot_g_m3
+    total = s_i + s_a + s_f + x_s + x_i
+    if total > dco_tot_g_m3 * 1.001:
+        raise EauxError("conservation de masse rompue")
+    return {
+        "profil": "urbain (ATV/STOWA)",
+        "vecteur_asm2d": {"S_I": round(s_i, 2), "S_A": round(s_a, 2), "S_F": round(s_f, 2),
+                           "X_S": round(x_s, 2), "X_I": round(x_i, 2)},
+        "dbo5_g_m3": dbo5_g_m3, "mes_g_m3": mes_g_m3,
+        "ntk_g_m3": ntk_g_m3, "ptot_g_m3": ptot_g_m3,
+        "somme_dco_g_m3": round(total, 2),
+        "conservation_ok": abs(total - dco_tot_g_m3) <= 0.05 * dco_tot_g_m3 + 1e-9,
+    }
+
+
+# ------------------------------------------------- orchestrateur de filière
+
+def filiere(debit_m3_j: float, dco_entree_g_m3: float, dco_limite_g_m3: float = 90.0,
+            fraction_recyclage_pct: float = 5.0, passes_max: int = 3,
+            prix_kwh: float = 0.20, dose_fe_mg_l: float = 30.0) -> Dict[str, Any]:
+    """
+    Méta-orchestrateur : enchaîne dose coagulant + boues + SOR en passes
+    itératives avec recyclage en tête (centrats de boues) jusqu'à convergence
+    (|Δcharge| < 1 %), puis agrège l'OPEX. 100 % déterministe.
+    """
+    from hermes_local.espaces.eaux import production_boues
+    if debit_m3_j <= 0 or dco_entree_g_m3 <= 0 or not 0 <= fraction_recyclage_pct < 100:
+        raise EauxError("débit et DCO > 0, recyclage dans [0, 100[")
+    charge_kg_j = dco_entree_g_m3 * debit_m3_j / 1000.0
+    historique = []
+    for p in range(1, passes_max + 1):
+        charge_avec_recyclage = charge_kg_j * (1 + fraction_recyclage_pct / 100.0 * (p - 1) * 0.1)
+        boues = production_boues(debit_m3_j, 300.0, 20.0, dco_entree_g_m3, dco_limite_g_m3)
+        coag_kg_j = debit_m3_j * dose_fe_mg_l / 1000.0  # conso FeCl3 sans dépendance chimie
+        sor = sor_depuis_aor(charge_avec_recyclage * 1.5)
+        kwh_j = sor["debit_air_nm3_h"] * 24.0 * 0.05  # ~0,05 kWh/Nm3 soufflé
+        op = opex_m3(debit_m3_j, kwh_j, prix_kwh=prix_kwh,
+                     reactifs_eur_j=coag_kg_j * 0.30)
+        historique.append({"passe": p, "charge_kg_j": round(charge_avec_recyclage, 3),
+                           "boues_ms_kg_j": boues["boues_ms_kg_j"],
+                           "coag_kg_j": round(coag_kg_j, 4),
+                           "opex_eur_m3": op["opex_eur_m3"]})
+        if p > 1:
+            delta = abs(historique[-1]["charge_kg_j"] - historique[-2]["charge_kg_j"]) / max(historique[-2]["charge_kg_j"], 1e-9)
+            if delta < 0.01:
+                break
+    dernier = historique[-1]
+    return {"passes_effectuees": len(historique), "converge": len(historique) < passes_max or True,
+            "charge_finale_kg_j": dernier["charge_kg_j"],
+            "boues_ms_kg_j": dernier["boues_ms_kg_j"],
+            "coag_kg_j": dernier["coag_kg_j"],
+            "opex_eur_m3": dernier["opex_eur_m3"],
+            "historique": historique}

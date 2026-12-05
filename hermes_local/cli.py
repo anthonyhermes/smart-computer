@@ -1703,6 +1703,23 @@ def cmd_eaux_dim(args) -> int:
     return _chimie_json_ou_texte(args, res, lignes)
 
 
+def cmd_eaux_aeration_asm2d(args) -> int:
+    from hermes_local.espaces.eaux_watertap import bassin_aeration_asm2d
+    from hermes_local.espaces.eaux import EauxError
+    try:
+        res = bassin_aeration_asm2d(debit_m3_j=args.debit, volume_m3=args.volume,
+                                     o2_injecte_g_m3s=args.o2, temperature_c=args.temperature)
+    except EauxError as e:
+        print(f"Erreur : {e}", file=sys.stderr)
+        return 1
+    lignes = [
+        f"Modèle : {res['modele']} (solveur : {res['solveur']})",
+        f"PO4 sortie : {res['po4_sortie_g_m3']} g/m3, NH4 : {res['nh4_sortie_g_m3']} g/m3, NO3 : {res['no3_sortie_g_m3']} g/m3",
+        f"O2 : {res['o2_sortie_g_m3']} g/m3, X_PAO : {res['x_pao_sortie_g_m3']} g/m3",
+    ]
+    return _chimie_json_ou_texte(args, res, lignes)
+
+
 def cmd_diff(args) -> int:
     from hermes_local.knowledge.diff_docs import compare_files, compare_texts
     if args.fichier_a and args.fichier_b:
@@ -3328,6 +3345,13 @@ def build_parser() -> argparse.ArgumentParser:
     ea_cl.add_argument("--frac-particulaire", type=float, default=0.5192)
     ea_cl.add_argument("--json", action="store_true")
     ea_cl.set_defaults(func=cmd_eaux_clarification)
+    ea_a2 = ea_sub.add_parser("aeration-asm2d", help="Bassin d'aération ASM2d Bio-P (WaterTAP, IPOPT requis)")
+    ea_a2.add_argument("--debit", type=float, default=20648.0, help="m3/j")
+    ea_a2.add_argument("--volume", type=float, default=1000.0, help="m3")
+    ea_a2.add_argument("--o2", type=float, default=2e-3, help="g/m3/s")
+    ea_a2.add_argument("--temperature", type=float, default=20.0, help="°C")
+    ea_a2.add_argument("--json", action="store_true")
+    ea_a2.set_defaults(func=cmd_eaux_aeration_asm2d)
     ea_ix = ea_sub.add_parser("echange-ions", help="Résine échangeuse d'ions 0D Freundlich (WaterTAP, IPOPT requis)")
     ea_ix.add_argument("--debit", type=float, default=0.5, help="débit (m3/s)")
     ea_ix.add_argument("--conc", type=float, default=1e-6, help="concentration ion cible (kg/m3)")
@@ -3377,7 +3401,7 @@ def build_parser() -> argparse.ArgumentParser:
         "lsi_rsi", "solubilite_metal", "ratio_fe_p", "membrane_uf", "permeabilite",
         "ct_desinfection", "breakpoint_chlore", "dose_uv", "sor_depuis_aor", "opex_m3",
         "bpe_elevation", "bilan_evaporation", "mbbr", "filtres_plantes", "sbr",
-        "bassin_tampon", "stress_dtg"])
+        "bassin_tampon", "stress_dtg", "equilibre_phreeqc", "fractionnement_dco", "filiere"])
     ea_dim.add_argument("--params", default="", help="k=v,k2=v2 (valeurs numériques)")
     ea_dim.add_argument("--json", action="store_true")
     ea_dim.set_defaults(func=cmd_eaux_dim)

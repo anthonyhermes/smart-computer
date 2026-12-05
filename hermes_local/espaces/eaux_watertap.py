@@ -390,6 +390,78 @@ def clarification(debit_m3_j: float = 18446.0, fraction_soluble: float = 0.993,
     }
 
 
+_CONC_ASM2D = {  # alimentation type bassin ASM2d (g/m3), profil usuel
+    "S_I": 30.0, "S_F": 20.0, "S_A": 40.0, "X_I": 100.0, "X_S": 400.0,
+    "X_H": 2500.0, "X_AUT": 60.0, "X_PAO": 0.0, "X_PP": 0.0, "X_PHA": 0.0,
+    "X_MeOH": 0.0, "X_MeP": 0.0, "X_TSS": 3000.0, "S_O2": 0.0, "S_NO3": 0.0,
+    "S_NH4": 25.0, "S_N2": 18.0, "S_PO4": 8.0,
+}
+
+
+def bassin_aeration_asm2d(debit_m3_j: float = 20648.0, volume_m3: float = 1000.0,
+                          o2_injecte_g_m3s: float = 2e-3, temperature_c: float = 20.0) -> Dict[str, Any]:
+    """
+    Bassin d'aération ASM2d (WaterTAP) : inclut déphosphatation biologique
+    (X_PAO/X_PP/X_PHA) et nitrification autotrophe (X_AUT). IPOPT requis.
+    """
+    if debit_m3_j <= 0 or volume_m3 <= 0:
+        raise EauxError("débit et volume doivent être > 0")
+    try:
+        from pyomo.environ import ConcreteModel, value, units
+        from idaes.core import FlowsheetBlock
+        from idaes.core.util.model_statistics import degrees_of_freedom
+        from watertap.property_models.unit_specific.activated_sludge.asm2d_properties import (
+            ASM2dParameterBlock)
+        from watertap.property_models.unit_specific.activated_sludge.asm2d_reactions import (
+            ASM2dReactionParameterBlock)
+        from watertap.unit_models import AerationTank
+        from watertap.core.solvers import get_solver
+    except ImportError as e:
+        raise EauxError("WaterTAP/Pyomo non installé : uv pip install watertap pyomo") from e
+
+    m = ConcreteModel()
+    m.fs = FlowsheetBlock(dynamic=False)
+    m.fs.properties = ASM2dParameterBlock()
+    m.fs.reactions = ASM2dReactionParameterBlock(property_package=m.fs.properties)
+    m.fs.unit = AerationTank(property_package=m.fs.properties, reaction_package=m.fs.reactions)
+    u = m.fs.unit
+    u.inlet.flow_vol.fix(debit_m3_j * units.m**3 / units.day)
+    u.inlet.temperature.fix((273.15 + temperature_c) * units.K)
+    u.inlet.pressure.fix(1 * units.atm)
+    for comp, c in _CONC_ASM2D.items():
+        u.inlet.conc_mass_comp[0, comp].fix(c * units.g / units.m**3)
+    u.inlet.alkalinity.fix(7 * units.mol / units.m**3)
+    u.volume.fix(volume_m3)
+    u.injection.fix(0)
+    u.injection[0, "Liq", "S_O2"].fix(o2_injecte_g_m3s / 1000.0)
+    try:
+        dof = degrees_of_freedom(m)
+        if dof != 0:
+            raise EauxError(f"modèle non entièrement spécifié (DDL={dof})")
+        solver = get_solver()
+        res = solver.solve(m, tee=False)
+        terme = str(res.solver.termination_condition)
+    except EauxError:
+        raise
+    except Exception as e:
+        raise EauxError(
+            "résolution impossible : un solveur NLP (IPOPT) est requis "
+            f"(watertap.core.solvers.get_solver) — détail : {e}") from e
+
+    g_m3 = lambda c: round(value(u.outlet.conc_mass_comp[0, c]), 4)
+    return {
+        "modele": "AerationTank ASM2d (WaterTAP, Bio-P inclus)",
+        "debit_m3_j": debit_m3_j,
+        "volume_m3": volume_m3,
+        "po4_sortie_g_m3": g_m3("S_PO4"),
+        "nh4_sortie_g_m3": g_m3("S_NH4"),
+        "no3_sortie_g_m3": g_m3("S_NO3"),
+        "o2_sortie_g_m3": g_m3("S_O2"),
+        "x_pao_sortie_g_m3": g_m3("X_PAO"),
+        "solveur": terme,
+    }
+
+
 def echange_ions(debit_m3_s: float = 0.5, conc_cible_kg_m3: float = 1e-6,
                 freundlich_n: float = 1.2, bv: float = 18000.0, bv_50: float = 20000.0,
                 nombre_colonnes: int = 16, debit_service_m_h: float = 15.0,

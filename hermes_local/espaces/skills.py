@@ -224,10 +224,11 @@ def _skill_eaux_echange_ions(debit_m3_s: float = 0.5, conc_cible_kg_m3: float = 
                        nombre_colonnes=int(nombre_colonnes))
 
 
-def _skill_eaux_boues(debit_m3_j: float = 1000.0, mes_in: float = 300.0, mes_out: float = 20.0,
-                      dco_in: float = 450.0, dco_out: float = 50.0, rendement_y: float = 0.45) -> Dict[str, Any]:
+def _skill_eaux_boues(debit_m3_j: float = 1000.0, mes_in_g_m3: float = 300.0, mes_out_g_m3: float = 20.0,
+                      dco_in_g_m3: float = 450.0, dco_out_g_m3: float = 50.0, rendement_y: float = 0.45) -> Dict[str, Any]:
     from hermes_local.espaces.eaux import production_boues
-    return production_boues(debit_m3_j, mes_in, mes_out, dco_in, dco_out, rendement_y=rendement_y)
+    return production_boues(debit_m3_j, mes_in_g_m3, mes_out_g_m3, dco_in_g_m3, dco_out_g_m3,
+                            rendement_y=rendement_y)
 
 
 def _skill_eaux_coagulation(debit_m3_j: float = 1000.0, dose_mg_l: float = 30.0,
@@ -293,11 +294,11 @@ def _skill_eaux_membrane_uf(debit_m3_j: float = 1000.0, flux_lmh: float = 60.0,
             "permeabilite": permeabilite(flux_lmh, ptm_bar)}
 
 
-def _skill_eaux_desinfection(c_mg_l: float = 1.0, t10_min: float = 20.0, dose_uv_mj: float = 40.0,
-                             uvt_pct: float = 90.0, nh4_mg_l: float = 0.5) -> Dict[str, Any]:
+def _skill_eaux_desinfection(c_mg_l: float = 1.0, t10_min: float = 20.0, dose_uv_mj_cm2: float = 40.0,
+                             uvt_pct: float = 90.0, n_nh4_mg_l: float = 0.5) -> Dict[str, Any]:
     from hermes_local.espaces.eaux_dim import breakpoint_chlore, ct_desinfection, dose_uv
-    return {"ct": ct_desinfection(c_mg_l, t10_min), "uv": dose_uv(dose_uv_mj, uvt_pct),
-            "breakpoint": breakpoint_chlore(0.5, nh4_mg_l)}
+    return {"ct": ct_desinfection(c_mg_l, t10_min), "uv": dose_uv(dose_uv_mj_cm2, uvt_pct),
+            "breakpoint": breakpoint_chlore(0.5, n_nh4_mg_l)}
 
 
 def _skill_eaux_oxygene_opex(aor_kg_j: float = 500.0, debit_m3_j: float = 1000.0,
@@ -326,6 +327,32 @@ def _skill_eaux_dtg(debit_moyen_m3_j: float = 1000.0, debit_pointe_m3_j: float =
             "stress": stress_dtg(debit_moyen_m3_j, [
                 {"nom": "hiver", "concentration": 80.0}, {"nom": "ete", "concentration": 120.0}],
                 limite_mg_l=limite_mg_l)}
+
+
+def _skill_eaux_phreeqc(ph: float = 7.5, temperature_c: float = 20.0, calcium_mg_l: float = 100.0,
+                        tac_mg_l: float = 200.0) -> Dict[str, Any]:
+    from hermes_local.espaces.eaux_dim import equilibre_phreeqc
+    return equilibre_phreeqc(ph, temperature_c, calcium_mg_l, tac_mg_l)
+
+
+def _skill_eaux_asm2d(debit_m3_j: float = 20648.0, volume_m3: float = 1000.0,
+                      o2_injecte_g_m3s: float = 2e-3, temperature_c: float = 20.0) -> Dict[str, Any]:
+    from hermes_local.espaces.eaux_watertap import bassin_aeration_asm2d
+    return bassin_aeration_asm2d(debit_m3_j=debit_m3_j, volume_m3=volume_m3,
+                                 o2_injecte_g_m3s=o2_injecte_g_m3s, temperature_c=temperature_c)
+
+
+def _skill_eaux_fractionnement(dco_tot: float = 450.0, dbo5: float = 200.0, mes: float = 300.0,
+                               ntk: float = 40.0, ptot: float = 8.0) -> Dict[str, Any]:
+    from hermes_local.espaces.eaux_dim import fractionnement_dco
+    return fractionnement_dco(dco_tot, dbo5, mes, ntk, ptot)
+
+
+def _skill_eaux_filiere(debit_m3_j: float = 1000.0, dco_entree: float = 450.0,
+                        dco_limite: float = 90.0, recyclage_pct: float = 5.0) -> Dict[str, Any]:
+    from hermes_local.espaces.eaux_dim import filiere
+    return filiere(debit_m3_j, dco_entree, dco_limite_g_m3=dco_limite,
+                   fraction_recyclage_pct=recyclage_pct)
 
 
 BUILTIN_SKILLS: Dict[str, Skill] = {
@@ -392,8 +419,8 @@ BUILTIN_SKILLS: Dict[str, Skill] = {
               {"debit_m3_s": "float", "conc_cible_kg_m3": "float", "nombre_colonnes": "int"},
               False, _skill_eaux_echange_ions),
         Skill("eaux_boues", "Production de boues (kg MS/j) : MES retenues + rendement x DCO éliminée",
-              {"debit_m3_j": "float", "mes_in": "float", "mes_out": "float", "dco_in": "float",
-               "dco_out": "float", "rendement_y": "float"}, False, _skill_eaux_boues),
+              {"debit_m3_j": "float", "mes_in_g_m3": "float", "mes_out_g_m3": "float", "dco_in_g_m3": "float",
+               "dco_out_g_m3": "float", "rendement_y": "float"}, False, _skill_eaux_boues),
         Skill("eaux_coagulation", "Consommation de coagulant (kg/j), masse molaire vérifiée (ChemPy)",
               {"debit_m3_j": "float", "dose_mg_l": "float", "reactif": "str"}, False, _skill_eaux_coagulation),
         Skill("eaux_gac", "Dimensionnement charbon actif (isotherme Freundlich) : masse GAC, durée de vie",
@@ -420,9 +447,9 @@ BUILTIN_SKILLS: Dict[str, Skill] = {
         Skill("eaux_membrane_uf", "UF/MF/MBR : surface via flux net LMH (rétrolavages/CEB), Lp, PTM",
               {"debit_m3_j": "float", "flux_lmh": "float", "duree_filtration_min": "float",
                "duree_retrolavage_min": "float", "ptm_bar": "float"}, False, _skill_eaux_membrane_uf),
-        Skill("eaux_desinfection", "C.t (T10), breakpoint chlore, dose UV/UVT",
-              {"c_mg_l": "float", "t10_min": "float", "dose_uv_mj": "float", "uvt_pct": "float",
-               "nh4_mg_l": "float"}, False, _skill_eaux_desinfection),
+        Skill("eaux_desinfection", "C.t (T10), breakpoint chlore (azote en N-NH4), dose UV/UVT",
+              {"c_mg_l": "float", "t10_min": "float", "dose_uv_mj_cm2": "float", "uvt_pct": "float",
+               "n_nh4_mg_l": "float"}, False, _skill_eaux_desinfection),
         Skill("eaux_oxygene_opex", "AOR->SOR, débit air surpresseurs, OPEX €/m3",
               {"aor_kg_j": "float", "debit_m3_j": "float", "kwh_j": "float", "reactifs_eur_j": "float"},
               False, _skill_eaux_oxygene_opex),
@@ -433,18 +460,50 @@ BUILTIN_SKILLS: Dict[str, Skill] = {
         Skill("eaux_dtg", "Régime dynamique : bassin tampon anti-pointe + stress-test DTG multi-scénarios",
               {"debit_moyen_m3_j": "float", "debit_pointe_m3_j": "float", "duree_pointe_h": "float",
                "limite_mg_l": "float"}, False, _skill_eaux_dtg),
+        Skill("eaux_phreeqc", "Équilibre aqueux réel par PHREEQC embarqué : pH, pe, LSI, RSI, tendance",
+              {"ph": "float", "temperature_c": "float", "calcium_mg_l": "float", "tac_mg_l": "float"},
+              False, _skill_eaux_phreeqc),
+        Skill("eaux_aeration_asm2d", "Bassin d'aération ASM2d (WaterTAP) : Bio-P (PO4), NH4, NO3, PAO",
+              {"debit_m3_j": "float", "volume_m3": "float", "o2_injecte_g_m3s": "float",
+               "temperature_c": "float"}, False, _skill_eaux_asm2d),
+        Skill("eaux_fractionnement", "Fractionne DCO/DBO5/MES/NTK/P en vecteur d'état ASM2d (ATV/STOWA, conservation de masse)",
+              {"dco_tot": "float", "dbo5": "float", "mes": "float", "ntk": "float", "ptot": "float"},
+              False, _skill_eaux_fractionnement),
+        Skill("eaux_filiere", "Orchestrateur de filière : passes itératives avec recyclage en tête, OPEX agrégé",
+              {"debit_m3_j": "float", "dco_entree": "float", "dco_limite": "float", "recyclage_pct": "float"},
+              False, _skill_eaux_filiere),
     ]
 }
 
 
 CONFIANCE_PAR_SKILL: Dict[str, int] = {
-    # couche 1 (fondation) : stœchiométrie / identifications exactes
+    # 1 — stœchiométrie / bilans fermés exacts
     "chimie_masse": 1, "chimie_equilibrer": 1, "chimie_limitant": 1, "chimie_smiles": 1,
+    "eaux_bilan": 1, "eaux_dose": 1, "eaux_depassement": 1,
+    # 2 — thermodynamique / équilibres aqueux
+    "eaux_phreeqc": 2, "eaux_equilibres": 2, "eaux_boues": 2,
+    # 3 — dimensionnement préliminaire déterministe / abaques
+    "eaux_comparer": 3, "eaux_decanteur": 3, "eaux_daf": 3, "eaux_floculation": 3,
+    "eaux_pompage": 3, "eaux_membrane_uf": 3, "eaux_desinfection": 3, "eaux_oxygene_opex": 3,
+    "eaux_zld": 3, "eaux_bio_avance": 3, "eaux_gac": 3, "eaux_coagulation": 3,
+    "eaux_tour": 3, "eaux_chaudiere": 3, "eaux_dtg": 3, "eaux_fractionnement": 3,
+    "eaux_osmose": 3, "eaux_nanofiltration": 3, "eaux_echange_ions": 3,
+    # 4 — modèles cinétiques/physiques non calés sur site
+    "eaux_aeration": 4, "eaux_aeration_asm2d": 4, "eaux_digestion": 4, "eaux_filiere": 4,
 }
 
 for _nom, _niveau in CONFIANCE_PAR_SKILL.items():
     if _nom in BUILTIN_SKILLS:
         BUILTIN_SKILLS[_nom].confiance = _niveau
+
+ALIAS_PAR_SKILL: Dict[str, Dict[str, str]] = {
+    "eaux_boues": {"mes_in": "mes_in_g_m3", "mes_out": "mes_out_g_m3",
+                   "dco_in": "dco_in_g_m3", "dco_out": "dco_out_g_m3"},
+    "eaux_desinfection": {"nh4_mg_l": "n_nh4_mg_l", "dose_uv_mj": "dose_uv_mj_cm2"},
+}
+for _nom, _alias in ALIAS_PAR_SKILL.items():
+    if _nom in BUILTIN_SKILLS:
+        BUILTIN_SKILLS[_nom].alias = _alias
 
 
 class SkillsError(Exception):

@@ -6,9 +6,9 @@ watertap = pytest.importorskip("watertap")
 pytest.importorskip("idaes")
 
 from hermes_local.espaces.eaux import EauxError
-from hermes_local.espaces.eaux_watertap import (bassin_aeration, clarification,
-                                                digestion_anaerobie, echange_ions,
-                                                nanofiltration, osmose_inverse)
+from hermes_local.espaces.eaux_watertap import (bassin_aeration, bassin_aeration_asm2d,
+                                                clarification, digestion_anaerobie,
+                                                echange_ions, nanofiltration, osmose_inverse)
 
 
 def test_osmose_parametres_invalides():
@@ -121,6 +121,16 @@ def test_skills_bio_enregistres():
     for nom in ("eaux_aeration", "eaux_clarification", "eaux_echange_ions"):
         assert nom in BUILTIN_SKILLS
         assert BUILTIN_SKILLS[nom].write is False
+
+
+def test_aeration_asm2d_modele_construit_ou_erreur_solveur():
+    try:
+        res = bassin_aeration_asm2d(debit_m3_j=20648.0, volume_m3=1000.0)
+    except EauxError as e:
+        assert "IPOPT" in str(e) or "solveur" in str(e) or "DDL" in str(e)
+        return
+    assert res["modele"].startswith("AerationTank ASM2d")
+    assert res["po4_sortie_g_m3"] >= 0
 
 
 def test_echange_ions_parametres_invalides():
