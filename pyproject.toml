@@ -9,6 +9,9 @@ description = "Assistant local 100 % offline — atelier traitement des eaux inc
 requires-python = ">=3.12"
 license = { text = "MIT" }
 
+[project.optional-dependencies]
+ui = ["streamlit>=1.40"]
+
 [tool.setuptools.packages.find]
 include = ["hermes_local*"]
 

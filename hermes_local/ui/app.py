@@ -1,0 +1,119 @@
+"""UI Streamlit — couche LECTURE SEULE au-dessus du moteur batch.
+
+Ce module n'importe AUCUNE fonction de calcul interne (eaux*.py, skills handlers).
+Il consomme uniquement :
+- .hermes/fiches_calcul.db en lecture seule (URI SQLite mode=ro, aucun verrou d'écriture)
+- skills_registry.json (descriptions, unités, niveaux de confiance)
+- run_skill UNIQUEMENT pour le formulaire d'exécution rapide (barre latérale)
+
+Lancer : streamlit run hermes_local/ui/app.py  (extra: pip install -e ".[ui]")
+"""
+import json
+import os
+import sqlite3
+from pathlib import Path
+
+_REGISTRE = Path(__file__).resolve().parent.parent / "espaces" / "skills_registry.json"
+_DB = Path(__file__).resolve().parent.parent.parent / ".hermes" / "fiches_calcul.db"
+
+
+def _charger_registre() -> dict:
+    with open(_REGISTRE, encoding="utf-8") as f:
+        return json.load(f)
+
+
+def _db_ro() -> sqlite3.Connection:
+    """Connexion lecture seule (URI mode=ro) : aucun verrou d'écriture possible."""
+    if not _DB.exists():
+        raise FileNotFoundError(f"base introuvable : {_DB} (archiver d'abord des fiches)")
+    uri = f"file:{ _DB.as_posix()}?mode=ro"
+    return sqlite3.connect(uri, uri=True)
+
+
+def _fiches_filtrees(id_site: str = "", point_mesure: str = "", confiance_min: int = 1,
+                     limit: int = 200) -> list:
+    con = _db_ro()
+    where, args = ["confiance >= ?"], [confiance_min]
+    if id_site:
+        where.append("id_site = ?"); args.append(id_site)
+    if point_mesure:
+        where.append("point_mesure = ?"); args.append(point_mesure)
+    args.append(limit)
+    rows = con.execute(
+        f"SELECT id_fiche, horodatage, modele, confiance, id_site, point_mesure, fiche_json "
+        f"FROM fiches WHERE {' AND '.join(where)} ORDER BY horodatage DESC LIMIT ?", args).fetchall()
+    con.close()
+    return [{"id_fiche": r[0], "horodatage": r[1], "modele": r[2], "confiance": r[3],
+             "id_site": r[4], "point_mesure": r[5], "fiche": json.loads(r[6])} for r in rows]
+
+
+def main() -> None:
+    import streamlit as st
+
+    st.set_page_config(page_title="Hermes — Atelier Eaux", layout="wide")
+    st.title("💧 Atelier Traitement des eaux — audit & exploitation")
+    st.caption("Couche lecture seule : aucune logique métier côté UI, base SQLite en mode=ro.")
+
+    registre = _charger_registre()
+    onglet = st.sidebar.radio("Vue", ["Audit Site", "Balayages", "Suivi longitudinal", "Registre skills"])
+
+    if onglet == "Registre skills":
+        st.header(f"Registre v{registre['version']} — {len(registre['skills'])} skills")
+        for s in registre["skills"]:
+            with st.expander(f"{s['id']} — confiance {s['confiance']} ({s['domaine']})"):
+                st.write(s["description"])
+                st.write("Paramètres :", ", ".join(f"{k}:{v}" for k, v in s["params"].items()))
+                if s.get("cas_usage"):
+                    st.write("Cas d'usage :", ", ".join(s["cas_usage"]))
+        return
+
+    if not _DB.exists():
+        st.warning(f"Aucune base à {_DB} — archiver des fiches d'abord (eaux_archiver).")
+        return
+
+    if onglet == "Audit Site":
+        c1, c2, c3 = st.columns(3)
+        id_site = c1.text_input("id_site", "")
+        point = c2.text_input("point_mesure", "")
+        conf_min = c3.slider("Confiance min", 1, 4, 1)
+        fiches = _fiches_filtrees(id_site, point, conf_min)
+        st.write(f"{len(fiches)} fiche(s)")
+        for f in fiches:
+            with st.expander(f"{f['modele'][:60]} — {f['horodatage']} — confiance {f['confiance']}"):
+                fiche = f["fiche"]
+                st.write("**Entrées**", fiche.get("entrees"))
+                st.write("**Résultat**", fiche.get("resultat"))
+                if fiche.get("traces_lq"):
+                    st.warning("Traces < LQ : " + "; ".join(fiche["traces_lq"]))
+                if fiche.get("warnings"):
+                    st.error("Warnings : " + " | ".join(fiche["warnings"]))
+                st.write("id_fiche :", f["id_fiche"])
+
+    elif onglet == "Balayages":
+        st.header("Explorateur de balayages (eaux_balayage)")
+        fiches = _fiches_filtrees(limit=100)
+        parents = [f for f in fiches if isinstance(f["fiche"].get("resultat"), dict)
+                   and "tableau" in f["fiche"]["resultat"]]
+        if not parents:
+            st.info("Aucune fiche de balayage archivée (eaux_balayage avec archiver=true).")
+            return
+        choix = st.selectbox("Fiche parente", [f"{p['horodatage']} — {p['modele'][:50]}" for p in parents])
+        p = parents[[f"{q['horodatage']} — {q['modele'][:50]}" for q in parents].index(choix)]
+        res = p["fiche"]["resultat"]
+        st.write("Bornes :", res.get("bornes"))
+        st.dataframe(res.get("tableau", []))
+        st.line_chart({l["valeur"]: l["metrique_cible"] for l in res.get("tableau", [])})
+
+    elif onglet == "Suivi longitudinal":
+        c1, c2 = st.columns(2)
+        id_site = c1.text_input("id_site", key="long_site")
+        point = c2.text_input("point_mesure", key="long_point")
+        if id_site:
+            fiches = _fiches_filtrees(id_site, point, limit=500)
+            st.write(f"{len(fiches)} fiches pour {id_site} / {point or 'tous points'}")
+            for f in fiches:
+                st.write(f"- {f['horodatage']} · confiance {f['confiance']} · {f['modele'][:60]}")
+
+
+if __name__ == "__main__":
+    main()
