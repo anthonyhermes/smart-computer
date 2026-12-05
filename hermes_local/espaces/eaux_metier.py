@@ -15,13 +15,29 @@ _EQ = {"ca": 20.04, "mg": 12.155, "na": 22.99, "k": 39.10,
        "hco3": 61.02, "so4": 48.03, "cl": 35.45, "no3": 62.00}
 
 
+
+_CONVENTIONS_LQ = ("0", "lq_2", "lq")
+
+
+def _appliquer_lq(valeur: float, lq_mg_l: float, convention_lq: str) -> tuple:
+    """Applique la convention de censure < LQ. Retourne (valeur, trace)."""
+    if lq_mg_l > 0 and valeur < lq_mg_l:
+        conv = convention_lq.strip().lower() or "lq_2"
+        if conv not in _CONVENTIONS_LQ:
+            raise EauxMetierError(f"convention_lq : {_CONVENTIONS_LQ}")
+        corrigee = {"0": 0.0, "lq_2": lq_mg_l / 2.0, "lq": lq_mg_l}[conv]
+        return corrigee, f"<{lq_mg_l} mg/L -> {corrigee} (convention {conv})"
+    return valeur, None
+
 def coherence_analyse(ca_mg_l: float = 0.0, mg_mg_l: float = 0.0, na_mg_l: float = 0.0,
                       k_mg_l: float = 0.0, hco3_mg_l: float = 0.0, so4_mg_l: float = 0.0,
                       cl_mg_l: float = 0.0, no3_mg_l: float = 0.0,
                       dco_mg_l: float = 0.0, dbo5_mg_l: float = 0.0,
                       ntk_mg_l: float = 0.0, n_nh4_mg_l: float = 0.0,
                       ptot_mg_l: float = 0.0, po4_mg_l: float = 0.0,
-                      conduc_mes_us_cm: float = 0.0) -> Dict[str, Any]:
+                      conduc_mes_us_cm: float = 0.0,
+                      lq_mg_l: float = 0.0, convention_lq: str = "lq_2",
+                      id_site: str = "") -> Dict[str, Any]:
     """Audit physico-chimique d'un bulletin d'analyse avant tout calcul (niveau 1).
 
     - Balance ionique : delta = (cations - anions) / (cations + anions), alerte > 5 %.
@@ -34,6 +50,17 @@ def coherence_analyse(ca_mg_l: float = 0.0, mg_mg_l: float = 0.0, na_mg_l: float
                                          ("cl", cl_mg_l), ("no3", no3_mg_l)))
     total = cations + anions
     balance = (cations - anions) / total if total > 0 else 0.0
+    # convention < LQ tracée (première source d'écart sur les bilans de rejet)
+    traces_lq = []
+    for _nom, _val in (("dco_mg_l", dco_mg_l), ("dbo5_mg_l", dbo5_mg_l),
+                       ("ntk_mg_l", ntk_mg_l), ("ptot_mg_l", ptot_mg_l)):
+        _c, _t = _appliquer_lq(_val, lq_mg_l, convention_lq)
+        if _t:
+            traces_lq.append(f"{_nom}: {_t}")
+        if _nom == "dco_mg_l": dco_mg_l = _c
+        elif _nom == "dbo5_mg_l": dbo5_mg_l = _c
+        elif _nom == "ntk_mg_l": ntk_mg_l = _c
+        elif _nom == "ptot_mg_l": ptot_mg_l = _c
     checks = {
         "dco_ge_dbo5": dco_mg_l >= dbo5_mg_l,
         "ntk_ge_n_nh4": ntk_mg_l >= n_nh4_mg_l,
@@ -54,6 +81,9 @@ def coherence_analyse(ca_mg_l: float = 0.0, mg_mg_l: float = 0.0, na_mg_l: float
     if ecart_cond is not None and ecart_cond > 0.20:
         alertes.append(f"conductivité mesurée vs théorique : écart {ecart_cond:.0%} > 20 %")
     return {
+        "id_site": id_site or None,
+        "convention_lq": (convention_lq if traces_lq else None),
+        "traces_lq": traces_lq,
         "balance_ionique_pct": round(balance * 100, 2),
         "cations_meq_l": round(cations, 4), "anions_meq_l": round(anions, 4),
         "conductivite_theorique_us_cm": round(conduc_theo, 1),

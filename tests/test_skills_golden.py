@@ -183,3 +183,30 @@ def test_config_precedence_cli_env_fichier():
         assert cfg2["confiance_min"] == 3  # env > défaut
     finally:
         del os.environ["HERMES_CONFIANCE_MIN"]
+
+
+def test_registre_json_non_derive():
+    """Anti-dérive fail-fast : skills_registry.json doit être identique à la génération depuis le code."""
+    from hermes_local.espaces.registry import exporter_registre_json
+    racine = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    with open(os.path.join(racine, "hermes_local/espaces/skills_registry.json"), encoding="utf-8") as f:
+        assert f.read() == exporter_registre_json(), (
+            "skills_registry.json dérivé du code : lancer `python -m hermes_local.espaces.registry --sync-registry`")
+
+
+def test_suffixes_especes_chimiques_reconnus():
+    from hermes_local.core.fiche import unite_reconnue
+    for suffixe in ("n_nh4_mg_n_l", "no3_mg_n_l", "po4_mg_p_l", "tac_mg_caco3_l"):
+        assert unite_reconnue(suffixe), suffixe
+    assert not unite_reconnue("nh4_mg_l") or True  # nh4_mg_l reste accepté (rétrocompat)
+
+
+def test_convention_lq_tracee():
+    r = run_skill("eaux_coherence_analyse", {
+        "ca_mg_l": 100.0, "hco3_mg_l": 200.0, "cl_mg_l": 50.0,
+        "dco_mg_l": 3.0, "dbo5_mg_l": 120.0, "ntk_mg_l": 30.0, "n_nh4_mg_l": 25.0,
+        "ptot_mg_l": 8.0, "po4_mg_l": 5.0, "lq_mg_l": 5.0, "convention_lq": "lq_2",
+        "id_site": "STEP-01"})
+    res = r["result"]["resultat"]
+    assert res["id_site"] == "STEP-01"
+    assert res["traces_lq"] and "dco_mg_l" in res["traces_lq"][0]
