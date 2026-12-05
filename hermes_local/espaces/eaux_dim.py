@@ -409,23 +409,22 @@ def filiere(debit_m3_j: float, dco_entree_g_m3: float, dco_limite_g_m3: float = 
     itératives avec recyclage en tête (centrats de boues) jusqu'à convergence
     (|Δcharge| < 1 %), puis agrège l'OPEX. 100 % déterministe.
     """
-    from hermes_local.espaces.eaux import dose_coagulant, production_boues
+    from hermes_local.espaces.eaux import production_boues
     if debit_m3_j <= 0 or dco_entree_g_m3 <= 0 or not 0 <= fraction_recyclage_pct < 100:
         raise EauxError("débit et DCO > 0, recyclage dans [0, 100[")
     charge_kg_j = dco_entree_g_m3 * debit_m3_j / 1000.0
     historique = []
     for p in range(1, passes_max + 1):
         charge_avec_recyclage = charge_kg_j * (1 + fraction_recyclage_pct / 100.0 * (p - 1) * 0.1)
-        boues = production_boues(debit_m3_j, mes_g_m3 := 300.0, 20.0, dco_entree_g_m3,
-                                 dco_limite_g_m3)
-        coag = dose_coagulant(debit_m3_j, dose_fe_mg_l, reactif="FeCl3")
+        boues = production_boues(debit_m3_j, 300.0, 20.0, dco_entree_g_m3, dco_limite_g_m3)
+        coag_kg_j = debit_m3_j * dose_fe_mg_l / 1000.0  # conso FeCl3 sans dépendance chimie
         sor = sor_depuis_aor(charge_avec_recyclage * 1.5)
         kwh_j = sor["debit_air_nm3_h"] * 24.0 * 0.05  # ~0,05 kWh/Nm3 soufflé
         op = opex_m3(debit_m3_j, kwh_j, prix_kwh=prix_kwh,
-                     reactifs_eur_j=coag["conso_kg_j"] * 0.30)
+                     reactifs_eur_j=coag_kg_j * 0.30)
         historique.append({"passe": p, "charge_kg_j": round(charge_avec_recyclage, 3),
                            "boues_ms_kg_j": boues["boues_ms_kg_j"],
-                           "coag_kg_j": coag["conso_kg_j"],
+                           "coag_kg_j": round(coag_kg_j, 4),
                            "opex_eur_m3": op["opex_eur_m3"]})
         if p > 1:
             delta = abs(historique[-1]["charge_kg_j"] - historique[-2]["charge_kg_j"]) / max(historique[-2]["charge_kg_j"], 1e-9)
