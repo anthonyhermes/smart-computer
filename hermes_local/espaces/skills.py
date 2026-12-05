@@ -180,6 +180,43 @@ def _skill_eaux_comparer(poids: str = "") -> Dict[str, Any]:
     return comparer_filieres(p)
 
 
+def _skill_eaux_osmose(debit_kg_s: float = 1.0, salinite_g_l: float = 35.0,
+                       pression_feed_bar: float = 50.0, aire_m2: float = 50.0) -> Dict[str, Any]:
+    from hermes_local.espaces.eaux_watertap import osmose_inverse
+    return osmose_inverse(debit_kg_s=debit_kg_s, salinite_g_l=salinite_g_l,
+                         pression_feed_bar=pression_feed_bar, aire_m2=aire_m2)
+
+
+def _skill_eaux_nanofiltration(debit_kg_s: float = 1.0, salinite_g_l: float = 10.0,
+                               pression_feed_bar: float = 10.0, recovery: float = 0.5,
+                               aire_m2: float = 500.0, rejet_nacl: float = 0.5) -> Dict[str, Any]:
+    from hermes_local.espaces.eaux_watertap import nanofiltration
+    return nanofiltration(debit_kg_s=debit_kg_s, salinite_g_l=salinite_g_l,
+                          pression_feed_bar=pression_feed_bar, recovery=recovery,
+                          aire_m2=aire_m2, rejet_nacl=rejet_nacl)
+
+
+def _skill_eaux_digestion(debit_m3_j: float = 170.0, volume_liquide_m3: float = 3400.0,
+                          volume_gaz_m3: float = 300.0, temperature_c: float = 35.0) -> Dict[str, Any]:
+    from hermes_local.espaces.eaux_watertap import digestion_anaerobie
+    return digestion_anaerobie(debit_m3_j=debit_m3_j, volume_liquide_m3=volume_liquide_m3,
+                                volume_gaz_m3=volume_gaz_m3, temperature_c=temperature_c)
+
+
+def _skill_eaux_aeration(debit_m3_j: float = 20648.0, volume_m3: float = 500.0,
+                         o2_injecte_g_m3s: float = 2e-3, temperature_c: float = 35.0) -> Dict[str, Any]:
+    from hermes_local.espaces.eaux_watertap import bassin_aeration
+    return bassin_aeration(debit_m3_j=debit_m3_j, volume_m3=volume_m3,
+                           o2_injecte_g_m3s=o2_injecte_g_m3s, temperature_c=temperature_c)
+
+
+def _skill_eaux_clarification(debit_m3_j: float = 18446.0, fraction_soluble: float = 0.993,
+                              fraction_particulaire: float = 0.5192) -> Dict[str, Any]:
+    from hermes_local.espaces.eaux_watertap import clarification
+    return clarification(debit_m3_j=debit_m3_j, fraction_soluble=fraction_soluble,
+                         fraction_particulaire=fraction_particulaire)
+
+
 BUILTIN_SKILLS: Dict[str, Skill] = {
     s.nom: s for s in [
         Skill("kb_ask", "Pose une question à la base de connaissances (RAG local)",
@@ -225,6 +262,21 @@ BUILTIN_SKILLS: Dict[str, Skill] = {
                "limite_mg_l": "float", "debit_m3_j": "float"}, False, _skill_eaux_dose),
         Skill("eaux_comparer", "Compare les filières de traitement biologique selon des poids de critères",
               {"poids": "str"}, False, _skill_eaux_comparer),
+        Skill("eaux_osmose", "Modèle d'osmose inverse 0D (WaterTAP) : perméat, rétentat, récupération",
+              {"debit_kg_s": "float", "salinite_g_l": "float", "pression_feed_bar": "float",
+               "aire_m2": "float"}, False, _skill_eaux_osmose),
+        Skill("eaux_nanofiltration", "Modèle de nanofiltration 0D (WaterTAP, ions Na+/Cl-) : rejet, perméat, rétentat",
+              {"debit_kg_s": "float", "salinite_g_l": "float", "pression_feed_bar": "float",
+               "recovery": "float", "aire_m2": "float", "rejet_nacl": "float"}, False, _skill_eaux_nanofiltration),
+        Skill("eaux_digestion", "Digesteur anaérobie ADM1 (WaterTAP) : production de biogaz CH4, DCO de sortie",
+              {"debit_m3_j": "float", "volume_liquide_m3": "float", "volume_gaz_m3": "float",
+               "temperature_c": "float"}, False, _skill_eaux_digestion),
+        Skill("eaux_aeration", "Bassin d'aération ASM1 (WaterTAP) : DCO/NH4/O2/biomasse en sortie",
+              {"debit_m3_j": "float", "volume_m3": "float", "o2_injecte_g_m3s": "float",
+               "temperature_c": "float"}, False, _skill_eaux_aeration),
+        Skill("eaux_clarification", "Clarificateur ASM1 (WaterTAP) : qualité effluent vs boues (underflow)",
+              {"debit_m3_j": "float", "fraction_soluble": "float", "fraction_particulaire": "float"},
+              False, _skill_eaux_clarification),
     ]
 }
 

@@ -49,6 +49,10 @@ matplotlib>=3.8
 iapws>=1.5
 pyomo>=6.7
 watertap>=0.5
+# Solveur NLP requis par WaterTAP (modèles RO/NF) : IPOPT s'installe hors pip
+# (bibliothèque système requise), via conda-forge uniquement :
+#   conda install -c conda-forge ipopt cyipopt
+# (volontairement ABSENT de requirements.txt : cyipopt ne compile pas sans libipopt)
 
 # Tests (développement)
 pytest>=8.0.0

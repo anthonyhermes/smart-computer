@@ -1515,6 +1515,95 @@ def cmd_eaux_comparer(args) -> int:
     return _chimie_json_ou_texte(args, res, lignes)
 
 
+def cmd_eaux_osmose(args) -> int:
+    from hermes_local.espaces.eaux_watertap import osmose_inverse
+    from hermes_local.espaces.eaux import EauxError
+    try:
+        res = osmose_inverse(debit_kg_s=args.debit, salinite_g_l=args.salinite,
+                             pression_feed_bar=args.pression, aire_m2=args.aire)
+    except EauxError as e:
+        print(f"Erreur : {e}", file=sys.stderr)
+        return 1
+    lignes = [
+        f"Modèle : {res['modele']} (solveur : {res['solveur']})",
+        f"Récupération massique : {res['recuperation_massique']*100:.1f} %",
+        f"Perméat : {res['permeat_kg_s']} kg/s à {res['permeat_nacl_g_l']} g/L NaCl",
+        f"Rétentat : {res['retentat_kg_s']} kg/s à {res['retentat_nacl_g_l']} g/L NaCl",
+    ]
+    return _chimie_json_ou_texte(args, res, lignes)
+
+
+def cmd_eaux_nanofiltration(args) -> int:
+    from hermes_local.espaces.eaux_watertap import nanofiltration
+    from hermes_local.espaces.eaux import EauxError
+    try:
+        res = nanofiltration(debit_kg_s=args.debit, salinite_g_l=args.salinite,
+                             pression_feed_bar=args.pression, recovery=args.recovery,
+                             aire_m2=args.aire, rejet_nacl=args.rejet)
+    except EauxError as e:
+        print(f"Erreur : {e}", file=sys.stderr)
+        return 1
+    lignes = [
+        f"Modèle : {res['modele']} (solveur : {res['solveur']})",
+        f"Récupération solvant : {res['recovery_solvant']*100:.1f} %, rejet NaCl : {res['rejet_nacl']*100:.0f} %",
+        f"Perméat : {res['permeat_kg_s']} kg/s à {res['permeat_nacl_g_l']} g/L NaCl",
+        f"Rétentat à {res['retentat_nacl_g_l']} g/L NaCl",
+    ]
+    return _chimie_json_ou_texte(args, res, lignes)
+
+
+def cmd_eaux_digestion(args) -> int:
+    from hermes_local.espaces.eaux_watertap import digestion_anaerobie
+    from hermes_local.espaces.eaux import EauxError
+    try:
+        res = digestion_anaerobie(debit_m3_j=args.debit, volume_liquide_m3=args.volume_liquide,
+                                  volume_gaz_m3=args.volume_gaz, temperature_c=args.temperature)
+    except EauxError as e:
+        print(f"Erreur : {e}", file=sys.stderr)
+        return 1
+    lignes = [
+        f"Modèle : {res['modele']} (solveur : {res['solveur']})",
+        f"Biogaz CH4 : {res['biogaz_ch4_kg_s']} kg/s ≈ {res['biogaz_ch4_m3_j']} m3/j",
+        f"DCO soluble en sortie : {res['dco_soluble_sortie_kg_m3']} kg/m3",
+    ]
+    return _chimie_json_ou_texte(args, res, lignes)
+
+
+def cmd_eaux_aeration(args) -> int:
+    from hermes_local.espaces.eaux_watertap import bassin_aeration
+    from hermes_local.espaces.eaux import EauxError
+    try:
+        res = bassin_aeration(debit_m3_j=args.debit, volume_m3=args.volume,
+                              o2_injecte_g_m3s=args.o2, temperature_c=args.temperature)
+    except EauxError as e:
+        print(f"Erreur : {e}", file=sys.stderr)
+        return 1
+    lignes = [
+        f"Modèle : {res['modele']} (solveur : {res['solveur']})",
+        f"DCO soluble sortie : {res['dco_soluble_sortie_g_m3']} g/m3",
+        f"NH4 sortie : {res['nh4_sortie_g_m3']} g/m3, O2 sortie : {res['o2_sortie_g_m3']} g/m3",
+        f"Biomasse X_BH sortie : {res['biomasse_xbh_sortie_g_m3']} g/m3",
+    ]
+    return _chimie_json_ou_texte(args, res, lignes)
+
+
+def cmd_eaux_clarification(args) -> int:
+    from hermes_local.espaces.eaux_watertap import clarification
+    from hermes_local.espaces.eaux import EauxError
+    try:
+        res = clarification(debit_m3_j=args.debit, fraction_soluble=args.frac_soluble,
+                            fraction_particulaire=args.frac_particulaire)
+    except EauxError as e:
+        print(f"Erreur : {e}", file=sys.stderr)
+        return 1
+    lignes = [
+        f"Modèle : {res['modele']} (solveur : {res['solveur']})",
+        f"Effluent : DCO {res['effluent_dco_soluble_g_m3']} g/m3, NH4 {res['effluent_nh4_g_m3']} g/m3, MES {res['effluent_mes_g_m3']} g/m3",
+        f"Underflow (boues) : MES {res['underflow_mes_g_m3']} g/m3",
+    ]
+    return _chimie_json_ou_texte(args, res, lignes)
+
+
 def cmd_diff(args) -> int:
     from hermes_local.knowledge.diff_docs import compare_files, compare_texts
     if args.fichier_a and args.fichier_b:
@@ -3104,6 +3193,42 @@ def build_parser() -> argparse.ArgumentParser:
     ea_c.add_argument("--poids", required=True, help="critere=poids,... (ex: 'cout_exploitation=3,qualite_rejet=5')")
     ea_c.add_argument("--json", action="store_true")
     ea_c.set_defaults(func=cmd_eaux_comparer)
+    ea_o = ea_sub.add_parser("osmose", help="Modèle d'osmose inverse 0D (WaterTAP, solveur IPOPT requis)")
+    ea_o.add_argument("--debit", type=float, default=1.0, help="débit d'alimentation (kg/s)")
+    ea_o.add_argument("--salinite", type=float, default=35.0, help="TDS alimentation (g/L)")
+    ea_o.add_argument("--pression", type=float, default=50.0, help="pression d'alimentation (bar)")
+    ea_o.add_argument("--aire", type=float, default=50.0, help="aire membranaire (m2)")
+    ea_o.add_argument("--json", action="store_true")
+    ea_o.set_defaults(func=cmd_eaux_osmose)
+    ea_n = ea_sub.add_parser("nanofiltration", help="Modèle de nanofiltration 0D (WaterTAP, IPOPT requis)")
+    ea_n.add_argument("--debit", type=float, default=1.0, help="débit d'alimentation (kg/s)")
+    ea_n.add_argument("--salinite", type=float, default=10.0, help="TDS alimentation (g/L)")
+    ea_n.add_argument("--pression", type=float, default=10.0, help="pression d'alimentation (bar)")
+    ea_n.add_argument("--recovery", type=float, default=0.5, help="taux de récupération solvent (0-1)")
+    ea_n.add_argument("--aire", type=float, default=500.0, help="aire membranaire (m2)")
+    ea_n.add_argument("--rejet", type=float, default=0.5, help="rejet NaCl [0-1[")
+    ea_n.add_argument("--json", action="store_true")
+    ea_n.set_defaults(func=cmd_eaux_nanofiltration)
+    ea_ad = ea_sub.add_parser("digestion", help="Digesteur anaérobie ADM1 (WaterTAP, IPOPT requis) : biogaz CH4, DCO sortie")
+    ea_ad.add_argument("--debit", type=float, default=170.0, help="débit alimentation (m3/j)")
+    ea_ad.add_argument("--volume-liquide", type=float, default=3400.0, help="volume liquide (m3)")
+    ea_ad.add_argument("--volume-gaz", type=float, default=300.0, help="volume gaz (m3)")
+    ea_ad.add_argument("--temperature", type=float, default=35.0, help="température (°C)")
+    ea_ad.add_argument("--json", action="store_true")
+    ea_ad.set_defaults(func=cmd_eaux_digestion)
+    ea_ae = ea_sub.add_parser("aeration", help="Bassin d'aération ASM1 (WaterTAP, IPOPT requis)")
+    ea_ae.add_argument("--debit", type=float, default=20648.0, help="débit (m3/j)")
+    ea_ae.add_argument("--volume", type=float, default=500.0, help="volume du bassin (m3)")
+    ea_ae.add_argument("--o2", type=float, default=2e-3, help="O2 injecté (g/m3/s)")
+    ea_ae.add_argument("--temperature", type=float, default=35.0, help="température (°C)")
+    ea_ae.add_argument("--json", action="store_true")
+    ea_ae.set_defaults(func=cmd_eaux_aeration)
+    ea_cl = ea_sub.add_parser("clarification", help="Clarificateur ASM1 (WaterTAP, IPOPT requis)")
+    ea_cl.add_argument("--debit", type=float, default=18446.0, help="débit (m3/j)")
+    ea_cl.add_argument("--frac-soluble", type=float, default=0.993)
+    ea_cl.add_argument("--frac-particulaire", type=float, default=0.5192)
+    ea_cl.add_argument("--json", action="store_true")
+    ea_cl.set_defaults(func=cmd_eaux_clarification)
 
     return parser
 
