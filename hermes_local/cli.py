@@ -3457,6 +3457,14 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main() -> int:
+    # Console Windows en cp1252 : forcer UTF-8 avec repli pour éviter les
+    # UnicodeEncodeError sur les caractères non-ASCII (✓, é, …) dans les prints.
+    for _flux in (sys.stdout, sys.stderr):
+        if hasattr(_flux, "reconfigure"):
+            try:
+                _flux.reconfigure(encoding="utf-8", errors="replace")
+            except (ValueError, OSError):
+                pass
     parser = build_parser()
     args = parser.parse_args()
     return args.func(args)
