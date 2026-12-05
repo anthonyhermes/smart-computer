@@ -193,6 +193,13 @@ def _skill_eaux_nanofiltration(debit_kg_s: float = 1.0, salinite_g_l: float = 10
                           aire_m2=aire_m2, rejet_nacl=rejet_nacl)
 
 
+def _skill_eaux_digestion(debit_m3_j: float = 170.0, volume_liquide_m3: float = 3400.0,
+                          volume_gaz_m3: float = 300.0, temperature_c: float = 35.0) -> Dict[str, Any]:
+    from hermes_local.espaces.eaux_watertap import digestion_anaerobie
+    return digestion_anaerobie(debit_m3_j=debit_m3_j, volume_liquide_m3=volume_liquide_m3,
+                                volume_gaz_m3=volume_gaz_m3, temperature_c=temperature_c)
+
+
 BUILTIN_SKILLS: Dict[str, Skill] = {
     s.nom: s for s in [
         Skill("kb_ask", "Pose une question à la base de connaissances (RAG local)",
@@ -244,6 +251,9 @@ BUILTIN_SKILLS: Dict[str, Skill] = {
         Skill("eaux_nanofiltration", "Modèle de nanofiltration 0D (WaterTAP, ions Na+/Cl-) : rejet, perméat, rétentat",
               {"debit_kg_s": "float", "salinite_g_l": "float", "pression_feed_bar": "float",
                "recovery": "float", "aire_m2": "float", "rejet_nacl": "float"}, False, _skill_eaux_nanofiltration),
+        Skill("eaux_digestion", "Digesteur anaérobie ADM1 (WaterTAP) : production de biogaz CH4, DCO de sortie",
+              {"debit_m3_j": "float", "volume_liquide_m3": "float", "volume_gaz_m3": "float",
+               "temperature_c": "float"}, False, _skill_eaux_digestion),
     ]
 }
 

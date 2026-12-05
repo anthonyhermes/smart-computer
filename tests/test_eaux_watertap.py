@@ -6,7 +6,8 @@ watertap = pytest.importorskip("watertap")
 pytest.importorskip("idaes")
 
 from hermes_local.espaces.eaux import EauxError
-from hermes_local.espaces.eaux_watertap import nanofiltration, osmose_inverse
+from hermes_local.espaces.eaux_watertap import (digestion_anaerobie, nanofiltration,
+                                                osmose_inverse)
 
 
 def test_osmose_parametres_invalides():
@@ -59,3 +60,24 @@ def test_skill_eaux_osmose_enregistre():
     assert BUILTIN_SKILLS["eaux_osmose"].write is False
     assert "eaux_nanofiltration" in BUILTIN_SKILLS
     assert BUILTIN_SKILLS["eaux_nanofiltration"].write is False
+    assert "eaux_digestion" in BUILTIN_SKILLS
+    assert BUILTIN_SKILLS["eaux_digestion"].write is False
+
+
+def test_digestion_parametres_invalides():
+    with pytest.raises(EauxError):
+        digestion_anaerobie(debit_m3_j=0.0)
+    with pytest.raises(EauxError):
+        digestion_anaerobie(volume_liquide_m3=-1.0)
+
+
+def test_digestion_modele_construit_et_resolu_ou_erreur_solveur():
+    try:
+        res = digestion_anaerobie(debit_m3_j=170.0, volume_liquide_m3=3400.0,
+                                  volume_gaz_m3=300.0, temperature_c=35.0)
+    except EauxError as e:
+        assert "IPOPT" in str(e) or "solveur" in str(e)
+        return
+    assert res["modele"].startswith("AnaerobicDigester")
+    assert res["biogaz_ch4_kg_s"] > 0
+    assert res["dco_soluble_sortie_kg_m3"] >= 0

@@ -1552,6 +1552,23 @@ def cmd_eaux_nanofiltration(args) -> int:
     return _chimie_json_ou_texte(args, res, lignes)
 
 
+def cmd_eaux_digestion(args) -> int:
+    from hermes_local.espaces.eaux_watertap import digestion_anaerobie
+    from hermes_local.espaces.eaux import EauxError
+    try:
+        res = digestion_anaerobie(debit_m3_j=args.debit, volume_liquide_m3=args.volume_liquide,
+                                  volume_gaz_m3=args.volume_gaz, temperature_c=args.temperature)
+    except EauxError as e:
+        print(f"Erreur : {e}", file=sys.stderr)
+        return 1
+    lignes = [
+        f"Modèle : {res['modele']} (solveur : {res['solveur']})",
+        f"Biogaz CH4 : {res['biogaz_ch4_kg_s']} kg/s ≈ {res['biogaz_ch4_m3_j']} m3/j",
+        f"DCO soluble en sortie : {res['dco_soluble_sortie_kg_m3']} kg/m3",
+    ]
+    return _chimie_json_ou_texte(args, res, lignes)
+
+
 def cmd_diff(args) -> int:
     from hermes_local.knowledge.diff_docs import compare_files, compare_texts
     if args.fichier_a and args.fichier_b:
@@ -3157,6 +3174,13 @@ def build_parser() -> argparse.ArgumentParser:
     ea_n.add_argument("--rejet", type=float, default=0.5, help="rejet NaCl [0-1[")
     ea_n.add_argument("--json", action="store_true")
     ea_n.set_defaults(func=cmd_eaux_nanofiltration)
+    ea_ad = ea_sub.add_parser("digestion", help="Digesteur anaérobie ADM1 (WaterTAP, IPOPT requis) : biogaz CH4, DCO sortie")
+    ea_ad.add_argument("--debit", type=float, default=170.0, help="débit alimentation (m3/j)")
+    ea_ad.add_argument("--volume-liquide", type=float, default=3400.0, help="volume liquide (m3)")
+    ea_ad.add_argument("--volume-gaz", type=float, default=300.0, help="volume gaz (m3)")
+    ea_ad.add_argument("--temperature", type=float, default=35.0, help="température (°C)")
+    ea_ad.add_argument("--json", action="store_true")
+    ea_ad.set_defaults(func=cmd_eaux_digestion)
 
     return parser
 

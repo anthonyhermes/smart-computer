@@ -163,3 +163,87 @@ def nanofiltration(debit_kg_s: float = 1.0, salinite_g_l: float = 10.0,
         "retentat_nacl_g_l": round(ret_nacl / ((mol_h2o - perm_h2o) * 0.018) * 1000.0, 4),
         "solveur": terme,
     }
+
+
+_CONC_ADM1 = {  # concentrations d'alimentation par défaut (kg/m3), profil test WaterTAP
+    "S_su": 0.01, "S_aa": 0.001, "S_fa": 0.001, "S_va": 0.001, "S_bu": 0.001,
+    "S_pro": 0.001, "S_ac": 0.001, "S_h2": 1e-8, "S_ch4": 1e-5, "S_IC": 0.48,
+    "S_IN": 0.14, "S_I": 0.02, "X_c": 2.0, "X_ch": 5.0, "X_pr": 20.0, "X_li": 5.0,
+    "X_su": 0.0, "X_aa": 0.010, "X_fa": 0.010, "X_c4": 0.010, "X_pro": 0.010,
+    "X_ac": 0.010, "X_h2": 0.010, "X_I": 25.0,
+}
+
+
+def digestion_anaerobie(debit_m3_j: float = 170.0, volume_liquide_m3: float = 3400.0,
+                        volume_gaz_m3: float = 300.0, temperature_c: float = 35.0) -> Dict[str, Any]:
+    """
+    Digesteur anaérobie ADM1 (WaterTAP) : produit le débit de biogaz (CH4)
+    et la DCO soluble en sortie. Solveur NLP (IPOPT) requis.
+    """
+    if debit_m3_j <= 0 or volume_liquide_m3 <= 0 or volume_gaz_m3 <= 0:
+        raise EauxError("débit et volumes doivent être > 0")
+    try:
+        from pyomo.environ import ConcreteModel, value
+        from idaes.core import FlowsheetBlock
+        from idaes.core.util.model_statistics import degrees_of_freedom
+        import idaes.core.util.scaling as iscale
+        from watertap.property_models.unit_specific.anaerobic_digestion.adm1_properties import (
+            ADM1ParameterBlock)
+        from watertap.property_models.unit_specific.anaerobic_digestion.adm1_properties_vapor import (
+            ADM1_vaporParameterBlock)
+        from watertap.property_models.unit_specific.anaerobic_digestion.adm1_reactions import (
+            ADM1ReactionParameterBlock)
+        from watertap.unit_models.anaerobic_digester import AD
+        from watertap.core.solvers import get_solver
+    except ImportError as e:
+        raise EauxError("WaterTAP/Pyomo non installé : uv pip install watertap pyomo") from e
+
+    m = ConcreteModel()
+    m.fs = FlowsheetBlock(dynamic=False)
+    m.fs.props = ADM1ParameterBlock()
+    m.fs.props_vap = ADM1_vaporParameterBlock()
+    m.fs.rxn_props = ADM1ReactionParameterBlock(property_package=m.fs.props)
+    m.fs.unit = AD(
+        liquid_property_package=m.fs.props,
+        vapor_property_package=m.fs.props_vap,
+        reaction_package=m.fs.rxn_props,
+        has_heat_transfer=True,
+        has_pressure_change=False,
+    )
+    u = m.fs.unit
+    temp_k = 273.15 + temperature_c
+    u.inlet.flow_vol.fix(debit_m3_j / 24 / 3600)
+    u.inlet.temperature.fix(temp_k)
+    u.inlet.pressure.fix(101325)
+    for comp, c in _CONC_ADM1.items():
+        u.inlet.conc_mass_comp[0, comp].fix(c)
+    u.inlet.cations[0].fix(0.04)
+    u.inlet.anions[0].fix(0.02)
+    u.volume_liquid.fix(volume_liquide_m3)
+    u.volume_vapor.fix(volume_gaz_m3)
+    u.liquid_outlet.temperature.fix(temp_k)
+    dof = degrees_of_freedom(m)
+    if dof != 0:
+        raise EauxError(f"modèle non entièrement spécifié (DDL={dof})")
+
+    try:
+        solver = get_solver()
+        res = solver.solve(m, tee=False)
+        terme = str(res.solver.termination_condition)
+    except Exception as e:
+        raise EauxError(
+            "résolution impossible : un solveur NLP (IPOPT) est requis "
+            f"(watertap.core.solvers.get_solver) — détail : {e}") from e
+
+    ch4_kg_s = value(u.vapor_outlet.flow_mass_comp[0, "S_ch4"])
+    dco_soluble = sum(value(u.liquid_outlet.conc_mass_comp[0, c])
+                      for c in ("S_su", "S_aa", "S_fa", "S_va", "S_bu", "S_pro", "S_ac"))
+    return {
+        "modele": "AnaerobicDigester ADM1 (WaterTAP)",
+        "debit_m3_j": debit_m3_j,
+        "volume_liquide_m3": volume_liquide_m3,
+        "biogaz_ch4_kg_s": round(ch4_kg_s, 9),
+        "biogaz_ch4_m3_j": round(ch4_kg_s / 0.717 * 86400, 3),
+        "dco_soluble_sortie_kg_m3": round(dco_soluble, 6),
+        "solveur": terme,
+    }
