@@ -112,6 +112,10 @@ _SANS_UNITE_AUTORISES = {
     "fiche_json", "ratio_cible", "n_echantillons", "n_non_conformes",
     "ca_mg_l", "mg_mg_l", "na_mg_l", "k_mg_l", "hco3_mg_l", "so4_mg_l", "cl_mg_l",
     "no3_mg_l", "conduc_mes_us_cm", "conduc_theo_us_cm",
+    # phase 2 (exploitation) :
+    "ouvrage", "pente", "ks", "ph_cible", "ph_in", "dco_methanol_g_g",
+    "dose_fe_mg_mg", "prix_reactif_eur_kg", "skill_id", "param", "valeur",
+    "use_phreeqc", "ksp", "espece",
 }
 
 

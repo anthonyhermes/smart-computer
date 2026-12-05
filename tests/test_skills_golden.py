@@ -122,11 +122,22 @@ GOLDEN_PARAMS = {
     "eaux_chaudiere": {"durete_th": 30.0, "salinite_mg_l": 2000.0, "purge_pct": 5.0, "debit_t_h": 10.0},
     "eaux_dtg": {"debit_moyen_m3_j": 1000.0, "debit_pointe_m3_j": 1800.0, "duree_pointe_h": 4.0, "limite_mg_l": 90.0},
     "eaux_fractionnement": {"dco_tot": 450.0, "dbo5": 200.0, "mes": 300.0, "ntk": 40.0, "ptot": 8.0},
+    "eaux_debitmetrie": {"ouvrage": "thomson", "h_m": 0.3},
+    "eaux_nitrification": {"debit_m3_j": 1000.0, "n_nh4_in_mg_l": 40.0, "n_nh4_out_mg_l": 2.0},
+    "eaux_denitrification": {"debit_m3_j": 1000.0, "no3_in_mg_l": 50.0, "no3_out_mg_l": 10.0, "dco_methanol_g_g": 3.0},
+    "eaux_sulfures": {"ph": 6.5, "s_total_mg_l": 10.0, "temperature_c": 20.0, "dose_fe_mg_mg": 2.5},
+    "eaux_stripping": {"debit_eau_m3_h": 50.0, "debit_air_nm3_h": 2500.0, "c_in_mg_l": 100.0, "c_out_mg_l": 5.0, "htu_m": 0.6},
+    "eaux_jar_test": {"doses_mg_l": "10,20,40,80", "abattements_pct": "60,80,92,96", "prix_reactif_eur_kg": 1.2, "debit_m3_j": 1000.0},
+    "eaux_reconciliation": {"q_mes_m3_j": 1050.0, "q_calc_m3_j": 1000.0, "dco_mes_mg_l": 420.0, "dco_calc_mg_l": 400.0, "tol_pct": 5.0},
+    "eaux_neutralisation": {"debit_m3_j": 1000.0, "ph_in": 4.0, "ph_cible": 7.0, "alcalinite_mg_l": 100.0, "reactif": "naoh", "use_phreeqc": "false"},
 }
 
 
+NON_DETERMINISTES = ("id_fiche", "horodatage", "version_code", "version_dependances")
+
+
 def _hash_stable(fiche):
-    stable = {k: v for k, v in fiche.items() if k not in ("id_fiche", "horodatage")}
+    stable = {k: v for k, v in fiche.items() if k not in NON_DETERMINISTES}
     return hashlib.sha256(json.dumps(stable, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
 
 

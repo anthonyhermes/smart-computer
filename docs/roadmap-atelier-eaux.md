@@ -6,7 +6,7 @@ Aucune IA « boîte noire » comme source de vérité ; aucun outil commercial.
 
 ## État actuel (v2 du registre)
 
-- **37 skills**, 8 domaines : `chimie`, `bilans`, `thermo`, `dimensionnement`,
+- **49 skills**, 10 domaines : `chimie`, `bilans`, `thermo`, `dimensionnement`,
   `procede_watertap`, `orchestration`, `metrologie`, `restitution`
 - `fiche_calcul` validée à l'exécution (JSON Schema Draft 2020-12 + fallback)
 - Golden-master : hash SHA-256 par skill (`tests/golden_fiches.json`)
@@ -21,7 +21,7 @@ Aucune IA « boîte noire » comme source de vérité ; aucun outil commercial.
 
 ## Phases
 
-### Phase 1 — Socle fiabilisé (en cours / PR #40)
+### Phase 1 — Socle fiabilisé ✅ livrée
 - ✅ Validation exécutoire du schéma `fiche_calcul`
 - ✅ Skills métrologie niveau 1 : `eaux_coherence_analyse`, `eaux_conforme`, `eaux_nutriments`
 - ✅ Restitution : `eaux_note_calcul` (Markdown depuis une fiche)
@@ -29,16 +29,16 @@ Aucune IA « boîte noire » comme source de vérité ; aucun outil commercial.
 - ⬜ CLI : `--json`/`--fiche` sur toutes les commandes, `--strict` (échec si confiance < seuil)
 - ⬜ `eaux_debitmetrie` (Venturi/Parshall/Thomson/Manning-Strickler)
 
-### Phase 2 — Exploitation & calage (propositions #2/#3 prioritaires)
-- `eaux_neutralisation` (courbe de titrage via PHREEQC, niveau 2)
-- `eaux_precipitation` (métaux, via PHREEQC, niveau 2)
-- `eaux_speciation` (formes chimiques selon pH, via PHREEQC)
-- `eaux_jar_test`, `eaux_stripping`, `eaux_sulfures`
-- `eaux_nitrification` / `eaux_denitrification` (besoins O₂, alcalinité, carbone)
-- `eaux_reconciliation` (fermeture de bilan, moindres carrés, NumPy/SciPy)
-- `eaux_calage` (optimisation bornée ASM1/ASM2d/ADM1, RMSE dans la fiche)
-- `eaux_sensibilite` (±10–20 %, classement des variables dominantes)
-- `eaux_consignes_automate` (export seuils CSV/JSON depuis `eaux_dtg`/`eaux_filiere`)
+### Phase 2 — Exploitation & calage (propositions #2/#3) ✅ livrée
+- ✅ `eaux_debitmetrie` (déversoir rect/Thomson/Parshall, Manning-Strickler)
+- ✅ `eaux_nitrification` / `eaux_denitrification` (O₂ 4,57 g/g N, alcalinité 7,14 g/g N, méthanol)
+- ✅ `eaux_neutralisation` (fallback stœchio pur niveau 2, titrage PHREEQC si `use_phreeqc=true`)
+- ✅ `eaux_precipitation` (SI hydroxyde via PHREEQC, ou Ksp fourni en fallback)
+- ✅ `eaux_speciation` (via PHREEQC)
+- ✅ `eaux_sulfures` (pKa/Henry, dose Fe), `eaux_stripping` (NTU/HTU), `eaux_jar_test` (optimum €/m³)
+- ✅ `eaux_sensibilite` (±delta_pct sur n'importe quel skill), `eaux_reconciliation` (facteurs correctifs)
+- ✅ `eaux_consignes_automate` (seuils extraits d'une fiche vers supervision)
+- ⬜ `eaux_calage` (optimisation bornée ASM1/ASM2d/ADM1 via scipy, RMSE dans la fiche)
 
 ### Phase 3 — Domaines d'extension (proposition #1, via `domaines_futurs` du registre)
 | Domaine | Moteur | Skills cibles |

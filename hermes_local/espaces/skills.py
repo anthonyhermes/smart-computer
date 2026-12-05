@@ -376,6 +376,68 @@ def _skill_eaux_note_calcul(fiche_json: str = "") -> Dict[str, Any]:
     return note_calcul(fiche_json)
 
 
+def _skill_eaux_debitmetrie(**kw) -> Dict[str, Any]:
+    from hermes_local.espaces.eaux_exploitation import debitmetrie
+    return debitmetrie(**kw)
+
+
+def _skill_eaux_nitrification(**kw) -> Dict[str, Any]:
+    from hermes_local.espaces.eaux_exploitation import nitrification
+    return nitrification(**kw)
+
+
+def _skill_eaux_denitrification(**kw) -> Dict[str, Any]:
+    from hermes_local.espaces.eaux_exploitation import denitrification
+    return denitrification(**kw)
+
+
+def _skill_eaux_sulfures(**kw) -> Dict[str, Any]:
+    from hermes_local.espaces.eaux_exploitation import sulfures
+    return sulfures(**kw)
+
+
+def _skill_eaux_stripping(**kw) -> Dict[str, Any]:
+    from hermes_local.espaces.eaux_exploitation import stripping
+    return stripping(**kw)
+
+
+def _skill_eaux_jar_test(**kw) -> Dict[str, Any]:
+    from hermes_local.espaces.eaux_exploitation import jar_test
+    return jar_test(**kw)
+
+
+def _skill_eaux_sensibilite(**kw) -> Dict[str, Any]:
+    from hermes_local.espaces.eaux_exploitation import sensibilite
+    return sensibilite(**kw)
+
+
+def _skill_eaux_reconciliation(**kw) -> Dict[str, Any]:
+    from hermes_local.espaces.eaux_exploitation import reconciliation
+    return reconciliation(**kw)
+
+
+def _skill_eaux_consignes_automate(**kw) -> Dict[str, Any]:
+    from hermes_local.espaces.eaux_exploitation import consignes_automate
+    return consignes_automate(**kw)
+
+
+def _skill_eaux_neutralisation(**kw) -> Dict[str, Any]:
+    from hermes_local.espaces.eaux_exploitation import neutralisation
+    if "use_phreeqc" in kw:
+        kw["use_phreeqc"] = str(kw["use_phreeqc"]).strip().lower() in ("1", "true", "oui", "yes")
+    return neutralisation(**kw)
+
+
+def _skill_eaux_precipitation(**kw) -> Dict[str, Any]:
+    from hermes_local.espaces.eaux_exploitation import precipitation_metaux
+    return precipitation_metaux(**kw)
+
+
+def _skill_eaux_speciation(**kw) -> Dict[str, Any]:
+    from hermes_local.espaces.eaux_exploitation import speciation
+    return speciation(**kw)
+
+
 BUILTIN_SKILLS: Dict[str, Skill] = {
     s.nom: s for s in [
         Skill("kb_ask", "Pose une question à la base de connaissances (RAG local)",
@@ -511,6 +573,47 @@ BUILTIN_SKILLS: Dict[str, Skill] = {
               False, _skill_eaux_nutriments),
         Skill("eaux_note_calcul", "Génère une note de calcul Markdown à partir d'une fiche_calcul JSON",
               {"fiche_json": "str"}, False, _skill_eaux_note_calcul),
+        Skill("eaux_debitmetrie", "Loi hauteur-débit (déversoir rect/Thomson/Parshall) ou Manning-Strickler en conduite",
+              {"ouvrage": "str", "h_m": "float", "b_m": "float", "q_m3_h": "float",
+               "ks": "float", "section_m2": "float", "rayon_hyd_m": "float", "pente": "float"},
+              False, _skill_eaux_debitmetrie),
+        Skill("eaux_nitrification", "Besoins O2 (4,57 g/g N) et alcalinité (7,14 g/g N) pour la nitrification",
+              {"debit_m3_j": "float", "n_nh4_in_mg_l": "float", "n_nh4_out_mg_l": "float"},
+              False, _skill_eaux_nitrification),
+        Skill("eaux_denitrification", "Besoin en carbone externe (méthanol) pour la dénitrification",
+              {"debit_m3_j": "float", "no3_in_mg_l": "float", "no3_out_mg_l": "float",
+               "dco_methanol_g_g": "float"},
+              False, _skill_eaux_denitrification),
+        Skill("eaux_sulfures", "Spéciation H2S/HS- selon pH + dose de Fe pratique (Henry, pKa)",
+              {"ph": "float", "s_total_mg_l": "float", "temperature_c": "float", "dose_fe_mg_mg": "float"},
+              False, _skill_eaux_sulfures),
+        Skill("eaux_stripping", "Tour de strippage air : NTU = ln(Cin/Cout), hauteur = HTU × NTU",
+              {"debit_eau_m3_h": "float", "debit_air_nm3_h": "float", "c_in_mg_l": "float",
+               "c_out_mg_l": "float", "htu_m": "float"},
+              False, _skill_eaux_stripping),
+        Skill("eaux_jar_test", "Dépouillement jar-test : optimum abattement/coût (€/m³)",
+              {"doses_mg_l": "str", "abattements_pct": "str", "prix_reactif_eur_kg": "float",
+               "debit_m3_j": "float"},
+              False, _skill_eaux_jar_test),
+        Skill("eaux_sensibilite", "Perturbation ±delta_pct d'un paramètre d'un skill : écart relatif du résultat",
+              {"skill_id": "str", "param": "str", "valeur": "float", "delta_pct": "float"},
+              False, _skill_eaux_sensibilite),
+        Skill("eaux_reconciliation", "Fermeture de bilan mesure vs calcul (Q, DCO) + facteurs correctifs",
+              {"q_mes_m3_j": "float", "q_calc_m3_j": "float", "dco_mes_mg_l": "float",
+               "dco_calc_mg_l": "float", "tol_pct": "float"},
+              False, _skill_eaux_reconciliation),
+        Skill("eaux_consignes_automate", "Extrait d'une fiche les seuils/consignes exportables vers la supervision",
+              {"fiche_json": "str"}, False, _skill_eaux_consignes_automate),
+        Skill("eaux_neutralisation", "Dose acide/base pour atteindre un pH cible (fallback stœchio pur, ou titrage PHREEQC)",
+              {"debit_m3_j": "float", "ph_in": "float", "ph_cible": "float",
+               "alcalinite_mg_l": "float", "reactif": "str", "use_phreeqc": "str"},
+              False, _skill_eaux_neutralisation),
+        Skill("eaux_precipitation", "Précipitation d'un métal lourd : SI hydroxyde via PHREEQC, ou Ksp fourni",
+              {"ph": "float", "metal": "str", "conc_mg_l": "float", "ksp": "float", "debit_m3_j": "float"},
+              False, _skill_eaux_precipitation),
+        Skill("eaux_speciation", "Spéciation d'une espèce selon le pH via PHREEQC (phreeqpython requis)",
+              {"ph": "float", "espece": "str", "conc_tot_mg_l": "float", "temperature_c": "float"},
+              False, _skill_eaux_speciation),
     ]
 }
 
@@ -519,7 +622,10 @@ CONFIANCE_PAR_SKILL: Dict[str, int] = {
     # 1 — stœchiométrie / bilans fermés exacts
     "chimie_masse": 1, "chimie_equilibrer": 1, "chimie_limitant": 1, "chimie_smiles": 1,
     "eaux_bilan": 1, "eaux_depassement": 1, "eaux_coherence_analyse": 1,
-    "eaux_conforme": 1, "eaux_nutriments": 1,
+    "eaux_conforme": 1, "eaux_nutriments": 1, "eaux_nitrification": 1,
+    "eaux_denitrification": 1, "eaux_reconciliation": 1, "eaux_debitmetrie": 1,
+    # 2 — thermodynamique / équilibres aqueux (PHREEQC ou constantes validées)
+    "eaux_sulfures": 2, "eaux_neutralisation": 2, "eaux_precipitation": 2, "eaux_speciation": 2,
     "eaux_dose": 2,  # défaut prudent ; affiné par réactif via confiance_fn (1 = stœchio pure)
     # 2 — thermodynamique / équilibres aqueux
     "eaux_phreeqc": 2, "eaux_equilibres": 2, "eaux_boues": 2,
@@ -528,6 +634,7 @@ CONFIANCE_PAR_SKILL: Dict[str, int] = {
     "eaux_pompage": 3, "eaux_membrane_uf": 3, "eaux_desinfection": 3, "eaux_oxygene_opex": 3,
     "eaux_zld": 3, "eaux_bio_avance": 3, "eaux_gac": 3, "eaux_coagulation": 3,
     "eaux_tour": 3, "eaux_chaudiere": 3, "eaux_dtg": 3, "eaux_fractionnement": 3,
+    "eaux_stripping": 3, "eaux_jar_test": 3, "eaux_sensibilite": 3, "eaux_consignes_automate": 3,
     # 4 — modèles physiques/cinétiques non calés sur site (WaterTAP, orchestration)
     "eaux_osmose": 4, "eaux_nanofiltration": 4, "eaux_echange_ions": 4,
     "eaux_aeration": 4, "eaux_aeration_asm2d": 4, "eaux_digestion": 4, "eaux_filiere": 4,

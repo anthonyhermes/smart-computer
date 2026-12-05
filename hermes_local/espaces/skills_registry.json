@@ -1,5 +1,5 @@
 {
-  "version": 2,
+  "version": 3,
   "description": "Registre des skills de calcul (source de vérité unique : doc, --help, tests)",
   "niveaux_confiance": {
     "1": "stœchiométrie / bilans fermés exacts / audit déterministe",
@@ -13,9 +13,9 @@
     "procede": "DWSIM — bilans matière/énergie industriels, ZLD, récupération de chaleur",
     "incertitude": "SALib/pint — sensibilité globale, enveloppes d'incertitude, vérification dimensionnelle",
     "donnees": "DVC + SQLite/DuckDB — jeux de calibration versionnés, résultats rejouables",
-    "acv": "Brightway2 — impact environnemental des filières (depuis les sorties de eaux_filiere)",
-    "dynamique": "simulation temporelle (BDF), modèles de colmatage Hermia, validation croisée Bio2Py/qsdsan",
-    "conception": "watertrain / énumération de filières + ranking TAC pour eaux_filiere et eaux concevoir"
+    "acv": "Brightway2 — impact environnemental des filières",
+    "dynamique": "simulation temporelle (BDF), colmatage Hermia, validation croisée Bio2Py/qsdsan",
+    "conception": "watertrain — énumération de filières + ranking TAC (eaux_filiere / eaux concevoir)"
   },
   "skills": [
     {
@@ -231,6 +231,17 @@
       "write": false
     },
     {
+      "id": "eaux_consignes_automate",
+      "domaine": "exploitation",
+      "description": "Extrait d'une fiche les seuils/consignes exportables vers la supervision",
+      "confiance": 3,
+      "confiance_dynamique": false,
+      "params": {
+        "fiche_json": "str"
+      },
+      "write": false
+    },
+    {
       "id": "eaux_daf",
       "domaine": "dimensionnement",
       "description": "Flottation DAF : ratio A/S, débit d'air (Nm3/h), débit de pressurisation",
@@ -244,6 +255,24 @@
       "write": false
     },
     {
+      "id": "eaux_debitmetrie",
+      "domaine": "metrologie",
+      "description": "Loi hauteur-débit (déversoir rect/Thomson/Parshall) ou Manning-Strickler en conduite",
+      "confiance": 1,
+      "confiance_dynamique": false,
+      "params": {
+        "ouvrage": "str",
+        "h_m": "float",
+        "b_m": "float",
+        "q_m3_h": "float",
+        "ks": "float",
+        "section_m2": "float",
+        "rayon_hyd_m": "float",
+        "pente": "float"
+      },
+      "write": false
+    },
+    {
       "id": "eaux_decanteur",
       "domaine": "dimensionnement",
       "description": "Décanteur : surface (vitesse de Hazen), volume (TSH), hauteur",
@@ -253,6 +282,20 @@
         "debit_m3_h": "float",
         "v_hazen": "float",
         "tsh_min": "float"
+      },
+      "write": false
+    },
+    {
+      "id": "eaux_denitrification",
+      "domaine": "exploitation",
+      "description": "Besoin en carbone externe (méthanol) pour la dénitrification",
+      "confiance": 1,
+      "confiance_dynamique": false,
+      "params": {
+        "debit_m3_j": "float",
+        "no3_in_mg_l": "float",
+        "no3_out_mg_l": "float",
+        "dco_methanol_g_g": "float"
       },
       "write": false
     },
@@ -416,6 +459,20 @@
       "write": false
     },
     {
+      "id": "eaux_jar_test",
+      "domaine": "exploitation",
+      "description": "Dépouillement jar-test : optimum abattement/coût (€/m³)",
+      "confiance": 3,
+      "confiance_dynamique": false,
+      "params": {
+        "doses_mg_l": "str",
+        "abattements_pct": "str",
+        "prix_reactif_eur_kg": "float",
+        "debit_m3_j": "float"
+      },
+      "write": false
+    },
+    {
       "id": "eaux_membrane_uf",
       "domaine": "dimensionnement",
       "description": "UF/MF/MBR : surface via flux net LMH (rétrolavages/CEB), Lp, PTM",
@@ -443,6 +500,35 @@
         "recovery": "float",
         "aire_m2": "float",
         "rejet_nacl": "float"
+      },
+      "write": false
+    },
+    {
+      "id": "eaux_neutralisation",
+      "domaine": "thermo",
+      "description": "Dose acide/base pour atteindre un pH cible (fallback stœchio pur, ou titrage PHREEQC)",
+      "confiance": 2,
+      "confiance_dynamique": false,
+      "params": {
+        "debit_m3_j": "float",
+        "ph_in": "float",
+        "ph_cible": "float",
+        "alcalinite_mg_l": "float",
+        "reactif": "str",
+        "use_phreeqc": "str"
+      },
+      "write": false
+    },
+    {
+      "id": "eaux_nitrification",
+      "domaine": "exploitation",
+      "description": "Besoins O2 (4,57 g/g N) et alcalinité (7,14 g/g N) pour la nitrification",
+      "confiance": 1,
+      "confiance_dynamique": false,
+      "params": {
+        "debit_m3_j": "float",
+        "n_nh4_in_mg_l": "float",
+        "n_nh4_out_mg_l": "float"
       },
       "write": false
     },
@@ -515,6 +601,93 @@
         "longueur_m": "float",
         "hmt_m": "float",
         "rendement": "float"
+      },
+      "write": false
+    },
+    {
+      "id": "eaux_precipitation",
+      "domaine": "thermo",
+      "description": "Précipitation d'un métal lourd : SI hydroxyde via PHREEQC, ou Ksp fourni",
+      "confiance": 2,
+      "confiance_dynamique": false,
+      "params": {
+        "ph": "float",
+        "metal": "str",
+        "conc_mg_l": "float",
+        "ksp": "float",
+        "debit_m3_j": "float"
+      },
+      "write": false
+    },
+    {
+      "id": "eaux_reconciliation",
+      "domaine": "metrologie",
+      "description": "Fermeture de bilan mesure vs calcul (Q, DCO) + facteurs correctifs",
+      "confiance": 1,
+      "confiance_dynamique": false,
+      "params": {
+        "q_mes_m3_j": "float",
+        "q_calc_m3_j": "float",
+        "dco_mes_mg_l": "float",
+        "dco_calc_mg_l": "float",
+        "tol_pct": "float"
+      },
+      "write": false
+    },
+    {
+      "id": "eaux_sensibilite",
+      "domaine": "exploitation",
+      "description": "Perturbation ±delta_pct d'un paramètre d'un skill : écart relatif du résultat",
+      "confiance": 3,
+      "confiance_dynamique": false,
+      "params": {
+        "skill_id": "str",
+        "param": "str",
+        "valeur": "float",
+        "delta_pct": "float"
+      },
+      "write": false
+    },
+    {
+      "id": "eaux_speciation",
+      "domaine": "thermo",
+      "description": "Spéciation d'une espèce selon le pH via PHREEQC (phreeqpython requis)",
+      "confiance": 2,
+      "confiance_dynamique": false,
+      "params": {
+        "ph": "float",
+        "espece": "str",
+        "conc_tot_mg_l": "float",
+        "temperature_c": "float"
+      },
+      "write": false
+    },
+    {
+      "id": "eaux_stripping",
+      "domaine": "exploitation",
+      "description": "Tour de strippage air : NTU = ln(Cin/Cout), hauteur = HTU × NTU",
+      "confiance": 3,
+      "confiance_dynamique": false,
+      "params": {
+        "debit_eau_m3_h": "float",
+        "debit_air_nm3_h": "float",
+        "c_in_mg_l": "float",
+        "c_out_mg_l": "float",
+        "htu_m": "float"
+      },
+      "write": false
+    },
+    {
+      "id": "eaux_sulfures",
+      "domaine": "exploitation",
+      "description": "Spéciation H2S/HS- selon pH + dose de Fe pratique (Henry, pKa)",
+      "confiance": 2,
+      "confiance_dynamique": false,
+      "params": {
+        "ph": "float",
+        "s_total_mg_l": "float",
+        "temperature_c": "float",
+        "dose_fe_mg_mg": "float"
       },
       "write": false
     },
