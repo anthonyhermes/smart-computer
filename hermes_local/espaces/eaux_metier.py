@@ -18,6 +18,13 @@ _EQ = {"ca": 20.04, "mg": 12.155, "na": 22.99, "k": 39.10,
 
 _CONVENTIONS_LQ = ("0", "lq_2", "lq")
 
+# alias canoniques LQ : clé courte Sandre -> nom complet de paramètre skill
+_ALIAS_LQ = {
+    "dco": "dco_mg_l", "dbo5": "dbo5_mg_l", "mes": "mes_mg_l",
+    "ngl": "ntk_mg_l", "nh4": "n_nh4_mg_l", "no3": "no3_mg_l",
+    "pt": "ptot_mg_l", "po4": "po4_mg_l", "ptot": "ptot_mg_l", "ntk": "ntk_mg_l",
+}
+
 
 def _appliquer_lq(valeur: float, lq_mg_l: float, convention_lq: str) -> tuple:
     """Applique la convention de censure < LQ. Retourne (valeur, trace)."""
@@ -58,11 +65,16 @@ def coherence_analyse(ca_mg_l: float = 0.0, mg_mg_l: float = 0.0, na_mg_l: float
         for _p in lqs_par_parametre.split(","):
             if "=" in _p:
                 _k, _v = _p.split("=", 1)
-                lqs[_k.strip()] = float(_v.strip())
+                _k = _k.strip()
+                # accepte clé courte (dco) ou nom complet (dco_mg_l) indifféremment
+                _k = _ALIAS_LQ.get(_k, _k)
+                if not _k.endswith("_mg_l"):
+                    _k = _k + "_mg_l"
+                lqs[_k] = float(_v.strip())
     traces_lq = []
     for _nom, _val in (("dco_mg_l", dco_mg_l), ("dbo5_mg_l", dbo5_mg_l),
                        ("ntk_mg_l", ntk_mg_l), ("ptot_mg_l", ptot_mg_l)):
-        _lq = lqs.get(_nom, lqs.get(_nom.removesuffix("_mg_l"), lq_mg_l))
+        _lq = lqs.get(_nom, lq_mg_l)  # clés déjà normalisées en _mg_l
         _c, _t = _appliquer_lq(_val, _lq, convention_lq)
         if _t:
             traces_lq.append(f"{_nom}: {_t}")
