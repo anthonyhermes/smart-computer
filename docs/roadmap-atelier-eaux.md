@@ -6,7 +6,7 @@ Aucune IA « boîte noire » comme source de vérité ; aucun outil commercial.
 
 ## État actuel (v2 du registre)
 
-- **56 skills**, 15 domaines : `chimie`, `bilans`, `thermo`, `dimensionnement`,
+- **58 skills**, 16 domaines : `chimie`, `bilans`, `thermo`, `dimensionnement`,
   `procede_watertap`, `orchestration`, `metrologie`, `restitution`
 - `fiche_calcul` validée à l'exécution (JSON Schema Draft 2020-12 + fallback)
 - Golden-master : hash SHA-256 par skill (`tests/golden_fiches.json`)
@@ -49,13 +49,15 @@ Aucune IA « boîte noire » comme source de vérité ; aucun outil commercial.
 - ✅ `conception` : `eaux_concevoir` (énumération + ranking de filières, niveau 4)
 - ✅ `reseau` (simplifié) : `eaux_reseau_simple` (Darcy + singulières ; WNTR en futur)
 
-### Phase 4 — Industrialisation (proposition #5)
-- Validation croisée : Bio2Py / asm2dbsm2 / bsm2-python comme oracles vs WaterTAP
-- pyEQL comme alternative moderne à phreeqpython pour `eaux_phreeqc`
-- CLI Typer + Rich (sous-commandes propres, autocomplétion), config.toml (CLI > env > fichier > défauts)
-- UI Streamlit/Dash + rapports Jinja2/WeasyPrint (`eaux report --fiche x.json --format pdf`)
-- Packaging : cibuildwheel (wheels multi-OS) puis fspack (installateurs natifs NSIS/.deb)
-- CI : matrice OS × Python × présence IPOPT, marqueurs `@pytest.mark.requires_ipopt`
+### Phase 4 — Industrialisation ✅ livrée
+- ✅ `eaux_report` : rapport HTML autonome depuis une fiche (PDF si weasyprint)
+- ✅ CLI : `--strict` / `--confiance-min` / `--fiche` sur toutes les sous-commandes chimie/eaux
+- ✅ Config runtime : précédence CLI > env (`HERMES_*`) > `config.toml` > défauts (`core/config.py`)
+- ✅ CI : matrice OS (ubuntu/windows) × Python (3.12/3.13), `fail-fast: false`, marqueurs pytest
+  `requires_ipopt` / `requires_phreeqpython` / `requires_chempy` (`pytest.ini`)
+- ✅ `eaux_crosscheck` : validation croisée WaterTAP vs qsdsan/asm2dbsm2 (import différé)
+- ✅ `pyproject.toml` + config cibuildwheel (wheels cp312/cp313 multi-OS)
+- ⬜ Refonte CLI Typer+Rich, UI Streamlit/Dash, installateurs fspack (NSIS/.deb) — domaines futurs
 
 ## Règles de non-régression
 

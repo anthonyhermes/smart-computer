@@ -41,9 +41,9 @@ def _phreeqpython_disponible() -> bool:
 @pytest.mark.parametrize("nom", SKILLS_CALCUL)
 def test_skill_fiche_valide(nom):
     if nom in SKILLS_WATERTAP and not _watertap_disponible():
-        pytest.skip("watertap/cyipopt non installé")
+        pytest.skip("watertap/cyipopt non installé (CI: job dédié IPOPT, marker requires_ipopt)")
     if nom == "eaux_phreeqc" and not _phreeqpython_disponible():
-        pytest.skip("phreeqpython non installé")
+        pytest.skip("phreeqpython non installé (marker requires_phreeqpython)")
     skill = BUILTIN_SKILLS[nom]
     params = {}
     for pname, ptype in skill.params.items():
@@ -163,3 +163,23 @@ def test_note_calcul_markdown():
     md = note["result"]["note"]
     assert md.startswith("# Note de calcul")
     assert "confiance" in md and "Avertissements" in md
+
+
+def test_report_html_depuis_fiche():
+    out = run_skill("eaux_bilan", {"debit_m3_j": 100.0, "concentrations": "dco=400"})
+    r = run_skill("eaux_report", {"fiche_json": json.dumps(out["result"]), "format_sortie": "html"})
+    h = r["result"]["resultat"]["html"]
+    assert "<h1>Note de calcul" in h and "confiance" in h
+
+
+def test_config_precedence_cli_env_fichier():
+    import os
+    from hermes_local.core.config import get_runtime_config
+    os.environ["HERMES_CONFIANCE_MIN"] = "3"
+    try:
+        cfg = get_runtime_config({"confiance_min": 4})
+        assert cfg["confiance_min"] == 4  # CLI > env
+        cfg2 = get_runtime_config()
+        assert cfg2["confiance_min"] == 3  # env > défaut
+    finally:
+        del os.environ["HERMES_CONFIANCE_MIN"]

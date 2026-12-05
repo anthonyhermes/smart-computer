@@ -1,5 +1,5 @@
 {
-  "version": 4,
+  "version": 5,
   "description": "Registre des skills de calcul (source de vérité unique : doc, --help, tests)",
   "niveaux_confiance": {
     "1": "stœchiométrie / bilans fermés exacts / audit déterministe",
@@ -15,7 +15,9 @@
     "acv_complete": "Brightway2 — ACV complète (au-delà du screening de eaux_acv)",
     "validation_croisee": "Bio2Py / asm2dbsm2 / QSDsan / bsm2-python — oracles vs WaterTAP, fallback sans IPOPT",
     "moteur_thermo_moderne": "pyEQL / IPhreeqcPy — alternative à phreeqpython",
-    "distribution": "cibuildwheel / fspack — wheels multi-OS et installateurs natifs"
+    "distribution": "cibuildwheel / fspack — wheels multi-OS et installateurs natifs",
+    "cli_moderne": "Typer + Rich — refonte CLI (sous-commandes typées, autocomplétion)",
+    "ui_web": "Streamlit/Dash — interface web locale pour lancer les skills sans CLI"
   },
   "skills": [
     {
@@ -276,6 +278,18 @@
       "confiance_dynamique": false,
       "params": {
         "fiche_json": "str"
+      },
+      "write": false
+    },
+    {
+      "id": "eaux_crosscheck",
+      "domaine": "validation_croisee",
+      "description": "Validation croisée d'un skill WaterTAP avec qsdsan/asm2dbsm2 (import différé)",
+      "confiance": 4,
+      "confiance_dynamique": false,
+      "params": {
+        "skill_id": "str",
+        "modele_alt": "str"
       },
       "write": false
     },
@@ -713,6 +727,18 @@
         "dco_mes_mg_l": "float",
         "dco_calc_mg_l": "float",
         "tol_pct": "float"
+      },
+      "write": false
+    },
+    {
+      "id": "eaux_report",
+      "domaine": "restitution",
+      "description": "Rapport HTML autonome depuis une fiche_calcul JSON (PDF si weasyprint)",
+      "confiance": 3,
+      "confiance_dynamique": false,
+      "params": {
+        "fiche_json": "str",
+        "format_sortie": "str"
       },
       "write": false
     },

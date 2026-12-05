@@ -117,7 +117,7 @@ _SANS_UNITE_AUTORISES = {
     "dose_fe_mg_mg", "prix_reactif_eur_kg", "skill_id", "param", "valeur",
     "use_phreeqc", "ksp", "espece",
     # phase 3 (domaines d'extension) :
-    "id_fiche", "rugosite", "nb_coudes", "filieres",
+    "id_fiche", "rugosite", "nb_coudes", "filieres", "format_sortie", "modele_alt",
 }
 
 

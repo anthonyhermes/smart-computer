@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "hermes-local"
+version = "0.6.0"
+description = "Assistant local 100 % offline — atelier traitement des eaux inclus (56+ skills déterministes, fiche_calcul traçable)"
+requires-python = ">=3.12"
+license = { text = "MIT" }
+
+[tool.setuptools.packages.find]
+include = ["hermes_local*"]
+
+[tool.setuptools.package-data]
+hermes_local = ["core/fiche_calcul.schema.json", "espaces/skills_registry.json"]
+
+# cibuildwheel : wheels multi-OS pour une future distribution (Phase 4)
+[tool.cibuildwheel]
+build = "cp312-* cp313-*"
+skip = "*-musllinux_*"

@@ -1383,7 +1383,41 @@ def cmd_vision(args) -> int:
     return 0
 
 
+def _sauvegarder_fiche_si_demande(args, res) -> None:
+    """--fiche : archive la fiche_calcul en JSON dans le dossier configuré."""
+    if not getattr(args, "fiche", False) or not isinstance(res, dict):
+        return
+    if "id_fiche" not in res:
+        return
+    from hermes_local.core.config import get_runtime_config
+    import json as _json, os as _os
+    cfg = get_runtime_config({"sortie_fiche": True})
+    dossier = cfg["dossier_fiches"]
+    _os.makedirs(dossier, exist_ok=True)
+    chemin = _os.path.join(dossier, f"{res['id_fiche']}.json")
+    with open(chemin, "w", encoding="utf-8") as f:
+        _json.dump(res, f, ensure_ascii=False, indent=2)
+    print(f"Fiche archivée : {chemin}")
+
+
+def _appliquer_strict(args, res) -> int:
+    """--strict : échoue si la confiance de la fiche est < --confiance-min."""
+    if not getattr(args, "strict", False):
+        return 0
+    from hermes_local.core.config import get_runtime_config
+    seuil = getattr(args, "confiance_min", None) or get_runtime_config()["confiance_min"]
+    confiance = res.get("confiance") if isinstance(res, dict) else None
+    if confiance is not None and confiance < seuil:
+        print(f"--strict : confiance {confiance} < seuil {seuil} — calcul refusé", file=sys.stderr)
+        return 2
+    return 0
+
+
 def _chimie_json_ou_texte(args, res, lignes):
+    rc = _appliquer_strict(args, res)
+    if rc:
+        return rc
+    _sauvegarder_fiche_si_demande(args, res)
     if getattr(args, "json", False):
         _print_json(res)
         return 0
@@ -3407,6 +3441,17 @@ def build_parser() -> argparse.ArgumentParser:
     ea_dim.add_argument("--params", default="", help="k=v,k2=v2 (valeurs numériques)")
     ea_dim.add_argument("--json", action="store_true")
     ea_dim.set_defaults(func=cmd_eaux_dim)
+
+    # Flags transverses Phase 4 sur toutes les sous-commandes chimie/eaux
+    for _sub in (ch_sub, ea_sub):
+        for _nom, _sp in _sub.choices.items():
+            if "--strict" not in _sp._option_string_actions:
+                _sp.add_argument("--strict", action="store_true",
+                                 help="échoue si la confiance du résultat < --confiance-min")
+                _sp.add_argument("--confiance-min", type=int, default=None,
+                                 help="seuil de confiance pour --strict (défaut: config)")
+                _sp.add_argument("--fiche", action="store_true",
+                                 help="archive la fiche_calcul en JSON (dossier config)")
 
     return parser
 

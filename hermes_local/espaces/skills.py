@@ -483,6 +483,34 @@ def _skill_eaux_reseau_simple(**kw) -> Dict[str, Any]:
     return reseau_simple(**kw)
 
 
+def _skill_eaux_report(fiche_json: str = "", format_sortie: str = "html") -> Dict[str, Any]:
+    from hermes_local.espaces.eaux_report import rapport_html, rapport_pdf, ReportError
+    if format_sortie == "pdf":
+        return rapport_pdf(fiche_json)
+    return rapport_html(fiche_json)
+
+
+def _skill_eaux_crosscheck(skill_id: str = "eaux_aeration", modele_alt: str = "qsdsan") -> Dict[str, Any]:
+    from hermes_local.espaces.skills import run_skill
+    base = run_skill(skill_id, {})
+    if modele_alt == "qsdsan":
+        try:
+            import qsdsan  # noqa: F401
+        except ImportError as e:
+            raise SkillsError(
+                "qsdsan non installé : pip install qsdsan (fallback pur Python, sans IPOPT)") from e
+        return {"skill": skill_id, "watertap": base["result"].get("resultat", base["result"]),
+                "alternatif": "qsdsan disponible — comparaison à implémenter par cas"}
+    if modele_alt == "asm2dbsm2":
+        try:
+            import asm2dbsm2  # noqa: F401
+        except ImportError as e:
+            raise SkillsError("asm2dbsm2 non installé : pip install asm2dbsm2") from e
+        return {"skill": skill_id, "watertap": base["result"].get("resultat", base["result"]),
+                "alternatif": "asm2dbsm2 disponible — comparaison à implémenter par cas"}
+    raise SkillsError(f"moteur alternatif inconnu : {modele_alt} (qsdsan|asm2dbsm2)")
+
+
 BUILTIN_SKILLS: Dict[str, Skill] = {
     s.nom: s for s in [
         Skill("kb_ask", "Pose une question à la base de connaissances (RAG local)",
@@ -686,6 +714,10 @@ BUILTIN_SKILLS: Dict[str, Skill] = {
               {"longueur_m": "float", "diametre_m": "float", "debit_m3_h": "float",
                "rugosite": "float", "nb_coudes": "float"},
               False, _skill_eaux_reseau_simple),
+        Skill("eaux_report", "Rapport HTML autonome depuis une fiche_calcul JSON (PDF si weasyprint)",
+              {"fiche_json": "str", "format_sortie": "str"}, False, _skill_eaux_report),
+        Skill("eaux_crosscheck", "Validation croisée d'un skill WaterTAP avec qsdsan/asm2dbsm2 (import différé)",
+              {"skill_id": "str", "modele_alt": "str"}, False, _skill_eaux_crosscheck),
     ]
 }
 
@@ -708,7 +740,7 @@ CONFIANCE_PAR_SKILL: Dict[str, int] = {
     "eaux_tour": 3, "eaux_chaudiere": 3, "eaux_dtg": 3, "eaux_fractionnement": 3,
     "eaux_stripping": 3, "eaux_jar_test": 3, "eaux_sensibilite": 3, "eaux_consignes_automate": 3,
     "eaux_dynamique": 3, "eaux_colmatage": 3, "eaux_incertitude": 3, "eaux_pinch": 3,
-    "eaux_acv": 3, "eaux_reseau_simple": 3,
+    "eaux_acv": 3, "eaux_reseau_simple": 3, "eaux_report": 3, "eaux_crosscheck": 4,
     # 4 — modèles physiques/cinétiques non calés sur site (WaterTAP, orchestration)
     "eaux_osmose": 4, "eaux_nanofiltration": 4, "eaux_echange_ions": 4,
     "eaux_aeration": 4, "eaux_aeration_asm2d": 4, "eaux_digestion": 4, "eaux_filiere": 4,

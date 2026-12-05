@@ -6,39 +6,54 @@ on:
   pull_request:
 
 jobs:
-  pytest:
-    runs-on: ubuntu-latest
+  # Matrice OS x Python (fail-fast désactivé : chaque combinaison est visible)
+  pytest-matrix:
+    name: pytest ${{ matrix.os }} py${{ matrix.python-version }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        python-version: ["3.12", "3.13"]
     steps:
       - uses: actions/checkout@v4
-
-      - name: Set up Python 3.12
+      - name: Set up Python
         uses: actions/setup-python@v5
         with:
-          python-version: "3.12"
-
-      - name: Check dependency resolution (no conflicts, non-blocking pins)
-        run: pip install --dry-run -r requirements.txt
-
+          python-version: ${{ matrix.python-version }}
       - name: Install test dependencies
         run: |
           python -m pip install --upgrade pip
           pip install pytest requests cryptography
+      - name: Run unit tests (hors dépendances lourdes)
+        run: python -m pytest tests/ -q -m "not requires_ipopt and not requires_phreeqpython and not requires_chempy"
 
-      - name: Run unit tests
-        run: python -m pytest tests/ -q
-
-  # Job dédié IPOPT : exécute réellement les modèles WaterTAP (RO/NF/IX/ASM/ADM1)
-  # et les cas de référence, au lieu de les skipper faute de solveur NLP.
-  pytest-ipopt:
+  pytest:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-
       - name: Set up Python 3.12
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - name: Check dependency resolution (no conflicts, non-blocking pins)
+        run: pip install --dry-run -r requirements.txt
+      - name: Install test dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install pytest requests cryptography
+      - name: Run unit tests
+        run: python -m pytest tests/ -q
 
+  # Job dédié IPOPT : exécute réellement les modèles WaterTAP (RO/NF/IX/ASM/ADM1)
+  pytest-ipopt:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
       - name: Install IPOPT (conda-forge) + cyipopt
         uses: mamba-org/setup-micromamba@v2
         with:
@@ -47,11 +62,9 @@ jobs:
             python=3.12
             -c conda-forge
             ipopt cyipopt
-
       - name: Install scientific stack (pip)
         run: |
           python -m pip install --upgrade pip
           pip install pytest requests cryptography chempy rdkit phreeqpython watertap pyomo
-
       - name: Run WaterTAP + reference tests (with IPOPT)
-        run: python -m pytest tests/test_eaux_watertap.py tests/test_validation_reference.py -q
+        run: python -m pytest tests/test_eaux_watertap.py tests/test_validation_reference.py -q -m "requires_ipopt or not requires_ipopt"
