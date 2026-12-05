@@ -25,13 +25,16 @@ class Skill:
     params: Dict[str, str] = field(default_factory=dict)  # nom -> type ("str", "int", ...)
     write: bool = False
     handler: Optional[Callable[..., Any]] = None
+    confiance: int = 0  # 0 = pas de fiche_calcul ; 1-4 = niveau (voir core.fiche)
+    alias: Dict[str, str] = field(default_factory=dict)  # ancien nom -> nouveau nom (déprécié)
 
     def to_dict(self) -> Dict[str, Any]:
         return {
             "nom": self.nom,
             "description": self.description,
             "params": self.params,
-            "write": self.write
+            "write": self.write,
+            "confiance": self.confiance,
         }
 
 
@@ -472,6 +475,27 @@ BUILTIN_SKILLS: Dict[str, Skill] = {
 }
 
 
+CONFIANCE_PAR_SKILL: Dict[str, int] = {
+    # 1 — stœchiométrie / bilans fermés exacts
+    "chimie_masse": 1, "chimie_equilibrer": 1, "chimie_limitant": 1, "chimie_smiles": 1,
+    "eaux_bilan": 1, "eaux_dose": 1, "eaux_depassement": 1,
+    # 2 — thermodynamique / équilibres aqueux
+    "eaux_phreeqc": 2, "eaux_equilibres": 2, "eaux_boues": 2,
+    # 3 — dimensionnement préliminaire déterministe / abaques
+    "eaux_comparer": 3, "eaux_decanteur": 3, "eaux_daf": 3, "eaux_floculation": 3,
+    "eaux_pompage": 3, "eaux_membrane_uf": 3, "eaux_desinfection": 3, "eaux_oxygene_opex": 3,
+    "eaux_zld": 3, "eaux_bio_avance": 3, "eaux_gac": 3, "eaux_coagulation": 3,
+    "eaux_tour": 3, "eaux_chaudiere": 3, "eaux_dtg": 3, "eaux_fractionnement": 3,
+    "eaux_osmose": 3, "eaux_nanofiltration": 3, "eaux_echange_ions": 3,
+    # 4 — modèles cinétiques/physiques non calés sur site
+    "eaux_aeration": 4, "eaux_aeration_asm2d": 4, "eaux_digestion": 4, "eaux_filiere": 4,
+}
+
+for _nom, _niveau in CONFIANCE_PAR_SKILL.items():
+    if _nom in BUILTIN_SKILLS:
+        BUILTIN_SKILLS[_nom].confiance = _niveau
+
+
 class SkillsError(Exception):
     """Erreur de skill (inconnu, paramètres invalides)."""
 
@@ -497,13 +521,23 @@ def run_skill(nom: str, params: Optional[Dict[str, Any]] = None,
     Refuse les skills d'écriture si allow_write=False (défense en profondeur,
     ex: API locale en lecture seule).
     """
+    from hermes_local.core.fiche import fiche_calcul, unite_reconnue
     skill = get_skill(nom)
     if skill.write and not allow_write:
         raise SkillsError(f"Skill '{nom}' en écriture refusé (allow_write=False)")
     if skill.handler is None:
         raise SkillsError(f"Skill '{nom}' sans handler")
     params = dict(params or {})
+    deprecies = {}
+    for ancien, nouveau in skill.alias.items():
+        if ancien in params and nouveau not in params:
+            params[nouveau] = params.pop(ancien)
+            deprecies[ancien] = nouveau
     for pname, ptype in skill.params.items():
+        if not unite_reconnue(pname):
+            raise SkillsError(
+                f"Paramètre '{pname}' sans suffixe d'unité reconnu "
+                f"(ex: _mg_l, _m3_j, _bar) — rejeté pour éviter les erreurs de conversion")
         if pname not in params:
             if ptype == "int":
                 params[pname] = 0
@@ -521,4 +555,10 @@ def run_skill(nom: str, params: Optional[Dict[str, Any]] = None,
     except Exception as e:
         logger.error("Skill %s en échec : %s", nom, e)
         raise SkillsError(f"Échec du skill '{nom}' : {e}") from e
+    if skill.confiance > 0:
+        hypotheses = {"parametres_par_defaut": "voir schéma du skill"}
+        if deprecies:
+            hypotheses["alias_deprecies"] = deprecies
+        result = fiche_calcul(entrees=params, modele=skill.description, resultat=result,
+                              confiance=skill.confiance, hypotheses=hypotheses)
     return {"skill": nom, "ok": True, "result": result}

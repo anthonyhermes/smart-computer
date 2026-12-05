@@ -75,14 +75,17 @@ def test_skills_eaux_enregistres():
     for nom in ("eaux_depassement", "eaux_bilan", "eaux_dose", "eaux_comparer"):
         assert nom in BUILTIN_SKILLS
         assert BUILTIN_SKILLS[nom].write is False
-    res = run_skill("eaux_depassement",
-                    {"parametre": "Cuivre", "mesure_mg_l": 0.23, "limite_mg_l": 0.066,
-                     "formule": "Cu"})["result"]
+    from hermes_local.core.fiche import desarmorcer
+    res = desarmorcer(run_skill("eaux_depassement",
+                                {"parametre": "Cuivre", "mesure_mg_l": 0.23, "limite_mg_l": 0.066,
+                                 "formule": "Cu"})["result"])
     assert res["depasse"] is True
     assert res["ratio"] == pytest.approx(0.23 / 0.066, abs=1e-3)
-    res = run_skill("eaux_dose", {"equation": "Fe + S -> FeS", "cible": "S", "reactif": "Fe",
-                                  "mesure_mg_l": 2.3, "limite_mg_l": 0.5,
-                                  "debit_m3_j": 1000.0})["result"]
+    fiche = run_skill("eaux_dose", {"equation": "Fe + S -> FeS", "cible": "S", "reactif": "Fe",
+                                    "mesure_mg_l": 2.3, "limite_mg_l": 0.5,
+                                    "debit_m3_j": 1000.0})["result"]
+    assert fiche["confiance"] == 1 and "avertissement" in fiche
+    res = desarmorcer(fiche)
     assert res["dose_theorique_kg_j"] == pytest.approx(3.14, abs=0.01)
 
 
