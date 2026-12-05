@@ -139,9 +139,11 @@ def selectionner_skills(requete: str = "", confiance_min: int = 4) -> Dict[str, 
     - requête ambiguë -> jeu minimal : méta-outils + piliers terrain + eaux_selectionner_domaine
     - filtre confiance : spec.confiance <= confiance_min (mode strict: niveaux 3-4 invisibles)
     """
+    import unicodedata
     reg = exporter_registre()
     specs = {s["id"]: s for s in reg["skills"]}
-    requete = (requete or "").strip()
+    # pliage ASCII + casse : "conformite", "Speciation", "<LQ" matchent aussi
+    requete = unicodedata.normalize("NFKD", (requete or "")).encode("ascii", "ignore").decode().lower()
     tags = set()
     if requete:
         for pattern, tag in _REGLES_REQUETE:
@@ -151,7 +153,10 @@ def selectionner_skills(requete: str = "", confiance_min: int = 4) -> Dict[str, 
         selectionnes = [s for s in reg["skills"]
                         if s["confiance"] <= confiance_min
                         and (set(s.get("cas_usage", [])) & tags or s["domaine"] in tags)]
-        mode = f"filtré ({', '.join(sorted(tags))})"
+        # porte de sortie tour 2 : le méta-outil de découverte reste toujours exposé
+        if not any(s["id"] == "eaux_selectionner_domaine" for s in selectionnes):
+            selectionnes.append(next(s for s in reg["skills"] if s["id"] == "eaux_selectionner_domaine"))
+        mode = f"filtré ({', '.join(sorted(tags))}) + découverte"
     else:
         selectionnes = [s for s in reg["skills"]
                         if s["confiance"] <= confiance_min
