@@ -210,3 +210,14 @@ def test_convention_lq_tracee():
     res = r["result"]["resultat"]
     assert res["id_site"] == "STEP-01"
     assert res["traces_lq"] and "dco_mg_l" in res["traces_lq"][0]
+
+
+def test_balayage_et_rejeu_site():
+    r = run_skill("eaux_balayage", {"skill_id": "eaux_bilan", "param": "debit_m3_j",
+                                    "valeurs": "100,200", "id_site": "TEST-SITE", "archiver": "true"})
+    fiche = r["result"]
+    assert fiche["confiance"] == 1  # héritée du skill cible
+    tab = fiche["resultat"]["tableau"]
+    assert len(tab) == 2 and fiche["resultat"]["bornes"]["min"] == 100.0
+    r2 = run_skill("eaux_rejeu_site", {"id_site": "TEST-SITE"})
+    assert r2["result"]["resultat"]["total"] >= 2

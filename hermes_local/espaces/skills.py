@@ -511,6 +511,21 @@ def _skill_eaux_crosscheck(skill_id: str = "eaux_aeration", modele_alt: str = "q
     raise SkillsError(f"moteur alternatif inconnu : {modele_alt} (qsdsan|asm2dbsm2)")
 
 
+def _skill_eaux_balayage(**kw) -> Dict[str, Any]:
+    from hermes_local.espaces.eaux_phase3 import balayage
+    return balayage(**kw)
+
+
+def _skill_eaux_rejeu_site(**kw) -> Dict[str, Any]:
+    from hermes_local.espaces.eaux_phase3 import lister_fiches_site
+    return lister_fiches_site(**kw)
+
+
+def _confiance_balayage(params: Dict[str, Any]) -> int:
+    from hermes_local.espaces.skills import CONFIANCE_PAR_SKILL
+    return CONFIANCE_PAR_SKILL.get(str(params.get("skill_id", "")), 4)
+
+
 BUILTIN_SKILLS: Dict[str, Skill] = {
     s.nom: s for s in [
         Skill("kb_ask", "Pose une question à la base de connaissances (RAG local)",
@@ -723,6 +738,12 @@ BUILTIN_SKILLS: Dict[str, Skill] = {
               {"fiche_json": "str", "format_sortie": "str"}, False, _skill_eaux_report),
         Skill("eaux_crosscheck", "Validation croisée d'un skill WaterTAP avec qsdsan/asm2dbsm2 (import différé)",
               {"skill_id": "str", "modele_alt": "str"}, False, _skill_eaux_crosscheck),
+        Skill("eaux_balayage", "Balayage paramétrique 1D d'un skill : tableau plat + bornes + fiches enfants archivées",
+              {"skill_id": "str", "param": "str", "valeurs": "str", "id_site": "str", "archiver": "str"},
+              False, _skill_eaux_balayage),
+        Skill("eaux_rejeu_site", "Rejeu longitudinal : liste les fiches archivées d'un id_site (filtre skill optionnel)",
+              {"id_site": "str", "skill_nom": "str", "limit": "int"},
+              False, _skill_eaux_rejeu_site),
     ]
 }
 
@@ -746,6 +767,7 @@ CONFIANCE_PAR_SKILL: Dict[str, int] = {
     "eaux_stripping": 3, "eaux_jar_test": 3, "eaux_sensibilite": 3, "eaux_consignes_automate": 3,
     "eaux_dynamique": 3, "eaux_colmatage": 3, "eaux_incertitude": 3, "eaux_pinch": 3,
     "eaux_acv": 3, "eaux_reseau_simple": 3, "eaux_report": 3, "eaux_crosscheck": 4,
+    "eaux_balayage": 1, "eaux_rejeu_site": 1,  # orchestrateur : confiance héritée via confiance_fn
     # 4 — modèles physiques/cinétiques non calés sur site (WaterTAP, orchestration)
     "eaux_osmose": 4, "eaux_nanofiltration": 4, "eaux_echange_ions": 4,
     "eaux_aeration": 4, "eaux_aeration_asm2d": 4, "eaux_digestion": 4, "eaux_filiere": 4,
@@ -776,6 +798,7 @@ for _nom, _niveau in CONFIANCE_PAR_SKILL.items():
         BUILTIN_SKILLS[_nom].confiance = _niveau
 
 BUILTIN_SKILLS["eaux_dose"].confiance_fn = _confiance_dose
+BUILTIN_SKILLS["eaux_balayage"].confiance_fn = _confiance_balayage
 BUILTIN_SKILLS["eaux_filiere"].confiance_fn = _confiance_filiere
 
 ALIAS_PAR_SKILL: Dict[str, Dict[str, str]] = {
