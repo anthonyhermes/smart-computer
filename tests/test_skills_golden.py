@@ -95,3 +95,55 @@ def test_confiance_dose_par_reactif():
 def test_confiance_filiere_maillon_faible():
     from hermes_local.espaces.skills import _confiance_filiere
     assert _confiance_filiere({}) == 4
+
+
+# --- Golden-master : preuve de déterminisme (hash SHA-256 de la fiche) ---
+import hashlib
+
+GOLDEN_PARAMS = {
+    "eaux_bilan": {"debit_m3_j": 1000.0, "concentrations": "dco=400, dbo5=180"},
+    "eaux_coherence_analyse": {"ca_mg_l": 100.0, "hco3_mg_l": 200.0, "cl_mg_l": 50.0,
+                               "dco_mg_l": 300.0, "dbo5_mg_l": 120.0, "ntk_mg_l": 30.0,
+                               "n_nh4_mg_l": 25.0, "ptot_mg_l": 8.0, "po4_mg_l": 5.0},
+    "eaux_conforme": {"debit_m3_j": 1000.0, "dco_in_mg_l": 400.0, "dco_out_mg_l": 80.0,
+                      "dbo5_in_mg_l": 180.0, "dbo5_out_mg_l": 20.0, "mes_in_mg_l": 250.0,
+                      "mes_out_mg_l": 20.0, "limite_dco_mg_l": 90.0, "limite_dbo5_mg_l": 25.0,
+                      "limite_mes_mg_l": 35.0, "rendement_min_pct": 70.0},
+    "eaux_nutriments": {"debit_m3_j": 1000.0, "dbo5_kg_j": 200.0, "ntk_in_mg_l": 30.0,
+                        "ptot_in_mg_l": 6.0, "ratio_cible": "100:5:1"},
+    "eaux_boues": {"debit_m3_j": 1000.0, "mes_in_g_m3": 250.0, "mes_out_g_m3": 20.0,
+                   "dco_in_g_m3": 400.0, "dco_out_g_m3": 80.0, "rendement_y": 0.5},
+    "eaux_decanteur": {"debit_m3_h": 100.0, "v_hazen": 0.8, "tsh_min": 120.0},
+    "eaux_floculation": {"debit_m3_h": 100.0, "g_s": 40.0, "t_s": 1200.0},
+    "eaux_pompage": {"debit_m3_h": 100.0, "diametre_m": 0.3, "longueur_m": 500.0,
+                     "hmt_m": 30.0, "rendement": 0.7},
+    "eaux_gac": {"debit_m3_j": 1000.0, "c0": 10.0, "ce": 1.0, "k": 5.0, "n": 0.8},
+    "eaux_tour": {"debit_m3_h": 500.0, "delta_t": 8.0, "pertes_evap_pct": 1.5, "cycles": 4.0},
+    "eaux_chaudiere": {"durete_th": 30.0, "salinite_mg_l": 2000.0, "purge_pct": 5.0, "debit_t_h": 10.0},
+    "eaux_dtg": {"debit_moyen_m3_j": 1000.0, "debit_pointe_m3_j": 1800.0, "duree_pointe_h": 4.0, "limite_mg_l": 90.0},
+    "eaux_fractionnement": {"dco_tot": 450.0, "dbo5": 200.0, "mes": 300.0, "ntk": 40.0, "ptot": 8.0},
+}
+
+
+def _hash_stable(fiche):
+    stable = {k: v for k, v in fiche.items() if k not in ("id_fiche", "horodatage")}
+    return hashlib.sha256(json.dumps(stable, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
+
+
+@pytest.mark.parametrize("nom", sorted(GOLDEN_PARAMS))
+def test_golden_master(nom):
+    racine = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    with open(os.path.join(racine, "tests/golden_fiches.json"), encoding="utf-8") as f:
+        attendu = json.load(f)["hashes"][nom]
+    out = run_skill(nom, GOLDEN_PARAMS[nom])
+    assert _hash_stable(out["result"]) == attendu, (
+        f"{nom} : hash modifié — régression déterministe (ou --remaster nécessaire)")
+
+
+def test_note_calcul_markdown():
+    out = run_skill("eaux_bilan", {"debit_m3_j": 100.0, "concentrations": "dco=400"})
+    fiche_json = json.dumps(out["result"])
+    note = run_skill("eaux_note_calcul", {"fiche_json": fiche_json})
+    md = note["result"]["note"]
+    assert md.startswith("# Note de calcul")
+    assert "confiance" in md and "Avertissements" in md

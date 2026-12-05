@@ -10,13 +10,44 @@ prescription unique ni une conformité réglementaire.
 Compatibilité : Python 3.12+
 """
 
+import json
 import logging
+import os
 import subprocess
 import uuid
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
 
 logger = logging.getLogger(__name__)
+
+_SCHEMA_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                            "fiche_calcul.schema.json")
+_SCHEMA: Optional[Dict[str, Any]] = None
+try:
+    with open(_SCHEMA_PATH, encoding="utf-8") as _f:
+        _SCHEMA = json.load(_f)
+except OSError:
+    logger.warning("Schéma fiche_calcul.schema.json introuvable : validation allégée")
+
+
+def valider_fiche(fiche: Dict[str, Any]) -> Dict[str, Any]:
+    """Valide une fiche_calcul contre le schéma (jsonschema si dispo, sinon champs requis)."""
+    try:
+        import jsonschema
+        if _SCHEMA is not None:
+            jsonschema.Draft202012Validator(_SCHEMA).validate(fiche)
+            return fiche
+    except ImportError:
+        pass
+    requis = {"id_fiche", "horodatage", "version_code", "entrees", "hypotheses", "modele",
+              "unites", "resultat", "marges", "confiance", "confiance_definition",
+              "verifications", "avertissement", "warnings"}
+    manquants = requis - set(fiche)
+    if manquants:
+        raise ValueError(f"fiche_calcul incomplète, champs manquants : {sorted(manquants)}")
+    if not 1 <= fiche["confiance"] <= 4:
+        raise ValueError("confiance hors [1,4]")
+    return fiche
 
 
 def _version_code() -> str:
@@ -63,6 +94,7 @@ _SUFFIXES_UNITES = (
     "_bar", "_pa", "_kw", "_kwh_j", "_eur_j", "_eur_m3", "_mg_min_l", "_mj_cm2",
     "_lmh", "_g_m2_j", "_mmol_l", "_c", "_s", "_min", "_h", "_j", "_pct", "_l",
     "_mol", "_g", "_t_h", "_ha", "_m_h", "_g_m3s", "_mce", "_nm3_h", "_kj_j", "_m_s",
+    "_us_cm", "_mmol_l",
 )
 
 _SANS_UNITE_AUTORISES = {
@@ -76,6 +108,10 @@ _SANS_UNITE_AUTORISES = {
     "c0", "ce", "k", "n", "delta_t", "cycles", "durete_th", "v_hazen", "rendement",
     "ph", "dose_uv_mj", "dco_tot", "dbo5", "mes", "ntk", "ptot", "dco_entree",
     "dco_limite", "fraction_soluble", "fraction_particulaire",
+    # futurs skills (métrologie, conformité, nutriments, restitution) :
+    "fiche_json", "ratio_cible", "n_echantillons", "n_non_conformes",
+    "ca_mg_l", "mg_mg_l", "na_mg_l", "k_mg_l", "hco3_mg_l", "so4_mg_l", "cl_mg_l",
+    "no3_mg_l", "conduc_mes_us_cm", "conduc_theo_us_cm",
 }
 
 
@@ -98,7 +134,7 @@ def fiche_calcul(entrees: Dict[str, Any], modele: str, resultat: Any, confiance:
     """Enveloppe normalisée d'un résultat de calcul (auditable et rejouable)."""
     if confiance not in NIVEAUX_CONFIANCE:
         raise ValueError(f"niveau de confiance inconnu : {confiance} (attendu 1-4)")
-    return {
+    fiche = {
         "id_fiche": str(uuid.uuid4()),
         "horodatage": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "version_code": _version_code(),
@@ -118,6 +154,7 @@ def fiche_calcul(entrees: Dict[str, Any], modele: str, resultat: Any, confiance:
         "avertissement": avertissement,
         "warnings": [avertissement] if avertissement else [],
     }
+    return valider_fiche(fiche)
 
 
 def desarmorcer(res: Any) -> Any:

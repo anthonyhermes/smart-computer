@@ -356,6 +356,26 @@ def _skill_eaux_filiere(debit_m3_j: float = 1000.0, dco_entree: float = 450.0,
                    fraction_recyclage_pct=recyclage_pct)
 
 
+def _skill_eaux_coherence_analyse(**kw) -> Dict[str, Any]:
+    from hermes_local.espaces.eaux_metier import coherence_analyse
+    return coherence_analyse(**kw)
+
+
+def _skill_eaux_conforme(**kw) -> Dict[str, Any]:
+    from hermes_local.espaces.eaux_metier import conformite_rejet
+    return conformite_rejet(**kw)
+
+
+def _skill_eaux_nutriments(**kw) -> Dict[str, Any]:
+    from hermes_local.espaces.eaux_metier import nutriments
+    return nutriments(**kw)
+
+
+def _skill_eaux_note_calcul(fiche_json: str = "") -> Dict[str, Any]:
+    from hermes_local.espaces.eaux_metier import note_calcul
+    return note_calcul(fiche_json)
+
+
 BUILTIN_SKILLS: Dict[str, Skill] = {
     s.nom: s for s in [
         Skill("kb_ask", "Pose une question à la base de connaissances (RAG local)",
@@ -473,6 +493,24 @@ BUILTIN_SKILLS: Dict[str, Skill] = {
         Skill("eaux_filiere", "Orchestrateur de filière : passes itératives avec recyclage en tête, OPEX agrégé",
               {"debit_m3_j": "float", "dco_entree": "float", "dco_limite": "float", "recyclage_pct": "float"},
               False, _skill_eaux_filiere),
+        Skill("eaux_coherence_analyse", "Audit physico-chimique d'un bulletin d'analyse (balance ionique, ratios DCO/DBO5/NTK/P, conductivité)",
+              {"ca_mg_l": "float", "mg_mg_l": "float", "na_mg_l": "float", "k_mg_l": "float",
+               "hco3_mg_l": "float", "so4_mg_l": "float", "cl_mg_l": "float", "no3_mg_l": "float",
+               "dco_mg_l": "float", "dbo5_mg_l": "float", "ntk_mg_l": "float", "n_nh4_mg_l": "float",
+               "ptot_mg_l": "float", "po4_mg_l": "float", "conduc_mes_us_cm": "float"},
+              False, _skill_eaux_coherence_analyse),
+        Skill("eaux_conforme", "Évaluation réglementaire d'un rejet : concentrations vs limites + rendements épuratoires + flux rejetés",
+              {"debit_m3_j": "float", "dco_in_mg_l": "float", "dco_out_mg_l": "float",
+               "dbo5_in_mg_l": "float", "dbo5_out_mg_l": "float", "mes_in_mg_l": "float",
+               "mes_out_mg_l": "float", "limite_dco_mg_l": "float", "limite_dbo5_mg_l": "float",
+               "limite_mes_mg_l": "float", "rendement_min_pct": "float"},
+              False, _skill_eaux_conforme),
+        Skill("eaux_nutriments", "Besoins C/N/P selon ratio cible (ex 100:5:1) : déficits en kg/j à supplémenter",
+              {"debit_m3_j": "float", "dbo5_kg_j": "float", "ntk_in_mg_l": "float",
+               "ptot_in_mg_l": "float", "ratio_cible": "str"},
+              False, _skill_eaux_nutriments),
+        Skill("eaux_note_calcul", "Génère une note de calcul Markdown à partir d'une fiche_calcul JSON",
+              {"fiche_json": "str"}, False, _skill_eaux_note_calcul),
     ]
 }
 
@@ -480,7 +518,8 @@ BUILTIN_SKILLS: Dict[str, Skill] = {
 CONFIANCE_PAR_SKILL: Dict[str, int] = {
     # 1 — stœchiométrie / bilans fermés exacts
     "chimie_masse": 1, "chimie_equilibrer": 1, "chimie_limitant": 1, "chimie_smiles": 1,
-    "eaux_bilan": 1, "eaux_depassement": 1,
+    "eaux_bilan": 1, "eaux_depassement": 1, "eaux_coherence_analyse": 1,
+    "eaux_conforme": 1, "eaux_nutriments": 1,
     "eaux_dose": 2,  # défaut prudent ; affiné par réactif via confiance_fn (1 = stœchio pure)
     # 2 — thermodynamique / équilibres aqueux
     "eaux_phreeqc": 2, "eaux_equilibres": 2, "eaux_boues": 2,
