@@ -247,7 +247,9 @@
         "conduc_mes_us_cm": "float",
         "lq_mg_l": "float",
         "convention_lq": "str",
-        "id_site": "str"
+        "lqs_par_parametre": "str",
+        "id_site": "str",
+        "point_mesure": "str"
       },
       "write": false
     },

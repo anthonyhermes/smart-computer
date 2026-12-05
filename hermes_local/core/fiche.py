@@ -121,7 +121,7 @@ _SANS_UNITE_AUTORISES = {
     "use_phreeqc", "ksp", "espece", "traitement",
     # phase 3 (domaines d'extension) :
     "id_fiche", "rugosite", "nb_coudes", "filieres", "format_sortie", "modele_alt",
-    "id_site", "convention_lq", "base_thermo",
+    "id_site", "point_mesure", "convention_lq", "lqs_par_parametre", "base_thermo",
 }
 
 

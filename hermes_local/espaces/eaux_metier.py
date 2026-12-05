@@ -37,7 +37,8 @@ def coherence_analyse(ca_mg_l: float = 0.0, mg_mg_l: float = 0.0, na_mg_l: float
                       ptot_mg_l: float = 0.0, po4_mg_l: float = 0.0,
                       conduc_mes_us_cm: float = 0.0,
                       lq_mg_l: float = 0.0, convention_lq: str = "lq_2",
-                      id_site: str = "") -> Dict[str, Any]:
+                      lqs_par_parametre: str = "", id_site: str = "",
+                      point_mesure: str = "") -> Dict[str, Any]:
     """Audit physico-chimique d'un bulletin d'analyse avant tout calcul (niveau 1).
 
     - Balance ionique : delta = (cations - anions) / (cations + anions), alerte > 5 %.
@@ -51,10 +52,18 @@ def coherence_analyse(ca_mg_l: float = 0.0, mg_mg_l: float = 0.0, na_mg_l: float
     total = cations + anions
     balance = (cations - anions) / total if total > 0 else 0.0
     # convention < LQ tracée (première source d'écart sur les bilans de rejet)
+    # lqs_par_parametre (ex: "dco=30,ptot=0.05") prioritaire sur le scalaire lq_mg_l
+    lqs = {}
+    if lqs_par_parametre.strip():
+        for _p in lqs_par_parametre.split(","):
+            if "=" in _p:
+                _k, _v = _p.split("=", 1)
+                lqs[_k.strip()] = float(_v.strip())
     traces_lq = []
     for _nom, _val in (("dco_mg_l", dco_mg_l), ("dbo5_mg_l", dbo5_mg_l),
                        ("ntk_mg_l", ntk_mg_l), ("ptot_mg_l", ptot_mg_l)):
-        _c, _t = _appliquer_lq(_val, lq_mg_l, convention_lq)
+        _lq = lqs.get(_nom, lqs.get(_nom.removesuffix("_mg_l"), lq_mg_l))
+        _c, _t = _appliquer_lq(_val, _lq, convention_lq)
         if _t:
             traces_lq.append(f"{_nom}: {_t}")
         if _nom == "dco_mg_l": dco_mg_l = _c
@@ -82,6 +91,8 @@ def coherence_analyse(ca_mg_l: float = 0.0, mg_mg_l: float = 0.0, na_mg_l: float
         alertes.append(f"conductivité mesurée vs théorique : écart {ecart_cond:.0%} > 20 %")
     return {
         "id_site": id_site or None,
+        "point_mesure": point_mesure or None,
+        "lqs_par_parametre": lqs or None,
         "convention_lq": (convention_lq if traces_lq else None),
         "traces_lq": traces_lq,
         "balance_ionique_pct": round(balance * 100, 2),

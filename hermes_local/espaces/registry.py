@@ -99,8 +99,9 @@ if __name__ == "__main__":
     import sys
     if "--sync-registry" in sys.argv:
         from pathlib import Path
-        Path(__file__).with_name("skills_registry.json").write_text(
-            exporter_registre_json(), encoding="utf-8")
+        with open(Path(__file__).with_name("skills_registry.json"), "w",
+                  encoding="utf-8", newline="\n") as f:
+            f.write(exporter_registre_json())
         print("skills_registry.json régénéré")
     else:
         sys.stdout.write(exporter_registre_json())
