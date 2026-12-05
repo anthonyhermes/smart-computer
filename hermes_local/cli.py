@@ -1569,6 +1569,41 @@ def cmd_eaux_digestion(args) -> int:
     return _chimie_json_ou_texte(args, res, lignes)
 
 
+def cmd_eaux_aeration(args) -> int:
+    from hermes_local.espaces.eaux_watertap import bassin_aeration
+    from hermes_local.espaces.eaux import EauxError
+    try:
+        res = bassin_aeration(debit_m3_j=args.debit, volume_m3=args.volume,
+                              o2_injecte_g_m3s=args.o2, temperature_c=args.temperature)
+    except EauxError as e:
+        print(f"Erreur : {e}", file=sys.stderr)
+        return 1
+    lignes = [
+        f"Modèle : {res['modele']} (solveur : {res['solveur']})",
+        f"DCO soluble sortie : {res['dco_soluble_sortie_g_m3']} g/m3",
+        f"NH4 sortie : {res['nh4_sortie_g_m3']} g/m3, O2 sortie : {res['o2_sortie_g_m3']} g/m3",
+        f"Biomasse X_BH sortie : {res['biomasse_xbh_sortie_g_m3']} g/m3",
+    ]
+    return _chimie_json_ou_texte(args, res, lignes)
+
+
+def cmd_eaux_clarification(args) -> int:
+    from hermes_local.espaces.eaux_watertap import clarification
+    from hermes_local.espaces.eaux import EauxError
+    try:
+        res = clarification(debit_m3_j=args.debit, fraction_soluble=args.frac_soluble,
+                            fraction_particulaire=args.frac_particulaire)
+    except EauxError as e:
+        print(f"Erreur : {e}", file=sys.stderr)
+        return 1
+    lignes = [
+        f"Modèle : {res['modele']} (solveur : {res['solveur']})",
+        f"Effluent : DCO {res['effluent_dco_soluble_g_m3']} g/m3, NH4 {res['effluent_nh4_g_m3']} g/m3, MES {res['effluent_mes_g_m3']} g/m3",
+        f"Underflow (boues) : MES {res['underflow_mes_g_m3']} g/m3",
+    ]
+    return _chimie_json_ou_texte(args, res, lignes)
+
+
 def cmd_diff(args) -> int:
     from hermes_local.knowledge.diff_docs import compare_files, compare_texts
     if args.fichier_a and args.fichier_b:
@@ -3181,6 +3216,19 @@ def build_parser() -> argparse.ArgumentParser:
     ea_ad.add_argument("--temperature", type=float, default=35.0, help="température (°C)")
     ea_ad.add_argument("--json", action="store_true")
     ea_ad.set_defaults(func=cmd_eaux_digestion)
+    ea_ae = ea_sub.add_parser("aeration", help="Bassin d'aération ASM1 (WaterTAP, IPOPT requis)")
+    ea_ae.add_argument("--debit", type=float, default=20648.0, help="débit (m3/j)")
+    ea_ae.add_argument("--volume", type=float, default=500.0, help="volume du bassin (m3)")
+    ea_ae.add_argument("--o2", type=float, default=2e-3, help="O2 injecté (g/m3/s)")
+    ea_ae.add_argument("--temperature", type=float, default=35.0, help="température (°C)")
+    ea_ae.add_argument("--json", action="store_true")
+    ea_ae.set_defaults(func=cmd_eaux_aeration)
+    ea_cl = ea_sub.add_parser("clarification", help="Clarificateur ASM1 (WaterTAP, IPOPT requis)")
+    ea_cl.add_argument("--debit", type=float, default=18446.0, help="débit (m3/j)")
+    ea_cl.add_argument("--frac-soluble", type=float, default=0.993)
+    ea_cl.add_argument("--frac-particulaire", type=float, default=0.5192)
+    ea_cl.add_argument("--json", action="store_true")
+    ea_cl.set_defaults(func=cmd_eaux_clarification)
 
     return parser
 

@@ -200,6 +200,20 @@ def _skill_eaux_digestion(debit_m3_j: float = 170.0, volume_liquide_m3: float = 
                                 volume_gaz_m3=volume_gaz_m3, temperature_c=temperature_c)
 
 
+def _skill_eaux_aeration(debit_m3_j: float = 20648.0, volume_m3: float = 500.0,
+                         o2_injecte_g_m3s: float = 2e-3, temperature_c: float = 35.0) -> Dict[str, Any]:
+    from hermes_local.espaces.eaux_watertap import bassin_aeration
+    return bassin_aeration(debit_m3_j=debit_m3_j, volume_m3=volume_m3,
+                           o2_injecte_g_m3s=o2_injecte_g_m3s, temperature_c=temperature_c)
+
+
+def _skill_eaux_clarification(debit_m3_j: float = 18446.0, fraction_soluble: float = 0.993,
+                              fraction_particulaire: float = 0.5192) -> Dict[str, Any]:
+    from hermes_local.espaces.eaux_watertap import clarification
+    return clarification(debit_m3_j=debit_m3_j, fraction_soluble=fraction_soluble,
+                         fraction_particulaire=fraction_particulaire)
+
+
 BUILTIN_SKILLS: Dict[str, Skill] = {
     s.nom: s for s in [
         Skill("kb_ask", "Pose une question à la base de connaissances (RAG local)",
@@ -254,6 +268,12 @@ BUILTIN_SKILLS: Dict[str, Skill] = {
         Skill("eaux_digestion", "Digesteur anaérobie ADM1 (WaterTAP) : production de biogaz CH4, DCO de sortie",
               {"debit_m3_j": "float", "volume_liquide_m3": "float", "volume_gaz_m3": "float",
                "temperature_c": "float"}, False, _skill_eaux_digestion),
+        Skill("eaux_aeration", "Bassin d'aération ASM1 (WaterTAP) : DCO/NH4/O2/biomasse en sortie",
+              {"debit_m3_j": "float", "volume_m3": "float", "o2_injecte_g_m3s": "float",
+               "temperature_c": "float"}, False, _skill_eaux_aeration),
+        Skill("eaux_clarification", "Clarificateur ASM1 (WaterTAP) : qualité effluent vs boues (underflow)",
+              {"debit_m3_j": "float", "fraction_soluble": "float", "fraction_particulaire": "float"},
+              False, _skill_eaux_clarification),
     ]
 }
 

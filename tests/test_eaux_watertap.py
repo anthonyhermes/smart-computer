@@ -6,7 +6,8 @@ watertap = pytest.importorskip("watertap")
 pytest.importorskip("idaes")
 
 from hermes_local.espaces.eaux import EauxError
-from hermes_local.espaces.eaux_watertap import (digestion_anaerobie, nanofiltration,
+from hermes_local.espaces.eaux_watertap import (bassin_aeration, clarification,
+                                                digestion_anaerobie, nanofiltration,
                                                 osmose_inverse)
 
 
@@ -81,3 +82,42 @@ def test_digestion_modele_construit_et_resolu_ou_erreur_solveur():
     assert res["modele"].startswith("AnaerobicDigester")
     assert res["biogaz_ch4_kg_s"] > 0
     assert res["dco_soluble_sortie_kg_m3"] >= 0
+
+
+def test_aeration_parametres_invalides():
+    with pytest.raises(EauxError):
+        bassin_aeration(volume_m3=0.0)
+
+
+def test_aeration_modele_construit_ou_erreur_solveur():
+    try:
+        res = bassin_aeration(debit_m3_j=20648.0, volume_m3=500.0)
+    except EauxError as e:
+        assert "IPOPT" in str(e) or "solveur" in str(e)
+        return
+    assert res["modele"].startswith("AerationTank")
+    assert res["dco_soluble_sortie_g_m3"] >= 0
+
+
+def test_clarification_parametres_invalides():
+    with pytest.raises(EauxError):
+        clarification(fraction_soluble=1.5)
+    with pytest.raises(EauxError):
+        clarification(debit_m3_j=0.0)
+
+
+def test_clarification_modele_construit_ou_erreur_solveur():
+    try:
+        res = clarification(debit_m3_j=18446.0)
+    except EauxError as e:
+        assert "IPOPT" in str(e) or "solveur" in str(e)
+        return
+    assert res["modele"].startswith("Clarifier")
+    assert res["underflow_mes_g_m3"] > res["effluent_mes_g_m3"]
+
+
+def test_skills_bio_enregistres():
+    from hermes_local.espaces.skills import BUILTIN_SKILLS
+    for nom in ("eaux_aeration", "eaux_clarification"):
+        assert nom in BUILTIN_SKILLS
+        assert BUILTIN_SKILLS[nom].write is False

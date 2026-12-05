@@ -247,3 +247,144 @@ def digestion_anaerobie(debit_m3_j: float = 170.0, volume_liquide_m3: float = 34
         "dco_soluble_sortie_kg_m3": round(dco_soluble, 6),
         "solveur": terme,
     }
+
+
+_CONC_ASM1 = {  # alimentation type bassin d'aération (g/m3), profil test WaterTAP
+    "S_I": 27.0, "S_S": 58.0, "X_I": 92.0, "X_S": 363.0, "X_BH": 50.0,
+    "X_BA": 0.0, "X_P": 0.0, "S_O": 0.0, "S_NO": 0.0, "S_NH": 23.0,
+    "S_ND": 5.0, "X_ND": 16.0,
+}
+
+
+def bassin_aeration(debit_m3_j: float = 20648.0, volume_m3: float = 500.0,
+                    o2_injecte_g_m3s: float = 2e-3, temperature_c: float = 35.0) -> Dict[str, Any]:
+    """
+    Bassin d'aération ASM1 (WaterTAP) : cinétique boue activée, renvoie
+    DCO soluble, NH4, O2 et biomasse en sortie. Solveur NLP (IPOPT) requis.
+    """
+    if debit_m3_j <= 0 or volume_m3 <= 0:
+        raise EauxError("débit et volume doivent être > 0")
+    try:
+        from pyomo.environ import ConcreteModel, value, units
+        from idaes.core import FlowsheetBlock
+        from idaes.core.util.model_statistics import degrees_of_freedom
+        from watertap.property_models.unit_specific.activated_sludge.asm1_properties import (
+            ASM1ParameterBlock)
+        from watertap.property_models.unit_specific.activated_sludge.asm1_reactions import (
+            ASM1ReactionParameterBlock)
+        from watertap.unit_models import AerationTank
+        from watertap.core.solvers import get_solver
+    except ImportError as e:
+        raise EauxError("WaterTAP/Pyomo non installé : uv pip install watertap pyomo") from e
+
+    m = ConcreteModel()
+    m.fs = FlowsheetBlock(dynamic=False)
+    m.fs.properties = ASM1ParameterBlock()
+    m.fs.reactions = ASM1ReactionParameterBlock(property_package=m.fs.properties)
+    m.fs.unit = AerationTank(property_package=m.fs.properties, reaction_package=m.fs.reactions)
+    u = m.fs.unit
+    u.inlet.flow_vol.fix(debit_m3_j * units.m**3 / units.day)
+    u.inlet.temperature.fix((273.15 + temperature_c) * units.K)
+    u.inlet.pressure.fix(1 * units.atm)
+    for comp, c in _CONC_ASM1.items():
+        u.inlet.conc_mass_comp[0, comp].fix(c * units.g / units.m**3)
+    u.inlet.alkalinity.fix(7 * units.mol / units.m**3)
+    u.volume.fix(volume_m3)
+    u.injection.fix(0)
+    u.injection[0, "Liq", "S_O"].fix(o2_injecte_g_m3s / 1000.0)
+    dof = degrees_of_freedom(m)
+    if dof != 0:
+        raise EauxError(f"modèle non entièrement spécifié (DDL={dof})")
+
+    try:
+        solver = get_solver()
+        res = solver.solve(m, tee=False)
+        terme = str(res.solver.termination_condition)
+    except Exception as e:
+        raise EauxError(
+            "résolution impossible : un solveur NLP (IPOPT) est requis "
+            f"(watertap.core.solvers.get_solver) — détail : {e}") from e
+
+    g_m3 = lambda c: round(value(u.outlet.conc_mass_comp[0, c]), 4)
+    return {
+        "modele": "AerationTank ASM1 (WaterTAP)",
+        "debit_m3_j": debit_m3_j,
+        "volume_m3": volume_m3,
+        "dco_soluble_sortie_g_m3": g_m3("S_S"),
+        "nh4_sortie_g_m3": g_m3("S_NH"),
+        "o2_sortie_g_m3": g_m3("S_O"),
+        "biomasse_xbh_sortie_g_m3": g_m3("X_BH"),
+        "solveur": terme,
+    }
+
+
+def clarification(debit_m3_j: float = 18446.0, fraction_soluble: float = 0.993,
+                   fraction_particulaire: float = 0.5192) -> Dict[str, Any]:
+    """
+    Clarificateur ASM1 (WaterTAP) : sépare effluent (surnageant) et
+    underflow (boues). Solveur NLP (IPOPT) requis.
+    """
+    if debit_m3_j <= 0:
+        raise EauxError("débit > 0 requis")
+    if not 0.0 < fraction_soluble < 1.0 or not 0.0 < fraction_particulaire < 1.0:
+        raise EauxError("fractions de partage dans ]0, 1[")
+    try:
+        from pyomo.environ import ConcreteModel, value, units
+        from idaes.core import FlowsheetBlock
+        from idaes.core.util.model_statistics import degrees_of_freedom
+        from idaes.models.unit_models.separator import SplittingType
+        from watertap.property_models.unit_specific.activated_sludge.asm1_properties import (
+            ASM1ParameterBlock)
+        from watertap.unit_models import Clarifier
+        from watertap.core.solvers import get_solver
+    except ImportError as e:
+        raise EauxError("WaterTAP/Pyomo non installé : uv pip install watertap pyomo") from e
+
+    solubles = ["H2O", "S_I", "S_S", "S_O", "S_NO", "S_NH", "S_ND", "S_ALK"]
+    particulaires = ["X_I", "X_S", "X_BH", "X_BA", "X_P", "X_ND"]
+    m = ConcreteModel()
+    m.fs = FlowsheetBlock(dynamic=False)
+    m.fs.properties = ASM1ParameterBlock()
+    m.fs.unit = Clarifier(property_package=m.fs.properties,
+                          outlet_list=["underflow", "effluent"],
+                          split_basis=SplittingType.componentFlow)
+    u = m.fs.unit
+    u.inlet.temperature.fix(298.15 * units.K)
+    u.inlet.pressure.fix(1 * units.atm)
+    u.inlet.flow_vol.fix(debit_m3_j * units.m**3 / units.day)
+    for comp, c in _CONC_ASM1.items():
+        u.inlet.conc_mass_comp[0, comp].fix(c * units.g / units.m**3)
+    u.inlet.conc_mass_comp[0, "X_BA"].fix(1e-3 * units.g / units.m**3)
+    u.inlet.conc_mass_comp[0, "X_P"].fix(1e-3 * units.g / units.m**3)
+    u.inlet.alkalinity[0].fix(7 * units.mol / units.m**3)
+    for comp in solubles:
+        u.split_fraction[0, "effluent", comp].fix(fraction_soluble)
+    for comp in particulaires:
+        u.split_fraction[0, "effluent", comp].fix(fraction_particulaire)
+    dof = degrees_of_freedom(m)
+    if dof != 0:
+        raise EauxError(f"modèle non entièrement spécifié (DDL={dof})")
+
+    try:
+        solver = get_solver()
+        res = solver.solve(m, tee=False)
+        terme = str(res.solver.termination_condition)
+    except Exception as e:
+        raise EauxError(
+            "résolution impossible : un solveur NLP (IPOPT) est requis "
+            f"(watertap.core.solvers.get_solver) — détail : {e}") from e
+
+    g_m3 = lambda port, c: round(value(port.conc_mass_comp[0, c]), 4)
+    return {
+        "modele": "Clarifier ASM1 (WaterTAP)",
+        "debit_m3_j": debit_m3_j,
+        "effluent_dco_soluble_g_m3": g_m3(u.effluent, "S_S"),
+        "effluent_nh4_g_m3": g_m3(u.effluent, "S_NH"),
+        "effluent_mes_g_m3": round(g_m3(u.effluent, "X_I") + g_m3(u.effluent, "X_S")
+                                    + g_m3(u.effluent, "X_BH") + g_m3(u.effluent, "X_BA")
+                                    + g_m3(u.effluent, "X_P"), 4),
+        "underflow_mes_g_m3": round(g_m3(u.underflow, "X_I") + g_m3(u.underflow, "X_S")
+                                     + g_m3(u.underflow, "X_BH") + g_m3(u.underflow, "X_BA")
+                                     + g_m3(u.underflow, "X_P"), 4),
+        "solveur": terme,
+    }
