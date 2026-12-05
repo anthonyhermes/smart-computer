@@ -65,6 +65,12 @@ Aucune IA « boîte noire » comme source de vérité ; aucun outil commercial.
 - SQLite `.hermes/fiches_calcul.db` indexée : `id_site`, `skill_nom`, `horodatage` (WAL, migration auto)
 - Contrat de données figé pour l'UI : Streamlit lira le `tableau`/`bornes` sans logique métier
 
+## Chantier 3 — UI Streamlit lecture seule ✅ squelette livré (PR #43)
+- `hermes_local/ui/app.py` : aucune import de calcul, SQLite en `mode=ro` (URI), registre JSON
+- 3 vues : Audit Site (filtres id_site/point_mesure/confiance, traces_lq, warnings) · Balayages (tableau + bornes + line_chart) · Suivi longitudinal
+- extra `[ui]` (streamlit) + job CI `ui-smoke` (AppTest sans serveur)
+- Streamlit reste une couche de lecture/pilotage : l'orchestration des scénarios reste côté batch (`eaux_balayage`)
+
 ## Règles de non-régression
 
 - Tout nouveau skill entre dans `skills_registry.json` (test de cohérence auto).

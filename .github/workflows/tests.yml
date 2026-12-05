@@ -47,6 +47,19 @@ jobs:
       - name: Run unit tests
         run: python -m pytest tests/ -q
 
+  # Test fumée UI Streamlit (AppTest sans serveur) — extra [ui]
+  ui-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install streamlit + pytest
+        run: pip install pytest streamlit
+      - name: Smoke test UI
+        run: python -m pytest tests/test_ui_smoke.py -q
+
   # Job dédié IPOPT : exécute réellement les modèles WaterTAP (RO/NF/IX/ASM/ADM1)
   pytest-ipopt:
     runs-on: ubuntu-latest
