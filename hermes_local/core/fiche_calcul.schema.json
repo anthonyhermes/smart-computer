@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://hermes.local/schemas/fiche_calcul.schema.json",
+  "title": "fiche_calcul",
+  "description": "Schéma de validation d'une fiche de calcul traçable (hermes_local.core.fiche).",
+  "type": "object",
+  "required": [
+    "id_fiche", "horodatage", "version_code", "version_dependances",
+    "entrees", "hypotheses", "modele", "unites", "resultat", "marges",
+    "confiance", "confiance_definition", "verifications", "avertissement", "warnings"
+  ],
+  "properties": {
+    "id_fiche": {"type": "string", "format": "uuid"},
+    "horodatage": {"type": "string", "format": "date-time"},
+    "version_code": {"type": "string"},
+    "version_dependances": {"type": "object", "additionalProperties": {"type": "string"}},
+    "entrees": {"type": "object"},
+    "hypotheses": {"type": "object"},
+    "modele": {"type": "string"},
+    "base_donnees_thermo": {"type": ["string", "null"]},
+    "references": {"type": "array", "items": {"type": "string"}},
+    "tracabilite_amont": {"type": "array", "items": {"type": "string"}},
+    "unites": {"type": "object"},
+    "resultat": {},
+    "marges": {"type": "object"},
+    "confiance": {"type": "integer", "minimum": 1, "maximum": 4},
+    "confiance_definition": {"type": "string"},
+    "verifications": {"type": "object"},
+    "avertissement": {"type": "string"},
+    "warnings": {"type": "array", "items": {"type": "string"}}
+  }
+}

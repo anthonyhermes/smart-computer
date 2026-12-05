@@ -10,10 +10,69 @@ prescription unique ni une conformité réglementaire.
 Compatibilité : Python 3.12+
 """
 
+import json
 import logging
-from typing import Any, Dict, Optional
+import os
+import subprocess
+import uuid
+from datetime import datetime, timezone
+from typing import Any, Dict, List, Optional
 
 logger = logging.getLogger(__name__)
+
+_SCHEMA_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                            "fiche_calcul.schema.json")
+_SCHEMA: Optional[Dict[str, Any]] = None
+try:
+    with open(_SCHEMA_PATH, encoding="utf-8") as _f:
+        _SCHEMA = json.load(_f)
+except OSError:
+    logger.warning("Schéma fiche_calcul.schema.json introuvable : validation allégée")
+
+
+def valider_fiche(fiche: Dict[str, Any]) -> Dict[str, Any]:
+    """Valide une fiche_calcul contre le schéma (jsonschema si dispo, sinon champs requis)."""
+    try:
+        import jsonschema
+        if _SCHEMA is not None:
+            jsonschema.Draft202012Validator(_SCHEMA).validate(fiche)
+            return fiche
+    except ImportError:
+        pass
+    requis = {"id_fiche", "horodatage", "version_code", "entrees", "hypotheses", "modele",
+              "unites", "resultat", "marges", "confiance", "confiance_definition",
+              "verifications", "avertissement", "warnings"}
+    manquants = requis - set(fiche)
+    if manquants:
+        raise ValueError(f"fiche_calcul incomplète, champs manquants : {sorted(manquants)}")
+    if not 1 <= fiche["confiance"] <= 4:
+        raise ValueError("confiance hors [1,4]")
+    return fiche
+
+
+def _version_code() -> str:
+    """SHA git du commit courant (court), 'inconnu' hors dépôt git."""
+    try:
+        sha = subprocess.run(
+            ["git", "rev-parse", "--short", "HEAD"],
+            capture_output=True, text=True, timeout=5,
+            cwd=__file__.rsplit("/", 2)[0] if "/" in __file__ else None,
+        ).stdout.strip()
+        return sha or "inconnu"
+    except Exception:
+        return "inconnu"
+
+
+def _versions_dependances() -> Dict[str, str]:
+    """Versions des dépendances de calcul utilisées (import différé, optionnel)."""
+    versions: Dict[str, str] = {}
+    for mod in ("chempy", "rdkit", "watertap", "phreeqpy"):
+        try:
+            m = __import__(mod)
+            versions[mod] = getattr(m, "__version__", "présente")
+        except ImportError:
+            pass
+    return versions
 
 AVERTISSEMENT = (
     "Pré-dimensionnement : résultat calculé à partir d'hypothèses d'ingénierie, "
@@ -24,8 +83,10 @@ AVERTISSEMENT = (
 NIVEAUX_CONFIANCE = {
     1: "Calcul stœchiométrique ou bilan de conservation exact (données complètes).",
     2: "Thermodynamique / équilibres aqueux (PHREEQC, formules validées, hypothèses standard).",
-    3: "Dimensionnement préliminaire déterministe (abaques, formules de procédés, hypothèses standard).",
-    4: "Modèle cinétique/physique NON calé sur site — calibration ou jar-test nécessaire avant usage.",
+    3: ("Dimensionnement préliminaire déterministe : abaques, corrélations empiriques, "
+        "formules de procédés, hypothèses de régime permanent (non calé sur site)."),
+    4: ("Modèle physique/cinétique NON calé sur site (WaterTAP ASM1/ASM2d/ADM1, membranes 0D, "
+        "orchestration de filière) — calibration ou jar-test nécessaire avant usage."),
 }
 
 _SUFFIXES_UNITES = (
@@ -33,6 +94,7 @@ _SUFFIXES_UNITES = (
     "_bar", "_pa", "_kw", "_kwh_j", "_eur_j", "_eur_m3", "_mg_min_l", "_mj_cm2",
     "_lmh", "_g_m2_j", "_mmol_l", "_c", "_s", "_min", "_h", "_j", "_pct", "_l",
     "_mol", "_g", "_t_h", "_ha", "_m_h", "_g_m3s", "_mce", "_nm3_h", "_kj_j", "_m_s",
+    "_us_cm", "_mmol_l",
 )
 
 _SANS_UNITE_AUTORISES = {
@@ -46,6 +108,16 @@ _SANS_UNITE_AUTORISES = {
     "c0", "ce", "k", "n", "delta_t", "cycles", "durete_th", "v_hazen", "rendement",
     "ph", "dose_uv_mj", "dco_tot", "dbo5", "mes", "ntk", "ptot", "dco_entree",
     "dco_limite", "fraction_soluble", "fraction_particulaire",
+    # futurs skills (métrologie, conformité, nutriments, restitution) :
+    "fiche_json", "ratio_cible", "n_echantillons", "n_non_conformes",
+    "ca_mg_l", "mg_mg_l", "na_mg_l", "k_mg_l", "hco3_mg_l", "so4_mg_l", "cl_mg_l",
+    "no3_mg_l", "conduc_mes_us_cm", "conduc_theo_us_cm",
+    # phase 2 (exploitation) :
+    "ouvrage", "pente", "ks", "ph_cible", "ph_in", "dco_methanol_g_g",
+    "dose_fe_mg_mg", "prix_reactif_eur_kg", "skill_id", "param", "valeur",
+    "use_phreeqc", "ksp", "espece", "traitement",
+    # phase 3 (domaines d'extension) :
+    "id_fiche", "rugosite", "nb_coudes", "filieres", "format_sortie", "modele_alt",
 }
 
 
@@ -60,21 +132,35 @@ def fiche_calcul(entrees: Dict[str, Any], modele: str, resultat: Any, confiance:
                  hypotheses: Optional[Dict[str, Any]] = None,
                  unites: Optional[Dict[str, str]] = None,
                  marges: Optional[Dict[str, Any]] = None,
-                 avertissement: str = AVERTISSEMENT) -> Dict[str, Any]:
-    """Enveloppe normalisée d'un résultat de calcul."""
+                 avertissement: str = AVERTISSEMENT,
+                 references: Optional[List[str]] = None,
+                 tracabilite_amont: Optional[List[str]] = None,
+                 base_donnees_thermo: Optional[str] = None,
+                 verifications: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    """Enveloppe normalisée d'un résultat de calcul (auditable et rejouable)."""
     if confiance not in NIVEAUX_CONFIANCE:
         raise ValueError(f"niveau de confiance inconnu : {confiance} (attendu 1-4)")
-    return {
+    fiche = {
+        "id_fiche": str(uuid.uuid4()),
+        "horodatage": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "version_code": _version_code(),
+        "version_dependances": _versions_dependances(),
         "entrees": entrees,
         "hypotheses": hypotheses or {},
         "modele": modele,
+        "base_donnees_thermo": base_donnees_thermo,
+        "references": references or [],
+        "tracabilite_amont": tracabilite_amont or [],
         "unites": unites or {},
         "resultat": resultat,
         "marges": marges or {},
         "confiance": confiance,
         "confiance_definition": NIVEAUX_CONFIANCE[confiance],
+        "verifications": verifications or {},
         "avertissement": avertissement,
+        "warnings": [avertissement] if avertissement else [],
     }
+    return valider_fiche(fiche)
 
 
 def desarmorcer(res: Any) -> Any:

@@ -9,6 +9,9 @@ from pathlib import Path
 
 import pytest
 
+POSIX_ONLY = pytest.mark.skipif(sys.platform == "win32",
+                                reason="chmod 0700/0600 non applicable sur Windows/NTFS")
+
 ROOT = Path(__file__).resolve().parent.parent
 
 
@@ -20,7 +23,8 @@ def _run_cli(*args, tmp_path):
     env.pop("MISTRAL_API_KEY", None)
     return subprocess.run(
         [sys.executable, str(ROOT / "cli.py"), *args],
-        capture_output=True, text=True, cwd=ROOT, env=env, timeout=120
+        capture_output=True, text=True, encoding="utf-8", errors="replace",
+        cwd=ROOT, env=env, timeout=120
     )
 
 
@@ -71,6 +75,7 @@ def test_grep_enc_trouve_sans_ecrire_de_clair(tmp_path):
     assert not analyse.exists()  # aucun clair recréé
 
 
+@POSIX_ONLY
 def test_decrypt_dir_puis_encrypt_dir_roundtrip(tmp_path):
     import stat
     prive = tmp_path / "base" / "espace_prive" / "banque"
@@ -111,6 +116,7 @@ def test_decrypt_dir_puis_encrypt_dir_roundtrip(tmp_path):
     assert (tmp_path / "work2" / "releve.txt").read_text(encoding="utf-8") == "IBAN FR76 solde 1234"
 
 
+@POSIX_ONLY
 def test_decrypt_dir_sortie_permissions_0700(tmp_path):
     """Red team : le répertoire de travail --sortie doit être 0700 (noms de fichiers non listables)."""
     prive = tmp_path / "base" / "espace_prive" / "medical"

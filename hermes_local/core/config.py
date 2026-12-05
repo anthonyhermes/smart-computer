@@ -511,3 +511,42 @@ def print_config():
 if __name__ == "__main__":
     print("Configuration actuelle :")
     print_config()
+
+
+# ----------------------------------------------------------------
+# Config runtime des skills (précédence : CLI > env > fichier > défauts)
+# ----------------------------------------------------------------
+import tomllib
+
+_RUNTIME_DEFAUTS: Dict[str, Any] = {
+    "strict": False,          # --strict : échouer si confiance < confiance_min
+    "confiance_min": 1,
+    "sortie_fiche": False,    # sauvegarder chaque fiche_calcul en JSON
+    "dossier_fiches": ".hermes/fiches",
+}
+
+
+def get_runtime_config(cli_overrides: Dict[str, Any] = None) -> Dict[str, Any]:
+    """Config runtime fusionnée : défauts < config.toml > HERMES_* > CLI."""
+    cfg = dict(_RUNTIME_DEFAUTS)
+    chemin = os.environ.get("HERMES_CONFIG", "config.toml")
+    if os.path.exists(chemin):
+        try:
+            with open(chemin, "rb") as f:
+                cfg.update(tomllib.load(f))
+        except Exception:
+            pass
+    for cle in _RUNTIME_DEFAUTS:
+        env = os.environ.get(f"HERMES_{cle.upper()}")
+        if env is not None:
+            if cle == "confiance_min":
+                try:
+                    cfg[cle] = int(env)
+                except ValueError:
+                    pass
+            else:
+                cfg[cle] = env.strip().lower() in ("1", "true", "oui", "yes")
+    for cle, val in (cli_overrides or {}).items():
+        if val is not None:
+            cfg[cle] = val
+    return cfg

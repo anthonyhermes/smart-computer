@@ -26,6 +26,7 @@ class Skill:
     write: bool = False
     handler: Optional[Callable[..., Any]] = None
     confiance: int = 0  # 0 = pas de fiche_calcul ; 1-4 = niveau (voir core.fiche)
+    confiance_fn: Optional[Callable[[Dict[str, Any]], int]] = None  # confiance dynamique selon params
     alias: Dict[str, str] = field(default_factory=dict)  # ancien nom -> nouveau nom (déprécié)
 
     def to_dict(self) -> Dict[str, Any]:
@@ -355,6 +356,161 @@ def _skill_eaux_filiere(debit_m3_j: float = 1000.0, dco_entree: float = 450.0,
                    fraction_recyclage_pct=recyclage_pct)
 
 
+def _skill_eaux_coherence_analyse(**kw) -> Dict[str, Any]:
+    from hermes_local.espaces.eaux_metier import coherence_analyse
+    return coherence_analyse(**kw)
+
+
+def _skill_eaux_conforme(**kw) -> Dict[str, Any]:
+    from hermes_local.espaces.eaux_metier import conformite_rejet
+    return conformite_rejet(**kw)
+
+
+def _skill_eaux_nutriments(**kw) -> Dict[str, Any]:
+    from hermes_local.espaces.eaux_metier import nutriments
+    return nutriments(**kw)
+
+
+def _skill_eaux_note_calcul(fiche_json: str = "") -> Dict[str, Any]:
+    from hermes_local.espaces.eaux_metier import note_calcul
+    return note_calcul(fiche_json)
+
+
+def _skill_eaux_debitmetrie(**kw) -> Dict[str, Any]:
+    from hermes_local.espaces.eaux_exploitation import debitmetrie
+    return debitmetrie(**kw)
+
+
+def _skill_eaux_nitrification(**kw) -> Dict[str, Any]:
+    from hermes_local.espaces.eaux_exploitation import nitrification
+    return nitrification(**kw)
+
+
+def _skill_eaux_denitrification(**kw) -> Dict[str, Any]:
+    from hermes_local.espaces.eaux_exploitation import denitrification
+    return denitrification(**kw)
+
+
+def _skill_eaux_sulfures(**kw) -> Dict[str, Any]:
+    from hermes_local.espaces.eaux_exploitation import sulfures
+    return sulfures(**kw)
+
+
+def _skill_eaux_stripping(**kw) -> Dict[str, Any]:
+    from hermes_local.espaces.eaux_exploitation import stripping
+    return stripping(**kw)
+
+
+def _skill_eaux_jar_test(**kw) -> Dict[str, Any]:
+    from hermes_local.espaces.eaux_exploitation import jar_test
+    return jar_test(**kw)
+
+
+def _skill_eaux_sensibilite(**kw) -> Dict[str, Any]:
+    from hermes_local.espaces.eaux_exploitation import sensibilite
+    return sensibilite(**kw)
+
+
+def _skill_eaux_reconciliation(**kw) -> Dict[str, Any]:
+    from hermes_local.espaces.eaux_exploitation import reconciliation
+    return reconciliation(**kw)
+
+
+def _skill_eaux_consignes_automate(**kw) -> Dict[str, Any]:
+    from hermes_local.espaces.eaux_exploitation import consignes_automate
+    return consignes_automate(**kw)
+
+
+def _skill_eaux_neutralisation(**kw) -> Dict[str, Any]:
+    from hermes_local.espaces.eaux_exploitation import neutralisation
+    if "use_phreeqc" in kw:
+        kw["use_phreeqc"] = str(kw["use_phreeqc"]).strip().lower() in ("1", "true", "oui", "yes")
+    return neutralisation(**kw)
+
+
+def _skill_eaux_precipitation(**kw) -> Dict[str, Any]:
+    from hermes_local.espaces.eaux_exploitation import precipitation_metaux
+    return precipitation_metaux(**kw)
+
+
+def _skill_eaux_speciation(**kw) -> Dict[str, Any]:
+    from hermes_local.espaces.eaux_exploitation import speciation
+    return speciation(**kw)
+
+
+def _skill_eaux_dynamique(**kw) -> Dict[str, Any]:
+    from hermes_local.espaces.eaux_phase3 import dynamique
+    return dynamique(**kw)
+
+
+def _skill_eaux_colmatage(**kw) -> Dict[str, Any]:
+    from hermes_local.espaces.eaux_phase3 import colmatage
+    return colmatage(**kw)
+
+
+def _skill_eaux_incertitude(**kw) -> Dict[str, Any]:
+    from hermes_local.espaces.eaux_phase3 import incertitude
+    return incertitude(**kw)
+
+
+def _skill_eaux_pinch(**kw) -> Dict[str, Any]:
+    from hermes_local.espaces.eaux_phase3 import pinch
+    return pinch(**kw)
+
+
+def _skill_eaux_acv(**kw) -> Dict[str, Any]:
+    from hermes_local.espaces.eaux_phase3 import acv
+    return acv(**kw)
+
+
+def _skill_eaux_archiver(**kw) -> Dict[str, Any]:
+    from hermes_local.espaces.eaux_phase3 import archiver_fiche
+    return archiver_fiche(**kw)
+
+
+def _skill_eaux_rejouer(**kw) -> Dict[str, Any]:
+    from hermes_local.espaces.eaux_phase3 import rejouer_fiche
+    return rejouer_fiche(**kw)
+
+
+def _skill_eaux_concevoir(**kw) -> Dict[str, Any]:
+    from hermes_local.espaces.eaux_phase3 import concevoir
+    return concevoir(**kw)
+
+
+def _skill_eaux_reseau_simple(**kw) -> Dict[str, Any]:
+    from hermes_local.espaces.eaux_phase3 import reseau_simple
+    return reseau_simple(**kw)
+
+
+def _skill_eaux_report(fiche_json: str = "", format_sortie: str = "html") -> Dict[str, Any]:
+    from hermes_local.espaces.eaux_report import rapport_html, rapport_pdf, ReportError
+    if format_sortie == "pdf":
+        return rapport_pdf(fiche_json)
+    return rapport_html(fiche_json)
+
+
+def _skill_eaux_crosscheck(skill_id: str = "eaux_aeration", modele_alt: str = "qsdsan") -> Dict[str, Any]:
+    from hermes_local.espaces.skills import run_skill
+    base = run_skill(skill_id, {})
+    if modele_alt == "qsdsan":
+        try:
+            import qsdsan  # noqa: F401
+        except ImportError as e:
+            raise SkillsError(
+                "qsdsan non installé : pip install qsdsan (fallback pur Python, sans IPOPT)") from e
+        return {"skill": skill_id, "watertap": base["result"].get("resultat", base["result"]),
+                "alternatif": "qsdsan disponible — comparaison à implémenter par cas"}
+    if modele_alt == "asm2dbsm2":
+        try:
+            import asm2dbsm2  # noqa: F401
+        except ImportError as e:
+            raise SkillsError("asm2dbsm2 non installé : pip install asm2dbsm2") from e
+        return {"skill": skill_id, "watertap": base["result"].get("resultat", base["result"]),
+                "alternatif": "asm2dbsm2 disponible — comparaison à implémenter par cas"}
+    raise SkillsError(f"moteur alternatif inconnu : {modele_alt} (qsdsan|asm2dbsm2)")
+
+
 BUILTIN_SKILLS: Dict[str, Skill] = {
     s.nom: s for s in [
         Skill("kb_ask", "Pose une question à la base de connaissances (RAG local)",
@@ -460,7 +616,7 @@ BUILTIN_SKILLS: Dict[str, Skill] = {
         Skill("eaux_dtg", "Régime dynamique : bassin tampon anti-pointe + stress-test DTG multi-scénarios",
               {"debit_moyen_m3_j": "float", "debit_pointe_m3_j": "float", "duree_pointe_h": "float",
                "limite_mg_l": "float"}, False, _skill_eaux_dtg),
-        Skill("eaux_phreeqc", "Équilibre aqueux réel par PHREEQC embarqué : pH, pe, LSI, RSI, tendance",
+        Skill("eaux_phreeqc", "Équilibre aqueux réel par moteur PHREEQC (via phreeqpython, base phreeqc.dat) : pH, pe, LSI, RSI, tendance",
               {"ph": "float", "temperature_c": "float", "calcium_mg_l": "float", "tac_mg_l": "float"},
               False, _skill_eaux_phreeqc),
         Skill("eaux_aeration_asm2d", "Bassin d'aération ASM2d (WaterTAP) : Bio-P (PO4), NH4, NO3, PAO",
@@ -472,6 +628,98 @@ BUILTIN_SKILLS: Dict[str, Skill] = {
         Skill("eaux_filiere", "Orchestrateur de filière : passes itératives avec recyclage en tête, OPEX agrégé",
               {"debit_m3_j": "float", "dco_entree": "float", "dco_limite": "float", "recyclage_pct": "float"},
               False, _skill_eaux_filiere),
+        Skill("eaux_coherence_analyse", "Audit physico-chimique d'un bulletin d'analyse (balance ionique, ratios DCO/DBO5/NTK/P, conductivité)",
+              {"ca_mg_l": "float", "mg_mg_l": "float", "na_mg_l": "float", "k_mg_l": "float",
+               "hco3_mg_l": "float", "so4_mg_l": "float", "cl_mg_l": "float", "no3_mg_l": "float",
+               "dco_mg_l": "float", "dbo5_mg_l": "float", "ntk_mg_l": "float", "n_nh4_mg_l": "float",
+               "ptot_mg_l": "float", "po4_mg_l": "float", "conduc_mes_us_cm": "float"},
+              False, _skill_eaux_coherence_analyse),
+        Skill("eaux_conforme", "Évaluation réglementaire d'un rejet : concentrations vs limites + rendements épuratoires + flux rejetés",
+              {"debit_m3_j": "float", "dco_in_mg_l": "float", "dco_out_mg_l": "float",
+               "dbo5_in_mg_l": "float", "dbo5_out_mg_l": "float", "mes_in_mg_l": "float",
+               "mes_out_mg_l": "float", "limite_dco_mg_l": "float", "limite_dbo5_mg_l": "float",
+               "limite_mes_mg_l": "float", "rendement_min_pct": "float"},
+              False, _skill_eaux_conforme),
+        Skill("eaux_nutriments", "Besoins C/N/P selon ratio cible (ex 100:5:1) : déficits en kg/j à supplémenter",
+              {"debit_m3_j": "float", "dbo5_kg_j": "float", "ntk_in_mg_l": "float",
+               "ptot_in_mg_l": "float", "ratio_cible": "str"},
+              False, _skill_eaux_nutriments),
+        Skill("eaux_note_calcul", "Génère une note de calcul Markdown à partir d'une fiche_calcul JSON",
+              {"fiche_json": "str"}, False, _skill_eaux_note_calcul),
+        Skill("eaux_debitmetrie", "Loi hauteur-débit (déversoir rect/Thomson/Parshall) ou Manning-Strickler en conduite",
+              {"ouvrage": "str", "h_m": "float", "b_m": "float", "q_m3_h": "float",
+               "ks": "float", "section_m2": "float", "rayon_hyd_m": "float", "pente": "float"},
+              False, _skill_eaux_debitmetrie),
+        Skill("eaux_nitrification", "Besoins O2 (4,57 g/g N) et alcalinité (7,14 g/g N) pour la nitrification",
+              {"debit_m3_j": "float", "n_nh4_in_mg_l": "float", "n_nh4_out_mg_l": "float"},
+              False, _skill_eaux_nitrification),
+        Skill("eaux_denitrification", "Besoin en carbone externe (méthanol) pour la dénitrification",
+              {"debit_m3_j": "float", "no3_in_mg_l": "float", "no3_out_mg_l": "float",
+               "dco_methanol_g_g": "float"},
+              False, _skill_eaux_denitrification),
+        Skill("eaux_sulfures", "Spéciation H2S/HS- selon pH + dose selon filière (fer/aeration/peroxyde/nitrate)",
+              {"ph": "float", "s_total_mg_l": "float", "temperature_c": "float",
+               "dose_fe_mg_mg": "float", "traitement": "str", "debit_m3_j": "float",
+               "titre_peroxyde_pct": "float", "titre_nitrate_pct": "float"},
+              False, _skill_eaux_sulfures),
+        Skill("eaux_stripping", "Tour de strippage air : NTU = ln(Cin/Cout), hauteur = HTU × NTU",
+              {"debit_eau_m3_h": "float", "debit_air_nm3_h": "float", "c_in_mg_l": "float",
+               "c_out_mg_l": "float", "htu_m": "float"},
+              False, _skill_eaux_stripping),
+        Skill("eaux_jar_test", "Dépouillement jar-test : optimum abattement/coût (€/m³)",
+              {"doses_mg_l": "str", "abattements_pct": "str", "prix_reactif_eur_kg": "float",
+               "debit_m3_j": "float"},
+              False, _skill_eaux_jar_test),
+        Skill("eaux_sensibilite", "Perturbation ±delta_pct d'un paramètre d'un skill : écart relatif du résultat",
+              {"skill_id": "str", "param": "str", "valeur": "float", "delta_pct": "float"},
+              False, _skill_eaux_sensibilite),
+        Skill("eaux_reconciliation", "Fermeture de bilan mesure vs calcul (Q, DCO) + facteurs correctifs",
+              {"q_mes_m3_j": "float", "q_calc_m3_j": "float", "dco_mes_mg_l": "float",
+               "dco_calc_mg_l": "float", "tol_pct": "float"},
+              False, _skill_eaux_reconciliation),
+        Skill("eaux_consignes_automate", "Extrait d'une fiche les seuils/consignes exportables vers la supervision",
+              {"fiche_json": "str"}, False, _skill_eaux_consignes_automate),
+        Skill("eaux_neutralisation", "Dose acide/base pour atteindre un pH cible (fallback stœchio pur, ou titrage PHREEQC)",
+              {"debit_m3_j": "float", "ph_in": "float", "ph_cible": "float",
+               "alcalinite_mg_l": "float", "reactif": "str", "use_phreeqc": "str"},
+              False, _skill_eaux_neutralisation),
+        Skill("eaux_precipitation", "Précipitation d'un métal lourd : SI hydroxyde via PHREEQC, ou Ksp fourni",
+              {"ph": "float", "metal": "str", "conc_mg_l": "float", "ksp": "float", "debit_m3_j": "float"},
+              False, _skill_eaux_precipitation),
+        Skill("eaux_speciation", "Spéciation d'une espèce selon le pH via PHREEQC (phreeqpython requis)",
+              {"ph": "float", "espece": "str", "conc_tot_mg_l": "float", "temperature_c": "float"},
+              False, _skill_eaux_speciation),
+        Skill("eaux_dynamique", "Bassin CSTR 1er ordre en transitoire (Euler explicite) : courbe S(t)",
+              {"volume_m3": "float", "debit_m3_j": "float", "s_in_mg_l": "float", "k_j": "float",
+               "s0_mg_l": "float", "horizon_h": "float", "pas_min": "float"},
+              False, _skill_eaux_dynamique),
+        Skill("eaux_colmatage", "Lois de Hermia (complet/standard/intermédiaire/gâteau) : fit linéaire + R²",
+              {"temps_min": "str", "flux_lmh": "str", "modele": "str"},
+              False, _skill_eaux_colmatage),
+        Skill("eaux_incertitude", "Enveloppe ±delta_pct sur un paramètre d'un skill (incertitude locale)",
+              {"skill_id": "str", "param": "str", "valeur": "float", "delta_pct": "float"},
+              False, _skill_eaux_incertitude),
+        Skill("eaux_pinch", "Water pinch simplifié : cascade de réutilisation entre procédés",
+              {"demandes_m3_j": "str", "concentrations_mg_l": "str", "limite_reuse_mg_l": "float"},
+              False, _skill_eaux_pinch),
+        Skill("eaux_acv", "ACV screening d'une filière depuis sa fiche (facteurs internes kg CO2e)",
+              {"fiche_json": "str"}, False, _skill_eaux_acv),
+        Skill("eaux_archiver", "Archive une fiche_calcul dans la base SQLite locale",
+              {"fiche_json": "str"}, True, _skill_eaux_archiver),
+        Skill("eaux_rejouer", "Relit une fiche archivée par son id_fiche (audit/rejeu)",
+              {"id_fiche": "str"}, False, _skill_eaux_rejouer),
+        Skill("eaux_concevoir", "Énumération + ranking de filières pour un effluent (abattement DCO requis)",
+              {"dco_entree_mg_l": "float", "dco_limite_mg_l": "float", "debit_m3_j": "float",
+               "filieres": "str"},
+              False, _skill_eaux_concevoir),
+        Skill("eaux_reseau_simple", "Perte de charge d'une conduite (Darcy + singulières) — WNTR prévu pour les réseaux",
+              {"longueur_m": "float", "diametre_m": "float", "debit_m3_h": "float",
+               "rugosite": "float", "nb_coudes": "float"},
+              False, _skill_eaux_reseau_simple),
+        Skill("eaux_report", "Rapport HTML autonome depuis une fiche_calcul JSON (PDF si weasyprint)",
+              {"fiche_json": "str", "format_sortie": "str"}, False, _skill_eaux_report),
+        Skill("eaux_crosscheck", "Validation croisée d'un skill WaterTAP avec qsdsan/asm2dbsm2 (import différé)",
+              {"skill_id": "str", "modele_alt": "str"}, False, _skill_eaux_crosscheck),
     ]
 }
 
@@ -479,22 +727,53 @@ BUILTIN_SKILLS: Dict[str, Skill] = {
 CONFIANCE_PAR_SKILL: Dict[str, int] = {
     # 1 — stœchiométrie / bilans fermés exacts
     "chimie_masse": 1, "chimie_equilibrer": 1, "chimie_limitant": 1, "chimie_smiles": 1,
-    "eaux_bilan": 1, "eaux_dose": 1, "eaux_depassement": 1,
+    "eaux_bilan": 1, "eaux_depassement": 1, "eaux_coherence_analyse": 1,
+    "eaux_conforme": 1, "eaux_nutriments": 1, "eaux_nitrification": 1,
+    "eaux_denitrification": 1, "eaux_reconciliation": 1, "eaux_debitmetrie": 1,
+    # 2 — thermodynamique / équilibres aqueux (PHREEQC ou constantes validées)
+    "eaux_sulfures": 2, "eaux_neutralisation": 2, "eaux_precipitation": 2, "eaux_speciation": 2,
+    "eaux_dose": 2,  # défaut prudent ; affiné par réactif via confiance_fn (1 = stœchio pure)
     # 2 — thermodynamique / équilibres aqueux
     "eaux_phreeqc": 2, "eaux_equilibres": 2, "eaux_boues": 2,
-    # 3 — dimensionnement préliminaire déterministe / abaques
+    # 3 — dimensionnement préliminaire déterministe / abaques / corrélations
     "eaux_comparer": 3, "eaux_decanteur": 3, "eaux_daf": 3, "eaux_floculation": 3,
     "eaux_pompage": 3, "eaux_membrane_uf": 3, "eaux_desinfection": 3, "eaux_oxygene_opex": 3,
     "eaux_zld": 3, "eaux_bio_avance": 3, "eaux_gac": 3, "eaux_coagulation": 3,
     "eaux_tour": 3, "eaux_chaudiere": 3, "eaux_dtg": 3, "eaux_fractionnement": 3,
-    "eaux_osmose": 3, "eaux_nanofiltration": 3, "eaux_echange_ions": 3,
-    # 4 — modèles cinétiques/physiques non calés sur site
+    "eaux_stripping": 3, "eaux_jar_test": 3, "eaux_sensibilite": 3, "eaux_consignes_automate": 3,
+    "eaux_dynamique": 3, "eaux_colmatage": 3, "eaux_incertitude": 3, "eaux_pinch": 3,
+    "eaux_acv": 3, "eaux_reseau_simple": 3, "eaux_report": 3, "eaux_crosscheck": 4,
+    # 4 — modèles physiques/cinétiques non calés sur site (WaterTAP, orchestration)
+    "eaux_osmose": 4, "eaux_nanofiltration": 4, "eaux_echange_ions": 4,
     "eaux_aeration": 4, "eaux_aeration_asm2d": 4, "eaux_digestion": 4, "eaux_filiere": 4,
+    "eaux_clarification": 4, "eaux_concevoir": 4,
 }
+
+# Confiance de eaux_dose selon le réactif : 1 = stœchiométrie pure (base/acide pur),
+# 2 = réactif à basicité/teneur variable (coagulants). Défaut : 2 (prudent).
+CONFIANCE_DOSE_PAR_REACTIF: Dict[str, int] = {
+    "naoh": 1, "ca(oh)2": 1, "h2so4": 1, "hcl": 1, "nahco3": 1, "caso4": 1,
+    "na2co3": 1, "caco3": 1, "mgo": 1, "mg(oh)2": 1, "h3po4": 1,
+}
+
+
+def _confiance_dose(params: Dict[str, Any]) -> int:
+    reactif = str(params.get("reactif", "")).strip().lower().replace(" ", "")
+    return CONFIANCE_DOSE_PAR_REACTIF.get(reactif, 2)
+
+
+def _confiance_filiere(params: Dict[str, Any]) -> int:
+    # Maillon faible : la filière enchaîne des modèles non calés sur site (niveau 4).
+    return max(CONFIANCE_PAR_SKILL.get(n, 4) for n in (
+        "eaux_aeration", "eaux_clarification", "eaux_fractionnement", "eaux_depassement"))
+
 
 for _nom, _niveau in CONFIANCE_PAR_SKILL.items():
     if _nom in BUILTIN_SKILLS:
         BUILTIN_SKILLS[_nom].confiance = _niveau
+
+BUILTIN_SKILLS["eaux_dose"].confiance_fn = _confiance_dose
+BUILTIN_SKILLS["eaux_filiere"].confiance_fn = _confiance_filiere
 
 ALIAS_PAR_SKILL: Dict[str, Dict[str, str]] = {
     "eaux_boues": {"mes_in": "mes_in_g_m3", "mes_out": "mes_out_g_m3",
@@ -562,10 +841,14 @@ def run_skill(nom: str, params: Optional[Dict[str, Any]] = None,
     except Exception as e:
         logger.error("Skill %s en échec : %s", nom, e)
         raise SkillsError(f"Échec du skill '{nom}' : {e}") from e
-    if skill.confiance > 0:
+    confiance = skill.confiance_fn(params) if skill.confiance_fn else skill.confiance
+    if confiance > 0:
         hypotheses = {"parametres_par_defaut": "voir schéma du skill"}
         if deprecies:
             hypotheses["alias_deprecies"] = deprecies
+        if skill.confiance_fn:
+            hypotheses["confiance_dynamique"] = (
+                "niveau calculé selon les paramètres (réactif / maillon faible de la filière)")
         result = fiche_calcul(entrees=params, modele=skill.description, resultat=result,
-                              confiance=skill.confiance, hypotheses=hypotheses)
+                              confiance=confiance, hypotheses=hypotheses)
     return {"skill": nom, "ok": True, "result": result}
