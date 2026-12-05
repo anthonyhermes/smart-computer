@@ -266,7 +266,8 @@
         "convention_lq": "str",
         "lqs_par_parametre": "str",
         "id_site": "str",
-        "point_mesure": "str"
+        "point_mesure": "str",
+        "debit_m3_j": "float"
       },
       "write": false
     },
@@ -893,7 +894,8 @@
         "tol_pct": "float",
         "lq_mg_l": "float",
         "convention_lq": "str",
-        "id_site": "str"
+        "id_site": "str",
+        "point_mesure": "str"
       },
       "write": false
     },
