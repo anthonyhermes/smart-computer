@@ -77,6 +77,12 @@ Aucune IA « boîte noire » comme source de vérité ; aucun outil commercial.
 - Chaînage auto : coherence_analyse par (id_site, point_mesure, date) + reconciliation si couple amont/rejet ; idempotence SHA-256 par campagne
 - Fixture `tests/fixtures/sandre_step_vallee_01.csv` + test d'intégration bout en bout
 
+## Banc d'essai LLM (partie déterministe) ✅ livré (PR #47)
+- Scénario 1 (audit) : pré-filtrage audit actif, `eaux_ingerer_labo` exposé, écart +7,03 % et traces < LQ restitués, `tracabilite_amont` = 4 fiches enfants
+- Scénario 2 (pivot tour 2) : `eaux_selectionner_domaine(cas_usage=exploitation)` expose `eaux_nitrification` ; 3,8 mg N/L passé tel quel (pas de re-division par 1,2878)
+- Scénario 3 (strict `confiance_min=2`) : skills niveau 4 (`eaux_aeration_asm2d`, `eaux_filiere`) exclus du payload tools
+- Note : la génération de texte (choix du modèle local) reste hors sandbox ; seul le routage déterministe est testé ici
+
 ## Règles de non-régression
 
 - Tout nouveau skill entre dans `skills_registry.json` (test de cohérence auto).
