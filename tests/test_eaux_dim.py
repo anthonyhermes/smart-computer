@@ -145,8 +145,52 @@ def test_phreeqc_embarque():
     res = equilibre_phreeqc(ph=7.5, temperature_c=20.0, calcium_mg_l=100.0, tac_mg_l_caco3=200.0)
     assert res["moteur"].startswith("PHREEQC")
     assert res["ph"] == pytest.approx(7.5, abs=0.01)
-    assert res["lsi"] == pytest.approx(res["ph"] - (res["ph"] - res["lsi"]))  # cohérent
     assert -2.0 < res["lsi"] < 2.0
     assert res["tendance"] in ("entartrante", "corrosive", "équilibrée")
     with pytest.raises(EauxError):
         equilibre_phreeqc(ph=0.0)
+
+
+def test_lsi_formule_corrigee_coherent_avec_phreeqc():
+    """Audit : à pH 7,5 / 20 °C / Ca 100 / TAC 200 / TDS 400, LSI doit être
+    positif comme PHREEQC (+0,366), pas négatif (-1,82 avec l'ancienne formule)."""
+    res = lsi_rsi(7.5, 20.0, 100.0, 200.0, 400.0)
+    assert res["lsi"] > 0, f"LSI incohérent avec PHREEQC : {res['lsi']}"
+    assert res["lsi"] == pytest.approx(0.157, abs=0.05)
+    assert res["tendance"] in ("équilibrée", "entartrante")
+
+
+def test_phreeqc_auto_balance_ions():
+    pytest.importorskip("phreeqpython")
+    from hermes_local.espaces.eaux_dim import equilibre_phreeqc
+    res = equilibre_phreeqc(ph=7.5, calcium_mg_l=100.0, tac_mg_l_caco3=200.0,
+                            chlorure_mg_l=0.0, auto_balance_ions=True)
+    assert res["auto_equilibrage"] is True
+    assert abs(res["balance_ionique_meq_l"]) > 0.05  # écart avant correction
+
+
+def test_fractionnement_conservation_masse():
+    from hermes_local.espaces.eaux_dim import fractionnement_dco
+    res = fractionnement_dco(450.0, 200.0, 300.0, 40.0, 8.0)
+    v = res["vecteur_asm2d"]
+    assert res["conservation_ok"] is True
+    assert sum(v.values()) == pytest.approx(res["somme_dco_g_m3"], abs=0.01)
+    assert res["somme_dco_g_m3"] <= 450.0
+    with pytest.raises(EauxError):
+        fractionnement_dco(0.0)
+
+
+def test_filiere_convergence():
+    from hermes_local.espaces.eaux_dim import filiere
+    res = filiere(1000.0, 450.0, dco_limite_g_m3=90.0)
+    assert 1 <= res["passes_effectuees"] <= 3
+    assert res["charge_finale_kg_j"] > 0
+    assert res["opex_eur_m3"] > 0
+    assert len(res["historique"]) == res["passes_effectuees"]
+
+
+def test_skills_orchestration_enregistres():
+    from hermes_local.espaces.skills import BUILTIN_SKILLS
+    for nom in ("eaux_fractionnement", "eaux_filiere"):
+        assert nom in BUILTIN_SKILLS
+        assert BUILTIN_SKILLS[nom].write is False

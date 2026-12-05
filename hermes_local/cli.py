@@ -3401,7 +3401,7 @@ def build_parser() -> argparse.ArgumentParser:
         "lsi_rsi", "solubilite_metal", "ratio_fe_p", "membrane_uf", "permeabilite",
         "ct_desinfection", "breakpoint_chlore", "dose_uv", "sor_depuis_aor", "opex_m3",
         "bpe_elevation", "bilan_evaporation", "mbbr", "filtres_plantes", "sbr",
-        "bassin_tampon", "stress_dtg", "equilibre_phreeqc"])
+        "bassin_tampon", "stress_dtg", "equilibre_phreeqc", "fractionnement_dco", "filiere"])
     ea_dim.add_argument("--params", default="", help="k=v,k2=v2 (valeurs numériques)")
     ea_dim.add_argument("--json", action="store_true")
     ea_dim.set_defaults(func=cmd_eaux_dim)

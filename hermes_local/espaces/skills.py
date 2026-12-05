@@ -338,6 +338,19 @@ def _skill_eaux_asm2d(debit_m3_j: float = 20648.0, volume_m3: float = 1000.0,
                                  o2_injecte_g_m3s=o2_injecte_g_m3s, temperature_c=temperature_c)
 
 
+def _skill_eaux_fractionnement(dco_tot: float = 450.0, dbo5: float = 200.0, mes: float = 300.0,
+                               ntk: float = 40.0, ptot: float = 8.0) -> Dict[str, Any]:
+    from hermes_local.espaces.eaux_dim import fractionnement_dco
+    return fractionnement_dco(dco_tot, dbo5, mes, ntk, ptot)
+
+
+def _skill_eaux_filiere(debit_m3_j: float = 1000.0, dco_entree: float = 450.0,
+                        dco_limite: float = 90.0, recyclage_pct: float = 5.0) -> Dict[str, Any]:
+    from hermes_local.espaces.eaux_dim import filiere
+    return filiere(debit_m3_j, dco_entree, dco_limite_g_m3=dco_limite,
+                   fraction_recyclage_pct=recyclage_pct)
+
+
 BUILTIN_SKILLS: Dict[str, Skill] = {
     s.nom: s for s in [
         Skill("kb_ask", "Pose une question à la base de connaissances (RAG local)",
@@ -449,6 +462,12 @@ BUILTIN_SKILLS: Dict[str, Skill] = {
         Skill("eaux_aeration_asm2d", "Bassin d'aération ASM2d (WaterTAP) : Bio-P (PO4), NH4, NO3, PAO",
               {"debit_m3_j": "float", "volume_m3": "float", "o2_injecte_g_m3s": "float",
                "temperature_c": "float"}, False, _skill_eaux_asm2d),
+        Skill("eaux_fractionnement", "Fractionne DCO/DBO5/MES/NTK/P en vecteur d'état ASM2d (ATV/STOWA, conservation de masse)",
+              {"dco_tot": "float", "dbo5": "float", "mes": "float", "ntk": "float", "ptot": "float"},
+              False, _skill_eaux_fractionnement),
+        Skill("eaux_filiere", "Orchestrateur de filière : passes itératives avec recyclage en tête, OPEX agrégé",
+              {"debit_m3_j": "float", "dco_entree": "float", "dco_limite": "float", "recyclage_pct": "float"},
+              False, _skill_eaux_filiere),
     ]
 }
 
