@@ -95,6 +95,9 @@ _SUFFIXES_UNITES = (
     "_lmh", "_g_m2_j", "_mmol_l", "_c", "_s", "_min", "_h", "_j", "_pct", "_l",
     "_mol", "_g", "_t_h", "_ha", "_m_h", "_g_m3s", "_mce", "_nm3_h", "_kj_j", "_m_s",
     "_us_cm", "_mmol_l",
+    # espèces chimiques explicites (lève l'ambiguïté N-NH4 vs NH4, P-PO4 vs PO4, CaCO3)
+    "_mg_n_l", "_mg_p_l", "_mg_caco3_l", "_ug_l", "_g_l", "_l_s", "_g_mol",
+    "_mol_l", "_meq_l", "_ms_cm", "_ntu", "_kwh_m3",
 )
 
 _SANS_UNITE_AUTORISES = {
@@ -118,6 +121,7 @@ _SANS_UNITE_AUTORISES = {
     "use_phreeqc", "ksp", "espece", "traitement",
     # phase 3 (domaines d'extension) :
     "id_fiche", "rugosite", "nb_coudes", "filieres", "format_sortie", "modele_alt",
+    "id_site", "point_mesure", "convention_lq", "lqs_par_parametre", "base_thermo",
 }
 
 

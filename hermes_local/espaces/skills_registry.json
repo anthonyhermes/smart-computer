@@ -1,6 +1,6 @@
 {
   "version": 5,
-  "description": "Registre des skills de calcul (source de vérité unique : doc, --help, tests)",
+  "description": "Registre des skills de calcul — généré depuis le code (registry.exporter_registre), vérifié en CI",
   "niveaux_confiance": {
     "1": "stœchiométrie / bilans fermés exacts / audit déterministe",
     "2": "thermodynamique / équilibres aqueux",
@@ -8,16 +8,16 @@
     "4": "modèles physiques/cinétiques/heuristiques non calés sur site"
   },
   "domaines_futurs": {
-    "reseau_avance": "WNTR/EPANET/EPyT — réseaux ramifiés complets (au-delà de eaux_reseau_simple)",
+    "reseau_avance": "WNTR/EPANET/EPyT — réseaux ramifiés complets",
     "assainissement": "PySWMM — collecte, ruissellement, débordements",
-    "procede_industriel": "DWSIM — bilans matière/énergie, évaporation multi-effets, ZLD",
-    "incertitude_globale": "SALib (Sobol/Morris) + pint — analyse multi-variables, vérification dimensionnelle",
-    "acv_complete": "Brightway2 — ACV complète (au-delà du screening de eaux_acv)",
-    "validation_croisee": "Bio2Py / asm2dbsm2 / QSDsan / bsm2-python — oracles vs WaterTAP, fallback sans IPOPT",
+    "procede_industriel": "DWSIM — bilans matière/énergie, ZLD",
+    "incertitude_globale": "SALib (Sobol/Morris) + pint — analyse multi-variables",
+    "acv_complete": "Brightway2 — ACV complète",
+    "validation_croisee_ext": "Bio2Py / bsm2-python — oracles benchmarks BSM1/BSM2",
     "moteur_thermo_moderne": "pyEQL / IPhreeqcPy — alternative à phreeqpython",
     "distribution": "cibuildwheel / fspack — wheels multi-OS et installateurs natifs",
     "cli_moderne": "Typer + Rich — refonte CLI (sous-commandes typées, autocomplétion)",
-    "ui_web": "Streamlit/Dash — interface web locale pour lancer les skills sans CLI"
+    "ui_web": "Streamlit/Dash — interface web locale"
   },
   "skills": [
     {
@@ -26,6 +26,8 @@
       "description": "Équilibre une équation chimique 'A + B -> C' (ChemPy)",
       "confiance": 1,
       "confiance_dynamique": false,
+      "meta_outil": false,
+      "cas_usage": [],
       "params": {
         "equation": "str"
       },
@@ -37,6 +39,8 @@
       "description": "Réactif limitant et avancement max d'une réaction (ChemPy)",
       "confiance": 1,
       "confiance_dynamique": false,
+      "meta_outil": false,
+      "cas_usage": [],
       "params": {
         "equation": "str",
         "quantites": "str",
@@ -50,6 +54,8 @@
       "description": "Masse molaire (g/mol) exacte d'une formule chimique (ChemPy)",
       "confiance": 1,
       "confiance_dynamique": false,
+      "meta_outil": false,
+      "cas_usage": [],
       "params": {
         "formule": "str"
       },
@@ -61,6 +67,8 @@
       "description": "Valide un SMILES : formule, masse molaire, structure (RDKit)",
       "confiance": 1,
       "confiance_dynamique": false,
+      "meta_outil": false,
+      "cas_usage": [],
       "params": {
         "smiles": "str"
       },
@@ -72,6 +80,8 @@
       "description": "ACV screening d'une filière depuis sa fiche (facteurs internes kg CO2e)",
       "confiance": 3,
       "confiance_dynamique": false,
+      "meta_outil": false,
+      "cas_usage": [],
       "params": {
         "fiche_json": "str"
       },
@@ -83,6 +93,8 @@
       "description": "Bassin d'aération ASM1 (WaterTAP) : DCO/NH4/O2/biomasse en sortie",
       "confiance": 4,
       "confiance_dynamique": false,
+      "meta_outil": false,
+      "cas_usage": [],
       "params": {
         "debit_m3_j": "float",
         "volume_m3": "float",
@@ -97,6 +109,8 @@
       "description": "Bassin d'aération ASM2d (WaterTAP) : Bio-P (PO4), NH4, NO3, PAO",
       "confiance": 4,
       "confiance_dynamique": false,
+      "meta_outil": false,
+      "cas_usage": [],
       "params": {
         "debit_m3_j": "float",
         "volume_m3": "float",
@@ -111,6 +125,11 @@
       "description": "Charges polluantes journalières (kg/j) d'un débit et de concentrations",
       "confiance": 1,
       "confiance_dynamique": false,
+      "meta_outil": false,
+      "cas_usage": [
+        "audit",
+        "exploitation"
+      ],
       "params": {
         "debit_m3_j": "float",
         "concentrations": "str"
@@ -123,6 +142,8 @@
       "description": "MBBR (charge surfacique), filtres plantés (m²/EH), SBR (cycles)",
       "confiance": 3,
       "confiance_dynamique": false,
+      "meta_outil": false,
+      "cas_usage": [],
       "params": {
         "debit_m3_j": "float",
         "dbo5_kg_j": "float",
@@ -136,6 +157,11 @@
       "description": "Production de boues (kg MS/j) : MES retenues + rendement x DCO éliminée",
       "confiance": 2,
       "confiance_dynamique": false,
+      "meta_outil": false,
+      "cas_usage": [
+        "audit",
+        "exploitation"
+      ],
       "params": {
         "debit_m3_j": "float",
         "mes_in_g_m3": "float",
@@ -152,6 +178,8 @@
       "description": "Eau de chaudière : dureté, sels apportés, débit de purge",
       "confiance": 3,
       "confiance_dynamique": false,
+      "meta_outil": false,
+      "cas_usage": [],
       "params": {
         "durete_th": "float",
         "salinite_mg_l": "float",
@@ -166,6 +194,8 @@
       "description": "Clarificateur ASM1 (WaterTAP) : qualité effluent vs boues (underflow)",
       "confiance": 4,
       "confiance_dynamique": false,
+      "meta_outil": false,
+      "cas_usage": [],
       "params": {
         "debit_m3_j": "float",
         "fraction_soluble": "float",
@@ -179,6 +209,8 @@
       "description": "Consommation de coagulant (kg/j), masse molaire vérifiée (ChemPy)",
       "confiance": 3,
       "confiance_dynamique": false,
+      "meta_outil": false,
+      "cas_usage": [],
       "params": {
         "debit_m3_j": "float",
         "dose_mg_l": "float",
@@ -192,6 +224,11 @@
       "description": "Audit physico-chimique d'un bulletin d'analyse (balance ionique, ratios DCO/DBO5/NTK/P, conductivité)",
       "confiance": 1,
       "confiance_dynamique": false,
+      "meta_outil": false,
+      "cas_usage": [
+        "audit",
+        "exploitation"
+      ],
       "params": {
         "ca_mg_l": "float",
         "mg_mg_l": "float",
@@ -207,7 +244,12 @@
         "n_nh4_mg_l": "float",
         "ptot_mg_l": "float",
         "po4_mg_l": "float",
-        "conduc_mes_us_cm": "float"
+        "conduc_mes_us_cm": "float",
+        "lq_mg_l": "float",
+        "convention_lq": "str",
+        "lqs_par_parametre": "str",
+        "id_site": "str",
+        "point_mesure": "str"
       },
       "write": false
     },
@@ -217,6 +259,8 @@
       "description": "Lois de Hermia (complet/standard/intermédiaire/gâteau) : fit linéaire + R²",
       "confiance": 3,
       "confiance_dynamique": false,
+      "meta_outil": false,
+      "cas_usage": [],
       "params": {
         "temps_min": "str",
         "flux_lmh": "str",
@@ -230,6 +274,8 @@
       "description": "Compare les filières de traitement biologique selon des poids de critères",
       "confiance": 3,
       "confiance_dynamique": false,
+      "meta_outil": false,
+      "cas_usage": [],
       "params": {
         "poids": "str"
       },
@@ -241,6 +287,8 @@
       "description": "Énumération + ranking de filières pour un effluent (abattement DCO requis)",
       "confiance": 4,
       "confiance_dynamique": false,
+      "meta_outil": true,
+      "cas_usage": [],
       "params": {
         "dco_entree_mg_l": "float",
         "dco_limite_mg_l": "float",
@@ -255,6 +303,11 @@
       "description": "Évaluation réglementaire d'un rejet : concentrations vs limites + rendements épuratoires + flux rejetés",
       "confiance": 1,
       "confiance_dynamique": false,
+      "meta_outil": false,
+      "cas_usage": [
+        "audit",
+        "exploitation"
+      ],
       "params": {
         "debit_m3_j": "float",
         "dco_in_mg_l": "float",
@@ -276,6 +329,11 @@
       "description": "Extrait d'une fiche les seuils/consignes exportables vers la supervision",
       "confiance": 3,
       "confiance_dynamique": false,
+      "meta_outil": false,
+      "cas_usage": [
+        "audit",
+        "exploitation"
+      ],
       "params": {
         "fiche_json": "str"
       },
@@ -287,6 +345,8 @@
       "description": "Validation croisée d'un skill WaterTAP avec qsdsan/asm2dbsm2 (import différé)",
       "confiance": 4,
       "confiance_dynamique": false,
+      "meta_outil": false,
+      "cas_usage": [],
       "params": {
         "skill_id": "str",
         "modele_alt": "str"
@@ -299,6 +359,8 @@
       "description": "Flottation DAF : ratio A/S, débit d'air (Nm3/h), débit de pressurisation",
       "confiance": 3,
       "confiance_dynamique": false,
+      "meta_outil": false,
+      "cas_usage": [],
       "params": {
         "debit_m3_h": "float",
         "mes_mg_l": "float",
@@ -312,6 +374,11 @@
       "description": "Loi hauteur-débit (déversoir rect/Thomson/Parshall) ou Manning-Strickler en conduite",
       "confiance": 1,
       "confiance_dynamique": false,
+      "meta_outil": false,
+      "cas_usage": [
+        "audit",
+        "exploitation"
+      ],
       "params": {
         "ouvrage": "str",
         "h_m": "float",
@@ -330,6 +397,8 @@
       "description": "Décanteur : surface (vitesse de Hazen), volume (TSH), hauteur",
       "confiance": 3,
       "confiance_dynamique": false,
+      "meta_outil": false,
+      "cas_usage": [],
       "params": {
         "debit_m3_h": "float",
         "v_hazen": "float",
@@ -343,6 +412,11 @@
       "description": "Besoin en carbone externe (méthanol) pour la dénitrification",
       "confiance": 1,
       "confiance_dynamique": false,
+      "meta_outil": false,
+      "cas_usage": [
+        "audit",
+        "exploitation"
+      ],
       "params": {
         "debit_m3_j": "float",
         "no3_in_mg_l": "float",
@@ -357,6 +431,11 @@
       "description": "Compare une mesure à une limite de rejet (ratio, écart, mmol/L)",
       "confiance": 1,
       "confiance_dynamique": false,
+      "meta_outil": false,
+      "cas_usage": [
+        "audit",
+        "exploitation"
+      ],
       "params": {
         "parametre": "str",
         "mesure_mg_l": "float",
@@ -371,6 +450,8 @@
       "description": "C.t (T10), breakpoint chlore (azote en N-NH4), dose UV/UVT",
       "confiance": 3,
       "confiance_dynamique": false,
+      "meta_outil": false,
+      "cas_usage": [],
       "params": {
         "c_mg_l": "float",
         "t10_min": "float",
@@ -386,6 +467,8 @@
       "description": "Digesteur anaérobie ADM1 (WaterTAP) : production de biogaz CH4, DCO de sortie",
       "confiance": 4,
       "confiance_dynamique": false,
+      "meta_outil": false,
+      "cas_usage": [],
       "params": {
         "debit_m3_j": "float",
         "volume_liquide_m3": "float",
@@ -400,6 +483,11 @@
       "description": "Dose théorique de réactif (kg/j) pour ramener un polluant sous sa limite (stœchiométrie vérifiée)",
       "confiance": 2,
       "confiance_dynamique": true,
+      "meta_outil": false,
+      "cas_usage": [
+        "audit",
+        "exploitation"
+      ],
       "params": {
         "equation": "str",
         "cible": "str",
@@ -416,6 +504,8 @@
       "description": "Régime dynamique : bassin tampon anti-pointe + stress-test DTG multi-scénarios",
       "confiance": 3,
       "confiance_dynamique": false,
+      "meta_outil": false,
+      "cas_usage": [],
       "params": {
         "debit_moyen_m3_j": "float",
         "debit_pointe_m3_j": "float",
@@ -430,6 +520,8 @@
       "description": "Bassin CSTR 1er ordre en transitoire (Euler explicite) : courbe S(t)",
       "confiance": 3,
       "confiance_dynamique": false,
+      "meta_outil": false,
+      "cas_usage": [],
       "params": {
         "volume_m3": "float",
         "debit_m3_j": "float",
@@ -447,6 +539,8 @@
       "description": "Résine échangeuse d'ions 0D Freundlich (WaterTAP) : capacité résine, BV",
       "confiance": 4,
       "confiance_dynamique": false,
+      "meta_outil": false,
+      "cas_usage": [],
       "params": {
         "debit_m3_s": "float",
         "conc_cible_kg_m3": "float",
@@ -460,6 +554,8 @@
       "description": "LSI/RSI (entartrage), solubilité hydroxydes métalliques vs pH",
       "confiance": 2,
       "confiance_dynamique": false,
+      "meta_outil": false,
+      "cas_usage": [],
       "params": {
         "ph": "float",
         "temperature_c": "float",
@@ -476,6 +572,8 @@
       "description": "Orchestrateur de filière : passes itératives avec recyclage en tête, OPEX agrégé",
       "confiance": 4,
       "confiance_dynamique": true,
+      "meta_outil": true,
+      "cas_usage": [],
       "params": {
         "debit_m3_j": "float",
         "dco_entree": "float",
@@ -490,6 +588,8 @@
       "description": "Cuve de floculation : volume, gradient G, critère de Camp G*t",
       "confiance": 3,
       "confiance_dynamique": false,
+      "meta_outil": false,
+      "cas_usage": [],
       "params": {
         "debit_m3_h": "float",
         "g_s": "float",
@@ -503,6 +603,8 @@
       "description": "Fractionne DCO/DBO5/MES/NTK/P en vecteur d'état ASM2d (ATV/STOWA, conservation de masse)",
       "confiance": 3,
       "confiance_dynamique": false,
+      "meta_outil": false,
+      "cas_usage": [],
       "params": {
         "dco_tot": "float",
         "dbo5": "float",
@@ -518,6 +620,8 @@
       "description": "Dimensionnement charbon actif (isotherme Freundlich) : masse GAC, durée de vie",
       "confiance": 3,
       "confiance_dynamique": false,
+      "meta_outil": false,
+      "cas_usage": [],
       "params": {
         "debit_m3_j": "float",
         "c0": "float",
@@ -533,6 +637,11 @@
       "description": "Enveloppe ±delta_pct sur un paramètre d'un skill (incertitude locale)",
       "confiance": 3,
       "confiance_dynamique": false,
+      "meta_outil": false,
+      "cas_usage": [
+        "audit",
+        "exploitation"
+      ],
       "params": {
         "skill_id": "str",
         "param": "str",
@@ -547,6 +656,11 @@
       "description": "Dépouillement jar-test : optimum abattement/coût (€/m³)",
       "confiance": 3,
       "confiance_dynamique": false,
+      "meta_outil": false,
+      "cas_usage": [
+        "audit",
+        "exploitation"
+      ],
       "params": {
         "doses_mg_l": "str",
         "abattements_pct": "str",
@@ -561,6 +675,8 @@
       "description": "UF/MF/MBR : surface via flux net LMH (rétrolavages/CEB), Lp, PTM",
       "confiance": 3,
       "confiance_dynamique": false,
+      "meta_outil": false,
+      "cas_usage": [],
       "params": {
         "debit_m3_j": "float",
         "flux_lmh": "float",
@@ -576,6 +692,8 @@
       "description": "Modèle de nanofiltration 0D (WaterTAP, ions Na+/Cl-) : rejet, perméat, rétentat",
       "confiance": 4,
       "confiance_dynamique": false,
+      "meta_outil": false,
+      "cas_usage": [],
       "params": {
         "debit_kg_s": "float",
         "salinite_g_l": "float",
@@ -592,6 +710,8 @@
       "description": "Dose acide/base pour atteindre un pH cible (fallback stœchio pur, ou titrage PHREEQC)",
       "confiance": 2,
       "confiance_dynamique": false,
+      "meta_outil": false,
+      "cas_usage": [],
       "params": {
         "debit_m3_j": "float",
         "ph_in": "float",
@@ -608,6 +728,11 @@
       "description": "Besoins O2 (4,57 g/g N) et alcalinité (7,14 g/g N) pour la nitrification",
       "confiance": 1,
       "confiance_dynamique": false,
+      "meta_outil": false,
+      "cas_usage": [
+        "audit",
+        "exploitation"
+      ],
       "params": {
         "debit_m3_j": "float",
         "n_nh4_in_mg_l": "float",
@@ -621,6 +746,11 @@
       "description": "Besoins C/N/P selon ratio cible (ex 100:5:1) : déficits en kg/j à supplémenter",
       "confiance": 1,
       "confiance_dynamique": false,
+      "meta_outil": false,
+      "cas_usage": [
+        "audit",
+        "exploitation"
+      ],
       "params": {
         "debit_m3_j": "float",
         "dbo5_kg_j": "float",
@@ -636,6 +766,8 @@
       "description": "Modèle d'osmose inverse 0D (WaterTAP) : perméat, rétentat, récupération",
       "confiance": 4,
       "confiance_dynamique": false,
+      "meta_outil": false,
+      "cas_usage": [],
       "params": {
         "debit_kg_s": "float",
         "salinite_g_l": "float",
@@ -650,6 +782,8 @@
       "description": "AOR->SOR, débit air surpresseurs, OPEX €/m3",
       "confiance": 3,
       "confiance_dynamique": false,
+      "meta_outil": false,
+      "cas_usage": [],
       "params": {
         "aor_kg_j": "float",
         "debit_m3_j": "float",
@@ -664,6 +798,8 @@
       "description": "Équilibre aqueux réel par moteur PHREEQC (via phreeqpython, base phreeqc.dat) : pH, pe, LSI, RSI, tendance",
       "confiance": 2,
       "confiance_dynamique": false,
+      "meta_outil": false,
+      "cas_usage": [],
       "params": {
         "ph": "float",
         "temperature_c": "float",
@@ -678,6 +814,8 @@
       "description": "Water pinch simplifié : cascade de réutilisation entre procédés",
       "confiance": 3,
       "confiance_dynamique": false,
+      "meta_outil": false,
+      "cas_usage": [],
       "params": {
         "demandes_m3_j": "str",
         "concentrations_mg_l": "str",
@@ -691,6 +829,8 @@
       "description": "Pertes de charge (Darcy), puissance pompe (HMT), NPSH",
       "confiance": 3,
       "confiance_dynamique": false,
+      "meta_outil": false,
+      "cas_usage": [],
       "params": {
         "debit_m3_h": "float",
         "diametre_m": "float",
@@ -706,6 +846,8 @@
       "description": "Précipitation d'un métal lourd : SI hydroxyde via PHREEQC, ou Ksp fourni",
       "confiance": 2,
       "confiance_dynamique": false,
+      "meta_outil": false,
+      "cas_usage": [],
       "params": {
         "ph": "float",
         "metal": "str",
@@ -721,12 +863,20 @@
       "description": "Fermeture de bilan mesure vs calcul (Q, DCO) + facteurs correctifs",
       "confiance": 1,
       "confiance_dynamique": false,
+      "meta_outil": false,
+      "cas_usage": [
+        "audit",
+        "exploitation"
+      ],
       "params": {
         "q_mes_m3_j": "float",
         "q_calc_m3_j": "float",
         "dco_mes_mg_l": "float",
         "dco_calc_mg_l": "float",
-        "tol_pct": "float"
+        "tol_pct": "float",
+        "lq_mg_l": "float",
+        "convention_lq": "str",
+        "id_site": "str"
       },
       "write": false
     },
@@ -736,6 +886,8 @@
       "description": "Rapport HTML autonome depuis une fiche_calcul JSON (PDF si weasyprint)",
       "confiance": 3,
       "confiance_dynamique": false,
+      "meta_outil": false,
+      "cas_usage": [],
       "params": {
         "fiche_json": "str",
         "format_sortie": "str"
@@ -748,6 +900,8 @@
       "description": "Perte de charge d'une conduite (Darcy + singulières) — WNTR prévu pour les réseaux",
       "confiance": 3,
       "confiance_dynamique": false,
+      "meta_outil": false,
+      "cas_usage": [],
       "params": {
         "longueur_m": "float",
         "diametre_m": "float",
@@ -763,6 +917,11 @@
       "description": "Perturbation ±delta_pct d'un paramètre d'un skill : écart relatif du résultat",
       "confiance": 3,
       "confiance_dynamique": false,
+      "meta_outil": false,
+      "cas_usage": [
+        "audit",
+        "exploitation"
+      ],
       "params": {
         "skill_id": "str",
         "param": "str",
@@ -777,6 +936,8 @@
       "description": "Spéciation d'une espèce selon le pH via PHREEQC (phreeqpython requis)",
       "confiance": 2,
       "confiance_dynamique": false,
+      "meta_outil": false,
+      "cas_usage": [],
       "params": {
         "ph": "float",
         "espece": "str",
@@ -791,6 +952,8 @@
       "description": "Tour de strippage air : NTU = ln(Cin/Cout), hauteur = HTU × NTU",
       "confiance": 3,
       "confiance_dynamique": false,
+      "meta_outil": false,
+      "cas_usage": [],
       "params": {
         "debit_eau_m3_h": "float",
         "debit_air_nm3_h": "float",
@@ -803,14 +966,23 @@
     {
       "id": "eaux_sulfures",
       "domaine": "exploitation",
-      "description": "Spéciation H2S/HS- selon pH + dose de Fe pratique (Henry, pKa)",
+      "description": "Spéciation H2S/HS- selon pH + dose selon filière (fer/aeration/peroxyde/nitrate)",
       "confiance": 2,
       "confiance_dynamique": false,
+      "meta_outil": false,
+      "cas_usage": [
+        "audit",
+        "exploitation"
+      ],
       "params": {
         "ph": "float",
         "s_total_mg_l": "float",
         "temperature_c": "float",
-        "dose_fe_mg_mg": "float"
+        "dose_fe_mg_mg": "float",
+        "traitement": "str",
+        "debit_m3_j": "float",
+        "titre_peroxyde_pct": "float",
+        "titre_nitrate_pct": "float"
       },
       "write": false
     },
@@ -820,6 +992,8 @@
       "description": "Tour de refroidissement : évaporation, purge, appoint (cycles de concentration)",
       "confiance": 3,
       "confiance_dynamique": false,
+      "meta_outil": false,
+      "cas_usage": [],
       "params": {
         "debit_m3_h": "float",
         "delta_t": "float",
@@ -834,6 +1008,8 @@
       "description": "ZLD thermique : BPE, bilan évaporation, puissance CMV",
       "confiance": 3,
       "confiance_dynamique": false,
+      "meta_outil": false,
+      "cas_usage": [],
       "params": {
         "eau_m3_j": "float",
         "evaporee_m3_j": "float",
