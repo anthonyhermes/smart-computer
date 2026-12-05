@@ -130,6 +130,11 @@ GOLDEN_PARAMS = {
     "eaux_jar_test": {"doses_mg_l": "10,20,40,80", "abattements_pct": "60,80,92,96", "prix_reactif_eur_kg": 1.2, "debit_m3_j": 1000.0},
     "eaux_reconciliation": {"q_mes_m3_j": 1050.0, "q_calc_m3_j": 1000.0, "dco_mes_mg_l": 420.0, "dco_calc_mg_l": 400.0, "tol_pct": 5.0},
     "eaux_neutralisation": {"debit_m3_j": 1000.0, "ph_in": 4.0, "ph_cible": 7.0, "alcalinite_mg_l": 100.0, "reactif": "naoh", "use_phreeqc": "false"},
+    "eaux_dynamique": {"volume_m3": 1000.0, "debit_m3_j": 5000.0, "s_in_mg_l": 400.0, "k_j": 0.5, "s0_mg_l": 0.0, "horizon_h": 6.0, "pas_min": 30.0},
+    "eaux_colmatage": {"temps_min": "0,10,20,30,40", "flux_lmh": "100,85,75,68,62", "modele": "gateau"},
+    "eaux_pinch": {"demandes_m3_j": "100,80,60", "concentrations_mg_l": "50,200,40", "limite_reuse_mg_l": 100.0},
+    "eaux_concevoir": {"dco_entree_mg_l": 450.0, "dco_limite_mg_l": 90.0, "debit_m3_j": 1000.0, "filieres": "biologique, physico-chimique, membranaire"},
+    "eaux_reseau_simple": {"longueur_m": 1000.0, "diametre_m": 0.3, "debit_m3_h": 100.0, "rugosite": 0.0001, "nb_coudes": 4.0},
 }
 
 

@@ -438,6 +438,51 @@ def _skill_eaux_speciation(**kw) -> Dict[str, Any]:
     return speciation(**kw)
 
 
+def _skill_eaux_dynamique(**kw) -> Dict[str, Any]:
+    from hermes_local.espaces.eaux_phase3 import dynamique
+    return dynamique(**kw)
+
+
+def _skill_eaux_colmatage(**kw) -> Dict[str, Any]:
+    from hermes_local.espaces.eaux_phase3 import colmatage
+    return colmatage(**kw)
+
+
+def _skill_eaux_incertitude(**kw) -> Dict[str, Any]:
+    from hermes_local.espaces.eaux_phase3 import incertitude
+    return incertitude(**kw)
+
+
+def _skill_eaux_pinch(**kw) -> Dict[str, Any]:
+    from hermes_local.espaces.eaux_phase3 import pinch
+    return pinch(**kw)
+
+
+def _skill_eaux_acv(**kw) -> Dict[str, Any]:
+    from hermes_local.espaces.eaux_phase3 import acv
+    return acv(**kw)
+
+
+def _skill_eaux_archiver(**kw) -> Dict[str, Any]:
+    from hermes_local.espaces.eaux_phase3 import archiver_fiche
+    return archiver_fiche(**kw)
+
+
+def _skill_eaux_rejouer(**kw) -> Dict[str, Any]:
+    from hermes_local.espaces.eaux_phase3 import rejouer_fiche
+    return rejouer_fiche(**kw)
+
+
+def _skill_eaux_concevoir(**kw) -> Dict[str, Any]:
+    from hermes_local.espaces.eaux_phase3 import concevoir
+    return concevoir(**kw)
+
+
+def _skill_eaux_reseau_simple(**kw) -> Dict[str, Any]:
+    from hermes_local.espaces.eaux_phase3 import reseau_simple
+    return reseau_simple(**kw)
+
+
 BUILTIN_SKILLS: Dict[str, Skill] = {
     s.nom: s for s in [
         Skill("kb_ask", "Pose une question à la base de connaissances (RAG local)",
@@ -614,6 +659,33 @@ BUILTIN_SKILLS: Dict[str, Skill] = {
         Skill("eaux_speciation", "Spéciation d'une espèce selon le pH via PHREEQC (phreeqpython requis)",
               {"ph": "float", "espece": "str", "conc_tot_mg_l": "float", "temperature_c": "float"},
               False, _skill_eaux_speciation),
+        Skill("eaux_dynamique", "Bassin CSTR 1er ordre en transitoire (Euler explicite) : courbe S(t)",
+              {"volume_m3": "float", "debit_m3_j": "float", "s_in_mg_l": "float", "k_j": "float",
+               "s0_mg_l": "float", "horizon_h": "float", "pas_min": "float"},
+              False, _skill_eaux_dynamique),
+        Skill("eaux_colmatage", "Lois de Hermia (complet/standard/intermédiaire/gâteau) : fit linéaire + R²",
+              {"temps_min": "str", "flux_lmh": "str", "modele": "str"},
+              False, _skill_eaux_colmatage),
+        Skill("eaux_incertitude", "Enveloppe ±delta_pct sur un paramètre d'un skill (incertitude locale)",
+              {"skill_id": "str", "param": "str", "valeur": "float", "delta_pct": "float"},
+              False, _skill_eaux_incertitude),
+        Skill("eaux_pinch", "Water pinch simplifié : cascade de réutilisation entre procédés",
+              {"demandes_m3_j": "str", "concentrations_mg_l": "str", "limite_reuse_mg_l": "float"},
+              False, _skill_eaux_pinch),
+        Skill("eaux_acv", "ACV screening d'une filière depuis sa fiche (facteurs internes kg CO2e)",
+              {"fiche_json": "str"}, False, _skill_eaux_acv),
+        Skill("eaux_archiver", "Archive une fiche_calcul dans la base SQLite locale",
+              {"fiche_json": "str"}, True, _skill_eaux_archiver),
+        Skill("eaux_rejouer", "Relit une fiche archivée par son id_fiche (audit/rejeu)",
+              {"id_fiche": "str"}, False, _skill_eaux_rejouer),
+        Skill("eaux_concevoir", "Énumération + ranking de filières pour un effluent (abattement DCO requis)",
+              {"dco_entree_mg_l": "float", "dco_limite_mg_l": "float", "debit_m3_j": "float",
+               "filieres": "str"},
+              False, _skill_eaux_concevoir),
+        Skill("eaux_reseau_simple", "Perte de charge d'une conduite (Darcy + singulières) — WNTR prévu pour les réseaux",
+              {"longueur_m": "float", "diametre_m": "float", "debit_m3_h": "float",
+               "rugosite": "float", "nb_coudes": "float"},
+              False, _skill_eaux_reseau_simple),
     ]
 }
 
@@ -635,10 +707,12 @@ CONFIANCE_PAR_SKILL: Dict[str, int] = {
     "eaux_zld": 3, "eaux_bio_avance": 3, "eaux_gac": 3, "eaux_coagulation": 3,
     "eaux_tour": 3, "eaux_chaudiere": 3, "eaux_dtg": 3, "eaux_fractionnement": 3,
     "eaux_stripping": 3, "eaux_jar_test": 3, "eaux_sensibilite": 3, "eaux_consignes_automate": 3,
+    "eaux_dynamique": 3, "eaux_colmatage": 3, "eaux_incertitude": 3, "eaux_pinch": 3,
+    "eaux_acv": 3, "eaux_reseau_simple": 3,
     # 4 — modèles physiques/cinétiques non calés sur site (WaterTAP, orchestration)
     "eaux_osmose": 4, "eaux_nanofiltration": 4, "eaux_echange_ions": 4,
     "eaux_aeration": 4, "eaux_aeration_asm2d": 4, "eaux_digestion": 4, "eaux_filiere": 4,
-    "eaux_clarification": 4,
+    "eaux_clarification": 4, "eaux_concevoir": 4,
 }
 
 # Confiance de eaux_dose selon le réactif : 1 = stœchiométrie pure (base/acide pur),

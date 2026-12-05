@@ -6,7 +6,7 @@ Aucune IA « boîte noire » comme source de vérité ; aucun outil commercial.
 
 ## État actuel (v2 du registre)
 
-- **49 skills**, 10 domaines : `chimie`, `bilans`, `thermo`, `dimensionnement`,
+- **56 skills**, 15 domaines : `chimie`, `bilans`, `thermo`, `dimensionnement`,
   `procede_watertap`, `orchestration`, `metrologie`, `restitution`
 - `fiche_calcul` validée à l'exécution (JSON Schema Draft 2020-12 + fallback)
 - Golden-master : hash SHA-256 par skill (`tests/golden_fiches.json`)
@@ -40,17 +40,14 @@ Aucune IA « boîte noire » comme source de vérité ; aucun outil commercial.
 - ✅ `eaux_consignes_automate` (seuils extraits d'une fiche vers supervision)
 - ⬜ `eaux_calage` (optimisation bornée ASM1/ASM2d/ADM1 via scipy, RMSE dans la fiche)
 
-### Phase 3 — Domaines d'extension (proposition #1, via `domaines_futurs` du registre)
-| Domaine | Moteur | Skills cibles |
-|---|---|---|
-| `incertitude` | SALib + pint | enveloppe d'incertitude dans chaque fiche, vérification dimensionnelle `{valeur, unite}` |
-| `dynamique` | QSDsan (BDF, pur Python) + Hermia | `eaux_dynamique`, `eaux_colmatage` ; fallback si IPOPT absent (fiche « modèle simplifié ») |
-| `conception` | watertrain (inspiration) | énumération de filières + ranking TAC dans `eaux_filiere` ; futur `eaux concevoir` |
-| `procede` | DWSIM | bilans matière/énergie industriels, évaporation multi-effets, ZLD |
-| `reseau` | WNTR/EPANET/EPyT | `eaux_reseau` : pression, qualité, âge de l'eau, résilience |
-| `assainissement` | PySWMM | collecte, ruissellement, débordements |
-| `acv` | Brightway2 | `eaux_acv` depuis les sorties agrégées de `eaux_filiere` |
-| `donnees` | DVC + SQLite/DuckDB | jeux de calibration versionnés, fiches rejouables depuis un commit |
+### Phase 3 — Domaines d'extension ✅ livrée (pur Python, stdlib uniquement)
+- ✅ `dynamique` : `eaux_dynamique` (CSTR 1er ordre, Euler), `eaux_colmatage` (4 lois de Hermia + R²)
+- ✅ `incertitude` : `eaux_incertitude` (enveloppe ±delta sur 1 variable ; SALib en domaine futur)
+- ✅ `reuse` : `eaux_pinch` (cascade de réutilisation, taux de reuse)
+- ✅ `acv` : `eaux_acv` (screening kg CO2e depuis une fiche filière ; Brightway2 en futur)
+- ✅ `donnees` : `eaux_archiver` / `eaux_rejouer` (base SQLite locale `.hermes/fiches_calcul.db`)
+- ✅ `conception` : `eaux_concevoir` (énumération + ranking de filières, niveau 4)
+- ✅ `reseau` (simplifié) : `eaux_reseau_simple` (Darcy + singulières ; WNTR en futur)
 
 ### Phase 4 — Industrialisation (proposition #5)
 - Validation croisée : Bio2Py / asm2dbsm2 / bsm2-python comme oracles vs WaterTAP

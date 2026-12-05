@@ -1,21 +1,21 @@
 {
-  "version": 3,
+  "version": 4,
   "description": "Registre des skills de calcul (source de vérité unique : doc, --help, tests)",
   "niveaux_confiance": {
     "1": "stœchiométrie / bilans fermés exacts / audit déterministe",
     "2": "thermodynamique / équilibres aqueux",
     "3": "dimensionnement préliminaire déterministe (abaques, corrélations, régime permanent)",
-    "4": "modèles physiques/cinétiques non calés sur site"
+    "4": "modèles physiques/cinétiques/heuristiques non calés sur site"
   },
   "domaines_futurs": {
-    "reseau": "EPANET/WNTR/EPyT — pression, qualité, résilience du réseau de distribution",
+    "reseau_avance": "WNTR/EPANET/EPyT — réseaux ramifiés complets (au-delà de eaux_reseau_simple)",
     "assainissement": "PySWMM — collecte, ruissellement, débordements",
-    "procede": "DWSIM — bilans matière/énergie industriels, ZLD, récupération de chaleur",
-    "incertitude": "SALib/pint — sensibilité globale, enveloppes d'incertitude, vérification dimensionnelle",
-    "donnees": "DVC + SQLite/DuckDB — jeux de calibration versionnés, résultats rejouables",
-    "acv": "Brightway2 — impact environnemental des filières",
-    "dynamique": "simulation temporelle (BDF), colmatage Hermia, validation croisée Bio2Py/qsdsan",
-    "conception": "watertrain — énumération de filières + ranking TAC (eaux_filiere / eaux concevoir)"
+    "procede_industriel": "DWSIM — bilans matière/énergie, évaporation multi-effets, ZLD",
+    "incertitude_globale": "SALib (Sobol/Morris) + pint — analyse multi-variables, vérification dimensionnelle",
+    "acv_complete": "Brightway2 — ACV complète (au-delà du screening de eaux_acv)",
+    "validation_croisee": "Bio2Py / asm2dbsm2 / QSDsan / bsm2-python — oracles vs WaterTAP, fallback sans IPOPT",
+    "moteur_thermo_moderne": "pyEQL / IPhreeqcPy — alternative à phreeqpython",
+    "distribution": "cibuildwheel / fspack — wheels multi-OS et installateurs natifs"
   },
   "skills": [
     {
@@ -61,6 +61,17 @@
       "confiance_dynamique": false,
       "params": {
         "smiles": "str"
+      },
+      "write": false
+    },
+    {
+      "id": "eaux_acv",
+      "domaine": "acv",
+      "description": "ACV screening d'une filière depuis sa fiche (facteurs internes kg CO2e)",
+      "confiance": 3,
+      "confiance_dynamique": false,
+      "params": {
+        "fiche_json": "str"
       },
       "write": false
     },
@@ -199,6 +210,19 @@
       "write": false
     },
     {
+      "id": "eaux_colmatage",
+      "domaine": "dynamique",
+      "description": "Lois de Hermia (complet/standard/intermédiaire/gâteau) : fit linéaire + R²",
+      "confiance": 3,
+      "confiance_dynamique": false,
+      "params": {
+        "temps_min": "str",
+        "flux_lmh": "str",
+        "modele": "str"
+      },
+      "write": false
+    },
+    {
       "id": "eaux_comparer",
       "domaine": "bilans",
       "description": "Compare les filières de traitement biologique selon des poids de critères",
@@ -206,6 +230,20 @@
       "confiance_dynamique": false,
       "params": {
         "poids": "str"
+      },
+      "write": false
+    },
+    {
+      "id": "eaux_concevoir",
+      "domaine": "conception",
+      "description": "Énumération + ranking de filières pour un effluent (abattement DCO requis)",
+      "confiance": 4,
+      "confiance_dynamique": false,
+      "params": {
+        "dco_entree_mg_l": "float",
+        "dco_limite_mg_l": "float",
+        "debit_m3_j": "float",
+        "filieres": "str"
       },
       "write": false
     },
@@ -373,6 +411,23 @@
       "write": false
     },
     {
+      "id": "eaux_dynamique",
+      "domaine": "dynamique",
+      "description": "Bassin CSTR 1er ordre en transitoire (Euler explicite) : courbe S(t)",
+      "confiance": 3,
+      "confiance_dynamique": false,
+      "params": {
+        "volume_m3": "float",
+        "debit_m3_j": "float",
+        "s_in_mg_l": "float",
+        "k_j": "float",
+        "s0_mg_l": "float",
+        "horizon_h": "float",
+        "pas_min": "float"
+      },
+      "write": false
+    },
+    {
       "id": "eaux_echange_ions",
       "domaine": "procede_watertap",
       "description": "Résine échangeuse d'ions 0D Freundlich (WaterTAP) : capacité résine, BV",
@@ -455,6 +510,20 @@
         "ce": "float",
         "k": "float",
         "n": "float"
+      },
+      "write": false
+    },
+    {
+      "id": "eaux_incertitude",
+      "domaine": "incertitude",
+      "description": "Enveloppe ±delta_pct sur un paramètre d'un skill (incertitude locale)",
+      "confiance": 3,
+      "confiance_dynamique": false,
+      "params": {
+        "skill_id": "str",
+        "param": "str",
+        "valeur": "float",
+        "delta_pct": "float"
       },
       "write": false
     },
@@ -590,6 +659,19 @@
       "write": false
     },
     {
+      "id": "eaux_pinch",
+      "domaine": "reuse",
+      "description": "Water pinch simplifié : cascade de réutilisation entre procédés",
+      "confiance": 3,
+      "confiance_dynamique": false,
+      "params": {
+        "demandes_m3_j": "str",
+        "concentrations_mg_l": "str",
+        "limite_reuse_mg_l": "float"
+      },
+      "write": false
+    },
+    {
       "id": "eaux_pompage",
       "domaine": "dimensionnement",
       "description": "Pertes de charge (Darcy), puissance pompe (HMT), NPSH",
@@ -631,6 +713,21 @@
         "dco_mes_mg_l": "float",
         "dco_calc_mg_l": "float",
         "tol_pct": "float"
+      },
+      "write": false
+    },
+    {
+      "id": "eaux_reseau_simple",
+      "domaine": "dimensionnement",
+      "description": "Perte de charge d'une conduite (Darcy + singulières) — WNTR prévu pour les réseaux",
+      "confiance": 3,
+      "confiance_dynamique": false,
+      "params": {
+        "longueur_m": "float",
+        "diametre_m": "float",
+        "debit_m3_h": "float",
+        "rugosite": "float",
+        "nb_coudes": "float"
       },
       "write": false
     },
