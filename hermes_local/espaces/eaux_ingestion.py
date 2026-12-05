@@ -180,6 +180,7 @@ def ingerer_labo(chemin_fichier: str, id_site: str, forcer: str = "false") -> Di
             pass
 
     resultats = []
+    id_fiches_amont: List[str] = []
     for (site, point, date), camp in sorted(campagnes.items()):
         empreinte = _empreinte_campagne(camp)
         if not force and empreinte in empreintes_existantes:
@@ -203,6 +204,7 @@ def ingerer_labo(chemin_fichier: str, id_site: str, forcer: str = "false") -> Di
         fiche["hypotheses"]["source_fichier"] = os.path.basename(chemin_fichier)
         fiche["hypotheses"]["date_campagne"] = date
         eaux_phase3.archiver_fiche(json.dumps(fiche))
+        id_fiches_amont.append(fiche["id_fiche"])
         resultats.append({"campagne": f"{site}/{point}/{date}", "statut": "archivee",
                          "empreinte": empreinte[:16], "id_fiche": fiche["id_fiche"],
                          "coherent": fiche["resultat"].get("coherent"),
@@ -225,9 +227,11 @@ def ingerer_labo(chemin_fichier: str, id_site: str, forcer: str = "false") -> Di
                     "dco_mes_mg_l": dco_rejet, "dco_calc_mg_l": dco_amont or 1.0,
                     "tol_pct": 5.0, "id_site": site, "point_mesure": "rejet"})
                 eaux_phase3.archiver_fiche(json.dumps(r["result"]))
+                id_fiches_amont.append(r["result"]["id_fiche"])
                 reconciliations.append({"date": date, "ecart_q_pct": r["result"]["resultat"]["ecart_q_pct"],
                                         "dans_tolerance": r["result"]["resultat"]["dans_tolerance"]})
 
     return {"id_site": id_site, "fichier": os.path.basename(chemin_fichier),
             "lignes_parsees": len(lignes), "campagnes": resultats,
-            "reconciliations": reconciliations}
+            "reconciliations": reconciliations,
+            "tracabilite_amont_ids": id_fiches_amont}

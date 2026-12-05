@@ -893,6 +893,10 @@ def run_skill(nom: str, params: Optional[Dict[str, Any]] = None,
         if skill.confiance_fn:
             hypotheses["confiance_dynamique"] = (
                 "niveau calculé selon les paramètres (réactif / maillon faible de la filière)")
+        amont = None
+        if isinstance(result, dict):
+            amont = result.pop("tracabilite_amont_ids", None)
         result = fiche_calcul(entrees=params, modele=skill.description, resultat=result,
-                              confiance=confiance, hypotheses=hypotheses)
+                              confiance=confiance, hypotheses=hypotheses,
+                              tracabilite_amont=amont or [])
     return {"skill": nom, "ok": True, "result": result}
