@@ -741,8 +741,8 @@ BUILTIN_SKILLS: Dict[str, Skill] = {
         Skill("eaux_balayage", "Balayage paramétrique 1D d'un skill : tableau plat + bornes + fiches enfants archivées",
               {"skill_id": "str", "param": "str", "valeurs": "str", "id_site": "str", "archiver": "str"},
               False, _skill_eaux_balayage),
-        Skill("eaux_rejeu_site", "Rejeu longitudinal : liste les fiches archivées d'un id_site (filtre skill optionnel)",
-              {"id_site": "str", "skill_nom": "str", "limit": "int"},
+        Skill("eaux_rejeu_site", "Rejeu longitudinal : fiches d'un id_site (filtres skill_nom et point_mesure optionnels)",
+              {"id_site": "str", "skill_nom": "str", "point_mesure": "str", "limit": "int"},
               False, _skill_eaux_rejeu_site),
     ]
 }

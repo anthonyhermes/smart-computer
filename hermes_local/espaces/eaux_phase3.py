@@ -299,22 +299,25 @@ def reseau_simple(longueur_m: float, diametre_m: float, debit_m3_h: float,
             "note": "conduite simple ; WNTR/EPANET prévus pour les réseaux ramifiés"}
 
 
-def lister_fiches_site(id_site: str, skill_nom: str = "", limit: int = 500) -> Dict[str, Any]:
-    """Rejeu longitudinal : toutes les fiches d'un site (optionnellement d'un skill)."""
+def lister_fiches_site(id_site: str, skill_nom: str = "", point_mesure: str = "",
+                       limit: int = 500) -> Dict[str, Any]:
+    """Rejeu longitudinal : fiches d'un site, filtres optionnels skill_nom et point_mesure."""
     con = _db()
+    where, args = ["id_site=?"], [id_site]
     if skill_nom:
-        rows = con.execute(
-            "SELECT id_fiche, horodatage, modele, confiance FROM fiches "
-            "WHERE id_site=? AND skill_nom LIKE ? ORDER BY horodatage DESC LIMIT ?",
-            (id_site, f"%{skill_nom}%", limit)).fetchall()
-    else:
-        rows = con.execute(
-            "SELECT id_fiche, horodatage, modele, confiance FROM fiches "
-            "WHERE id_site=? ORDER BY horodatage DESC LIMIT ?", (id_site, limit)).fetchall()
+        where.append("skill_nom LIKE ?")
+        args.append(f"%{skill_nom}%")
+    if point_mesure:
+        where.append("point_mesure=?")
+        args.append(point_mesure)
+    args.append(limit)
+    rows = con.execute(
+        "SELECT id_fiche, horodatage, modele, confiance, point_mesure FROM fiches "
+        f"WHERE {' AND '.join(where)} ORDER BY horodatage DESC LIMIT ?", args).fetchall()
     con.close()
-    return {"id_site": id_site, "total": len(rows),
+    return {"id_site": id_site, "point_mesure": point_mesure or None, "total": len(rows),
             "fiches": [{"id_fiche": r[0], "horodatage": r[1], "modele": r[2],
-                        "confiance": r[3]} for r in rows]}
+                        "confiance": r[3], "point_mesure": r[4]} for r in rows]}
 
 
 def balayage(skill_id: str, param: str, valeurs: str, id_site: str = "",
@@ -329,10 +332,14 @@ def balayage(skill_id: str, param: str, valeurs: str, id_site: str = "",
         raise EauxPhase3Error(f"skill inconnu : {skill_id}")
     if param not in BUILTIN_SKILLS[skill_id].params:
         raise EauxPhase3Error(f"paramètre inconnu pour {skill_id} : {param}")
-    try:
-        vals = [float(x) for x in valeurs.split(",") if x.strip()]
-    except ValueError as e:
-        raise EauxPhase3Error("valeurs : nombres séparés par virgules") from e
+    ptype = BUILTIN_SKILLS[skill_id].params.get(param, "float")
+    if ptype == "str":
+        vals = [x.strip() for x in valeurs.split(",") if x.strip()]  # catégoriel (ex: 0,lq_2,lq)
+    else:
+        try:
+            vals = [float(x) for x in valeurs.split(",") if x.strip()]
+        except ValueError as e:
+            raise EauxPhase3Error("valeurs : nombres séparés par virgules") from e
     if not vals:
         raise EauxPhase3Error("au moins une valeur requise")
     arch = str(archiver).strip().lower() in ("1", "true", "oui", "yes")

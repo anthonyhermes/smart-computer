@@ -900,7 +900,7 @@
     {
       "id": "eaux_rejeu_site",
       "domaine": "traitement",
-      "description": "Rejeu longitudinal : liste les fiches archivées d'un id_site (filtre skill optionnel)",
+      "description": "Rejeu longitudinal : fiches d'un id_site (filtres skill_nom et point_mesure optionnels)",
       "confiance": 1,
       "confiance_dynamique": false,
       "meta_outil": false,
@@ -908,6 +908,7 @@
       "params": {
         "id_site": "str",
         "skill_nom": "str",
+        "point_mesure": "str",
         "limit": "int"
       },
       "write": false
