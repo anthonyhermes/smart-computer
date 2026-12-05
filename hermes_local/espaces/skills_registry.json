@@ -261,6 +261,7 @@
         "n_nh4_mg_l": "float",
         "ptot_mg_l": "float",
         "po4_mg_l": "float",
+        "mes_mg_l": "float",
         "conduc_mes_us_cm": "float",
         "lq_mg_l": "float",
         "convention_lq": "str",
@@ -665,6 +666,24 @@
         "param": "str",
         "valeur": "float",
         "delta_pct": "float"
+      },
+      "write": false
+    },
+    {
+      "id": "eaux_ingerer_labo",
+      "domaine": "ingestion",
+      "description": "Ingère un export labo CSV/TSV Sandre : mapping + conversions tracées, coherence_analyse par campagne, reconciliation amont/rejet, archivage SQLite idempotent (SHA-256)",
+      "confiance": 1,
+      "confiance_dynamique": false,
+      "meta_outil": false,
+      "cas_usage": [
+        "audit",
+        "exploitation"
+      ],
+      "params": {
+        "chemin_fichier": "str",
+        "id_site": "str",
+        "forcer": "str"
       },
       "write": false
     },

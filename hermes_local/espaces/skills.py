@@ -532,6 +532,11 @@ def _skill_eaux_selectionner_domaine(domaine: str = "", cas_usage: str = "",
     return domaine_disponible(domaine, cas_usage, confiance_max)
 
 
+def _skill_eaux_ingerer_labo(chemin_fichier: str = "", id_site: str = "", forcer: str = "false") -> Dict[str, Any]:
+    from hermes_local.espaces.eaux_ingestion import ingerer_labo
+    return ingerer_labo(chemin_fichier, id_site, forcer)
+
+
 BUILTIN_SKILLS: Dict[str, Skill] = {
     s.nom: s for s in [
         Skill("kb_ask", "Pose une question à la base de connaissances (RAG local)",
@@ -653,7 +658,7 @@ BUILTIN_SKILLS: Dict[str, Skill] = {
               {"ca_mg_l": "float", "mg_mg_l": "float", "na_mg_l": "float", "k_mg_l": "float",
                "hco3_mg_l": "float", "so4_mg_l": "float", "cl_mg_l": "float", "no3_mg_l": "float",
                "dco_mg_l": "float", "dbo5_mg_l": "float", "ntk_mg_l": "float", "n_nh4_mg_l": "float",
-               "ptot_mg_l": "float", "po4_mg_l": "float", "conduc_mes_us_cm": "float",
+               "ptot_mg_l": "float", "po4_mg_l": "float", "mes_mg_l": "float", "conduc_mes_us_cm": "float",
                "lq_mg_l": "float", "convention_lq": "str", "lqs_par_parametre": "str",
                "id_site": "str", "point_mesure": "str", "debit_m3_j": "float"},
               False, _skill_eaux_coherence_analyse),
@@ -753,6 +758,9 @@ BUILTIN_SKILLS: Dict[str, Skill] = {
         Skill("eaux_selectionner_domaine", "Méta-outil de découverte (routage LLM 2 temps) : signatures des skills d'un domaine/cas d'usage",
               {"domaine": "str", "cas_usage": "str", "confiance_max": "int"},
               False, _skill_eaux_selectionner_domaine),
+        Skill("eaux_ingerer_labo", "Ingère un export labo CSV/TSV Sandre : mapping + conversions tracées, coherence_analyse par campagne, reconciliation amont/rejet, archivage SQLite idempotent (SHA-256)",
+              {"chemin_fichier": "str", "id_site": "str", "forcer": "str"},
+              False, _skill_eaux_ingerer_labo),
     ]
 }
 
@@ -777,6 +785,7 @@ CONFIANCE_PAR_SKILL: Dict[str, int] = {
     "eaux_dynamique": 3, "eaux_colmatage": 3, "eaux_incertitude": 3, "eaux_pinch": 3,
     "eaux_acv": 3, "eaux_reseau_simple": 3, "eaux_report": 3, "eaux_crosscheck": 4,
     "eaux_balayage": 1, "eaux_rejeu_site": 1,  # orchestrateur : confiance héritée via confiance_fn
+    "eaux_ingerer_labo": 1,
     # 4 — modèles physiques/cinétiques non calés sur site (WaterTAP, orchestration)
     "eaux_osmose": 4, "eaux_nanofiltration": 4, "eaux_echange_ions": 4,
     "eaux_aeration": 4, "eaux_aeration_asm2d": 4, "eaux_digestion": 4, "eaux_filiere": 4,
