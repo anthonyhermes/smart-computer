@@ -1449,6 +1449,72 @@ def cmd_chimie_smiles(args) -> int:
     ])
 
 
+def cmd_eaux_depassement(args) -> int:
+    from hermes_local.espaces.eaux import depassement, EauxError
+    try:
+        res = depassement(args.parametre, args.mesure, args.limite, formule=args.formule or "")
+    except (EauxError, ValueError) as e:
+        print(f"Erreur : {e}", file=sys.stderr)
+        return 1
+    lignes = [f"{res['parametre']} : {res['mesure_mg_l']} mg/L (limite {res['limite_mg_l']} mg/L)",
+              f"Ratio x{res['ratio']} — {'DÉPASSEMENT' if res['depasse'] else 'conforme'}"]
+    if "ecart_mmol_l" in res:
+        lignes.append(f"Écart : {res['ecart_mg_l']} mg/L = {res['ecart_mmol_l']} mmol/L")
+    return _chimie_json_ou_texte(args, res, lignes)
+
+
+def cmd_eaux_bilan(args) -> int:
+    from hermes_local.espaces.eaux import bilan_charges, EauxError
+    c = {}
+    for paire in (args.concentrations or "").split(","):
+        if "=" in paire:
+            p, v = paire.split("=", 1)
+            c[p.strip()] = float(v.strip())
+    try:
+        res = bilan_charges(args.debit, c)
+    except (EauxError, ValueError) as e:
+        print(f"Erreur : {e}", file=sys.stderr)
+        return 1
+    lignes = [f"Débit : {res['debit_m3_j']} m3/j"] + [
+        f"  {p} : {v} kg/j" for p, v in res["charges_kg_j"].items()
+    ] + [f"Total : {res['total_kg_j']} kg/j"]
+    return _chimie_json_ou_texte(args, res, lignes)
+
+
+def cmd_eaux_dose(args) -> int:
+    from hermes_local.espaces.eaux import dose_reactif, EauxError
+    try:
+        res = dose_reactif(args.equation, args.cible, args.reactif,
+                           args.mesure, args.limite, args.debit)
+    except (EauxError, ValueError) as e:
+        print(f"Erreur : {e}", file=sys.stderr)
+        return 1
+    lignes = [f"Équation : {res.get('equation', '')}",
+              f"Dose théorique de {args.reactif} : {res['dose_theorique_kg_j']} kg/j"]
+    if res.get("remarque"):
+        lignes.append(res["remarque"])
+    return _chimie_json_ou_texte(args, res, lignes)
+
+
+def cmd_eaux_comparer(args) -> int:
+    from hermes_local.espaces.eaux import comparer_filieres, CRITERES, EauxError
+    p = {}
+    for paire in (args.poids or "").split(","):
+        if "=" in paire:
+            c, v = paire.split("=", 1)
+            p[c.strip()] = float(v.strip())
+    try:
+        res = comparer_filieres(p)
+    except (EauxError, ValueError) as e:
+        print(f"Erreur : {e}", file=sys.stderr)
+        return 1
+    lignes = [f"Critères : {', '.join(CRITERES)}",
+              "Classement (score /5) :"] + [
+        f"  {i+1}. {f} : {res['scores'][f]}" for i, f in enumerate(res["classement"])
+    ]
+    return _chimie_json_ou_texte(args, res, lignes)
+
+
 def cmd_diff(args) -> int:
     from hermes_local.knowledge.diff_docs import compare_files, compare_texts
     if args.fichier_a and args.fichier_b:
@@ -3010,6 +3076,34 @@ def build_parser() -> argparse.ArgumentParser:
     ch_s.add_argument("--smiles", required=True)
     ch_s.add_argument("--json", action="store_true")
     ch_s.set_defaults(func=cmd_chimie_smiles)
+
+    p = sub.add_parser("eaux", help="Traitement des eaux : bilans, dépassements, doses, filières (100 % local)")
+    ea_sub = p.add_subparsers(dest="eaux_cmd", required=True)
+    ea_d = ea_sub.add_parser("depassement", help="Comparer une mesure à une limite de rejet")
+    ea_d.add_argument("--parametre", required=True)
+    ea_d.add_argument("--mesure", type=float, required=True, help="mg/L")
+    ea_d.add_argument("--limite", type=float, required=True, help="mg/L")
+    ea_d.add_argument("--formule", help="formule chimique pour l'écart en mmol/L (ex: S, Cu)")
+    ea_d.add_argument("--json", action="store_true")
+    ea_d.set_defaults(func=cmd_eaux_depassement)
+    ea_b = ea_sub.add_parser("bilan", help="Charges polluantes journalières (kg/j)")
+    ea_b.add_argument("--debit", type=float, required=True, help="m3/j")
+    ea_b.add_argument("--concentrations", required=True, help="param=valeur,... en mg/L (ex: 'DCO=450,S=2.3')")
+    ea_b.add_argument("--json", action="store_true")
+    ea_b.set_defaults(func=cmd_eaux_bilan)
+    ea_dose = ea_sub.add_parser("dose", help="Dose théorique de réactif (kg/j) via stœchiométrie vérifiée")
+    ea_dose.add_argument("--equation", required=True, help="ex: 'Fe + S -> FeS'")
+    ea_dose.add_argument("--cible", required=True, help="polluant à abattre (formule)")
+    ea_dose.add_argument("--reactif", required=True, help="formule du réactif dosé")
+    ea_dose.add_argument("--mesure", type=float, required=True, help="mg/L")
+    ea_dose.add_argument("--limite", type=float, required=True, help="mg/L")
+    ea_dose.add_argument("--debit", type=float, required=True, help="m3/j")
+    ea_dose.add_argument("--json", action="store_true")
+    ea_dose.set_defaults(func=cmd_eaux_dose)
+    ea_c = ea_sub.add_parser("comparer", help="Comparer les filières biologiques (poids des critères)")
+    ea_c.add_argument("--poids", required=True, help="critere=poids,... (ex: 'cout_exploitation=3,qualite_rejet=5')")
+    ea_c.add_argument("--json", action="store_true")
+    ea_c.set_defaults(func=cmd_eaux_comparer)
 
     return parser
 

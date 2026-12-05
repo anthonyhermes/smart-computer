@@ -148,6 +148,38 @@ def _skill_chimie_smiles(smiles: str) -> Dict[str, Any]:
     return smiles_info(smiles)
 
 
+def _skill_eaux_depassement(parametre: str, mesure_mg_l: float, limite_mg_l: float,
+                            formule: str = "") -> Dict[str, Any]:
+    from hermes_local.espaces.eaux import depassement
+    return depassement(parametre, mesure_mg_l, limite_mg_l, formule=formule)
+
+
+def _skill_eaux_bilan(debit_m3_j: float, concentrations: str = "") -> Dict[str, Any]:
+    from hermes_local.espaces.eaux import bilan_charges
+    c = {}
+    for paire in (concentrations or "").split(","):
+        if "=" in paire:
+            p, v = paire.split("=", 1)
+            c[p.strip()] = float(v.strip())
+    return bilan_charges(debit_m3_j, c)
+
+
+def _skill_eaux_dose(equation: str, cible: str, reactif: str, mesure_mg_l: float,
+                     limite_mg_l: float, debit_m3_j: float) -> Dict[str, Any]:
+    from hermes_local.espaces.eaux import dose_reactif
+    return dose_reactif(equation, cible, reactif, mesure_mg_l, limite_mg_l, debit_m3_j)
+
+
+def _skill_eaux_comparer(poids: str = "") -> Dict[str, Any]:
+    from hermes_local.espaces.eaux import comparer_filieres
+    p = {}
+    for paire in (poids or "").split(","):
+        if "=" in paire:
+            c, v = paire.split("=", 1)
+            p[c.strip()] = float(v.strip())
+    return comparer_filieres(p)
+
+
 BUILTIN_SKILLS: Dict[str, Skill] = {
     s.nom: s for s in [
         Skill("kb_ask", "Pose une question à la base de connaissances (RAG local)",
@@ -183,6 +215,16 @@ BUILTIN_SKILLS: Dict[str, Skill] = {
               {"equation": "str", "quantites": "str", "unite": "str"}, False, _skill_chimie_limitant),
         Skill("chimie_smiles", "Valide un SMILES : formule, masse molaire, structure (RDKit)",
               {"smiles": "str"}, False, _skill_chimie_smiles),
+        Skill("eaux_depassement", "Compare une mesure à une limite de rejet (ratio, écart, mmol/L)",
+              {"parametre": "str", "mesure_mg_l": "float", "limite_mg_l": "float", "formule": "str"},
+              False, _skill_eaux_depassement),
+        Skill("eaux_bilan", "Charges polluantes journalières (kg/j) d'un débit et de concentrations",
+              {"debit_m3_j": "float", "concentrations": "str"}, False, _skill_eaux_bilan),
+        Skill("eaux_dose", "Dose théorique de réactif (kg/j) pour ramener un polluant sous sa limite (stœchiométrie vérifiée)",
+              {"equation": "str", "cible": "str", "reactif": "str", "mesure_mg_l": "float",
+               "limite_mg_l": "float", "debit_m3_j": "float"}, False, _skill_eaux_dose),
+        Skill("eaux_comparer", "Compare les filières de traitement biologique selon des poids de critères",
+              {"poids": "str"}, False, _skill_eaux_comparer),
     ]
 }
 
