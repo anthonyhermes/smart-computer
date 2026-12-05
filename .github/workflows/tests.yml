@@ -6,14 +6,16 @@ on:
   pull_request:
 
 jobs:
-  # Matrice OS x Python (fail-fast désactivé : chaque combinaison est visible)
+  # Matrice Python (fail-fast désactivé). Ubuntu uniquement : la suite complète
+  # comporte des tests POSIX-only (chmod 0600/0700, sandbox réseau) — Windows reste
+  # couvert par le job python-checks ci-dessous.
   pytest-matrix:
     name: pytest ${{ matrix.os }} py${{ matrix.python-version }}
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest]
+        os: [ubuntu-latest]
         python-version: ["3.12", "3.13"]
     steps:
       - uses: actions/checkout@v4
