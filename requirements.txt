@@ -49,6 +49,10 @@ matplotlib>=3.8
 iapws>=1.5
 pyomo>=6.7
 watertap>=0.5
+# Solveur NLP requis par WaterTAP (modèles RO/NF) : cyipopt a besoin de la
+# bibliothèque système Ipopt — install recommandée via conda-forge :
+#   conda install -c conda-forge ipopt cyipopt
+cyipopt>=1.0
 
 # Tests (développement)
 pytest>=8.0.0

@@ -1533,6 +1533,25 @@ def cmd_eaux_osmose(args) -> int:
     return _chimie_json_ou_texte(args, res, lignes)
 
 
+def cmd_eaux_nanofiltration(args) -> int:
+    from hermes_local.espaces.eaux_watertap import nanofiltration
+    from hermes_local.espaces.eaux import EauxError
+    try:
+        res = nanofiltration(debit_kg_s=args.debit, salinite_g_l=args.salinite,
+                             pression_feed_bar=args.pression, recovery=args.recovery,
+                             aire_m2=args.aire, rejet_nacl=args.rejet)
+    except EauxError as e:
+        print(f"Erreur : {e}", file=sys.stderr)
+        return 1
+    lignes = [
+        f"Modèle : {res['modele']} (solveur : {res['solveur']})",
+        f"Récupération solvant : {res['recovery_solvant']*100:.1f} %, rejet NaCl : {res['rejet_nacl']*100:.0f} %",
+        f"Perméat : {res['permeat_kg_s']} kg/s à {res['permeat_nacl_g_l']} g/L NaCl",
+        f"Rétentat à {res['retentat_nacl_g_l']} g/L NaCl",
+    ]
+    return _chimie_json_ou_texte(args, res, lignes)
+
+
 def cmd_diff(args) -> int:
     from hermes_local.knowledge.diff_docs import compare_files, compare_texts
     if args.fichier_a and args.fichier_b:
@@ -3129,6 +3148,15 @@ def build_parser() -> argparse.ArgumentParser:
     ea_o.add_argument("--aire", type=float, default=50.0, help="aire membranaire (m2)")
     ea_o.add_argument("--json", action="store_true")
     ea_o.set_defaults(func=cmd_eaux_osmose)
+    ea_n = ea_sub.add_parser("nanofiltration", help="Modèle de nanofiltration 0D (WaterTAP, IPOPT requis)")
+    ea_n.add_argument("--debit", type=float, default=1.0, help="débit d'alimentation (kg/s)")
+    ea_n.add_argument("--salinite", type=float, default=10.0, help="TDS alimentation (g/L)")
+    ea_n.add_argument("--pression", type=float, default=10.0, help="pression d'alimentation (bar)")
+    ea_n.add_argument("--recovery", type=float, default=0.5, help="taux de récupération solvent (0-1)")
+    ea_n.add_argument("--aire", type=float, default=500.0, help="aire membranaire (m2)")
+    ea_n.add_argument("--rejet", type=float, default=0.5, help="rejet NaCl [0-1[")
+    ea_n.add_argument("--json", action="store_true")
+    ea_n.set_defaults(func=cmd_eaux_nanofiltration)
 
     return parser
 

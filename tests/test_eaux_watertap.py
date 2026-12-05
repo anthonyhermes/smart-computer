@@ -6,7 +6,7 @@ watertap = pytest.importorskip("watertap")
 pytest.importorskip("idaes")
 
 from hermes_local.espaces.eaux import EauxError
-from hermes_local.espaces.eaux_watertap import osmose_inverse
+from hermes_local.espaces.eaux_watertap import nanofiltration, osmose_inverse
 
 
 def test_osmose_parametres_invalides():
@@ -31,7 +31,31 @@ def test_osmose_modele_construit_et_resolu_ou_erreur_solveur():
     assert res["permeat_kg_s"] + res["retentat_kg_s"] == pytest.approx(res["alimentation_kg_s"], abs=1e-3)
 
 
+def test_nanofiltration_parametres_invalides():
+    with pytest.raises(EauxError):
+        nanofiltration(recovery=1.5)
+    with pytest.raises(EauxError):
+        nanofiltration(rejet_nacl=1.0)
+    with pytest.raises(EauxError):
+        nanofiltration(debit_kg_s=-1.0)
+
+
+def test_nanofiltration_modele_construit_et_resolu_ou_erreur_solveur():
+    try:
+        res = nanofiltration(debit_kg_s=1.0, salinite_g_l=10.0,
+                             pression_feed_bar=10.0, recovery=0.5,
+                             aire_m2=500.0, rejet_nacl=0.5)
+    except EauxError as e:
+        assert "IPOPT" in str(e) or "solveur" in str(e)
+        return
+    assert res["modele"].startswith("Nanofiltration0D")
+    assert res["permeat_nacl_g_l"] < res["salinite_alim_g_l"]
+    assert res["retentat_nacl_g_l"] > res["salinite_alim_g_l"]
+
+
 def test_skill_eaux_osmose_enregistre():
     from hermes_local.espaces.skills import BUILTIN_SKILLS
     assert "eaux_osmose" in BUILTIN_SKILLS
     assert BUILTIN_SKILLS["eaux_osmose"].write is False
+    assert "eaux_nanofiltration" in BUILTIN_SKILLS
+    assert BUILTIN_SKILLS["eaux_nanofiltration"].write is False

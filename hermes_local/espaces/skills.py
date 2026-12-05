@@ -184,6 +184,15 @@ def _skill_eaux_osmose(debit_kg_s: float = 1.0, salinite_g_l: float = 35.0,
                          pression_feed_bar=pression_feed_bar, aire_m2=aire_m2)
 
 
+def _skill_eaux_nanofiltration(debit_kg_s: float = 1.0, salinite_g_l: float = 10.0,
+                               pression_feed_bar: float = 10.0, recovery: float = 0.5,
+                               aire_m2: float = 500.0, rejet_nacl: float = 0.5) -> Dict[str, Any]:
+    from hermes_local.espaces.eaux_watertap import nanofiltration
+    return nanofiltration(debit_kg_s=debit_kg_s, salinite_g_l=salinite_g_l,
+                          pression_feed_bar=pression_feed_bar, recovery=recovery,
+                          aire_m2=aire_m2, rejet_nacl=rejet_nacl)
+
+
 BUILTIN_SKILLS: Dict[str, Skill] = {
     s.nom: s for s in [
         Skill("kb_ask", "Pose une question à la base de connaissances (RAG local)",
@@ -232,6 +241,9 @@ BUILTIN_SKILLS: Dict[str, Skill] = {
         Skill("eaux_osmose", "Modèle d'osmose inverse 0D (WaterTAP) : perméat, rétentat, récupération",
               {"debit_kg_s": "float", "salinite_g_l": "float", "pression_feed_bar": "float",
                "aire_m2": "float"}, False, _skill_eaux_osmose),
+        Skill("eaux_nanofiltration", "Modèle de nanofiltration 0D (WaterTAP, ions Na+/Cl-) : rejet, perméat, rétentat",
+              {"debit_kg_s": "float", "salinite_g_l": "float", "pression_feed_bar": "float",
+               "recovery": "float", "aire_m2": "float", "rejet_nacl": "float"}, False, _skill_eaux_nanofiltration),
     ]
 }
 
