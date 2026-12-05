@@ -36,7 +36,7 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any, Dict, Optional, Tuple
-from urllib.parse import urlparse
+from urllib.parse import urlparse, parse_qs as _parse_qs
 
 from hermes_local.core.config import Config
 
@@ -225,7 +225,23 @@ class HermesRequestHandler(BaseHTTPRequestHandler):
             return
         if method == "GET" and path == "/api/skills":
             from hermes_local.espaces.skills import list_skills
-            self._send_json(200, {"skills": list_skills(inclure_write=self.allow_write)})
+            from hermes_local.espaces.registry import selectionner_skills
+            qs = _parse_qs(urlparse(self.path).query)
+            requete = qs.get("requete", [""])[0]
+            try:
+                conf_max = int(qs.get("confiance_min", ["4"])[0])
+            except ValueError:
+                conf_max = None
+            if conf_max is not None and not 1 <= conf_max <= 4:
+                conf_max = None
+            if conf_max is None:
+                self._send_json(400, {"erreur": "confiance_min invalide (entier 1..4 attendu)"})
+                return
+            if requete or "confiance_min" in qs:
+                # routage LLM en deux temps : pré-filtrage déterministe (0 token)
+                self._send_json(200, selectionner_skills(requete, conf_max))
+            else:
+                self._send_json(200, {"skills": list_skills(inclure_write=self.allow_write)})
             return
         if method == "GET" and path == "/api/taches":
             from hermes_local.espaces.taches import TaskManager

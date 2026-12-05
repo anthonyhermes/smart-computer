@@ -67,13 +67,15 @@ def test_skill_fiche_valide(nom):
 
 
 def test_registre_json_a_jour():
+    from hermes_local.espaces.registry import META_OUTILS
     racine = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     with open(os.path.join(racine, "hermes_local/espaces/skills_registry.json"), encoding="utf-8") as f:
         registre = json.load(f)
     ids_registre = {s["id"] for s in registre["skills"]}
-    assert ids_registre == set(SKILLS_CALCUL), (
-        f"registre désynchronisé : manquants={set(SKILLS_CALCUL) - ids_registre}, "
-        f"en trop={ids_registre - set(SKILLS_CALCUL)}")
+    attendu = set(SKILLS_CALCUL) | META_OUTILS  # méta-outils (confiance 0) inclus aussi
+    assert ids_registre == attendu, (
+        f"registre désynchronisé : manquants={attendu - ids_registre}, "
+        f"en trop={ids_registre - attendu}")
 
 
 def test_schema_fiche_present():
@@ -221,3 +223,20 @@ def test_balayage_et_rejeu_site():
     assert len(tab) == 2 and fiche["resultat"]["bornes"]["min"] == 100.0
     r2 = run_skill("eaux_rejeu_site", {"id_site": "TEST-SITE"})
     assert r2["result"]["resultat"]["total"] >= 2
+
+
+def test_routage_llm_deux_temps():
+    from hermes_local.espaces.registry import selectionner_skills
+    # requête métier -> filtrage audit (16 skills tagués)
+    r = selectionner_skills("autosurveillance STEP-01 bilan rejet < LQ campagne", confiance_min=4)
+    assert r["n"] >= 10 and "audit" in r["mode"]
+    # requête vide -> jeu minimal <= 6
+    r2 = selectionner_skills("", confiance_min=4)
+    assert r2["n"] <= 6
+    assert any(s["id"] == "eaux_selectionner_domaine" for s in r2["skills"])
+    # mode strict : niveaux 3-4 invisibles
+    r3 = selectionner_skills("bilan rejet", confiance_min=2)
+    assert all(s["confiance"] <= 2 for s in r3["skills"])
+    # méta-outil de découverte
+    r4 = run_skill("eaux_selectionner_domaine", {"domaine": "thermo", "confiance_max": 4})
+    assert r4["result"]["n"] >= 5

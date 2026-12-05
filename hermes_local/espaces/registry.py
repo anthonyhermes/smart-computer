@@ -30,10 +30,11 @@ DOMAINES: Dict[str, list] = {
     "donnees": ["eaux_archiver", "eaux_rejouer"],
     "conception": ["eaux_concevoir"],
     "validation_croisee": ["eaux_crosscheck"],
+    "routage": ["eaux_selectionner_domaine"],
 }
 
 # Skills exposés en priorité au routage LLM (méta-outils)
-META_OUTILS = {"eaux_filiere", "eaux_concevoir"}
+META_OUTILS = {"eaux_filiere", "eaux_concevoir", "eaux_selectionner_domaine"}
 
 # Cas d'usage pour le filtrage dynamique (audit/exploitation de sites existants)
 CAS_USAGE_AUDIT = {"eaux_coherence_analyse", "eaux_conforme", "eaux_reconciliation",
@@ -70,12 +71,17 @@ def exporter_registre() -> Dict[str, Any]:
     skills = []
     for nom, s in sorted(BUILTIN_SKILLS.items()):
         if nom not in CONFIANCE_PAR_SKILL:
-            continue
+            if nom in META_OUTILS:  # méta-outils sans fiche (confiance 0) quand même exposés
+                conf = 0
+            else:
+                continue
+        else:
+            conf = CONFIANCE_PAR_SKILL[nom]
         skills.append({
             "id": nom,
             "domaine": dom_of.get(nom, "traitement"),
             "description": s.description,
-            "confiance": CONFIANCE_PAR_SKILL[nom],
+            "confiance": conf,
             "confiance_dynamique": s.confiance_fn is not None,
             "meta_outil": nom in META_OUTILS,
             "cas_usage": (["audit", "exploitation"] if nom in CAS_USAGE_AUDIT else []),
@@ -105,3 +111,78 @@ if __name__ == "__main__":
         print("skills_registry.json régénéré")
     else:
         sys.stdout.write(exporter_registre_json())
+
+
+# ---------------------------------------------------------------
+# Routage LLM en deux temps : pré-filtrage déterministe (0 token)
+# ---------------------------------------------------------------
+import re
+
+_REGLES_REQUETE = [
+    (re.compile(r"autosurveillance|<\s*lq|bilan|rejet|step-|conformit|lq|campagne", re.I), "audit"),
+    (re.compile(r"nitrif|sulfure|jar.?test|automate|d[ée]rive|consigne|exploitation|nutriment", re.I), "exploitation"),
+    (re.compile(r"phreeqc|pr[ée]cipitat|chaux|pH|sp[ée]ciation|thermo|lsi", re.I), "thermo"),
+    (re.compile(r"osmose|membrane|asm|adsm|ad1|watertap|digesteur|a[ée]ration", re.I), "procede_watertap"),
+    (re.compile(r"dimension|d[ée]canteur|daf|uf|uv|zld|pompage|filtre", re.I), "dimensionnement"),
+    (re.compile(r"fili[èe]re|concevoir|choisir|comparer|sc[ée]nario", re.I), "conception"),
+    (re.compile(r"balayage|sensibilit|incertitude|rejeu|archiv", re.I), "donnees"),
+]
+
+# Jeu minimal exposé au premier tour (<= 6 tools)
+PILIERS_TERRAIN = ["eaux_bilan", "eaux_coherence_analyse", "eaux_reconciliation"]
+
+
+def selectionner_skills(requete: str = "", confiance_min: int = 4) -> Dict[str, Any]:
+    """Sélectionne les skills à exposer au LLM selon la requête (0 token consommé).
+
+    - mots-clés métier -> cas_usage/domaine ciblé (via le registre)
+    - requête ambiguë -> jeu minimal : méta-outils + piliers terrain + eaux_selectionner_domaine
+    - filtre confiance : spec.confiance <= confiance_min (mode strict: niveaux 3-4 invisibles)
+    """
+    import unicodedata
+    reg = exporter_registre()
+    specs = {s["id"]: s for s in reg["skills"]}
+    # pliage ASCII + casse : "conformite", "Speciation", "<LQ" matchent aussi
+    requete = unicodedata.normalize("NFKD", (requete or "")).encode("ascii", "ignore").decode().lower()
+    tags = set()
+    if requete:
+        for pattern, tag in _REGLES_REQUETE:
+            if pattern.search(requete):
+                tags.add(tag)
+    if tags:
+        selectionnes = [s for s in reg["skills"]
+                        if s["confiance"] <= confiance_min
+                        and (set(s.get("cas_usage", [])) & tags or s["domaine"] in tags)]
+        # porte de sortie tour 2 : le méta-outil de découverte reste toujours exposé
+        if not any(s["id"] == "eaux_selectionner_domaine" for s in selectionnes):
+            selectionnes.append(next(s for s in reg["skills"] if s["id"] == "eaux_selectionner_domaine"))
+        mode = f"filtré ({', '.join(sorted(tags))}) + découverte"
+    else:
+        selectionnes = [s for s in reg["skills"]
+                        if s["confiance"] <= confiance_min
+                        and (s.get("meta_outil") or s["id"] in PILIERS_TERRAIN
+                             or s["id"] == "eaux_selectionner_domaine")]
+        mode = "minimal (méta-outils + piliers + découverte)"
+    if not selectionnes:
+        selectionnes = [s for s in reg["skills"] if s["id"] == "eaux_selectionner_domaine"]
+    return {"mode": mode, "n": len(selectionnes), "confiance_max": confiance_min,
+            "skills": [{"id": s["id"], "domaine": s["domaine"], "confiance": s["confiance"],
+                        "description": s["description"], "params": s["params"]}
+                       for s in selectionnes]}
+
+
+def domaine_disponible(domaine: str = "", cas_usage: str = "", confiance_max: int = 4) -> Dict[str, Any]:
+    """Méta-outil de découverte : signatures des skills d'un domaine/cas d'usage (tour suivant)."""
+    reg = exporter_registre()
+    out = []
+    for s in reg["skills"]:
+        if s["confiance"] > confiance_max:
+            continue
+        if domaine and s["domaine"] != domaine:
+            continue
+        if cas_usage and cas_usage not in s.get("cas_usage", []):
+            continue
+        out.append({"id": s["id"], "domaine": s["domaine"], "confiance": s["confiance"],
+                    "description": s["description"], "params": s["params"]})
+    return {"domaine": domaine or "tous", "cas_usage": cas_usage or "tous",
+            "confiance_max": confiance_max, "n": len(out), "skills": out}

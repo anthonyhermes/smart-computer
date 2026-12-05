@@ -526,6 +526,12 @@ def _confiance_balayage(params: Dict[str, Any]) -> int:
     return CONFIANCE_PAR_SKILL.get(str(params.get("skill_id", "")), 4)
 
 
+def _skill_eaux_selectionner_domaine(domaine: str = "", cas_usage: str = "",
+                                     confiance_max: int = 4) -> Dict[str, Any]:
+    from hermes_local.espaces.registry import domaine_disponible
+    return domaine_disponible(domaine, cas_usage, confiance_max)
+
+
 BUILTIN_SKILLS: Dict[str, Skill] = {
     s.nom: s for s in [
         Skill("kb_ask", "Pose une question à la base de connaissances (RAG local)",
@@ -744,6 +750,9 @@ BUILTIN_SKILLS: Dict[str, Skill] = {
         Skill("eaux_rejeu_site", "Rejeu longitudinal : fiches d'un id_site (filtres skill_nom et point_mesure optionnels)",
               {"id_site": "str", "skill_nom": "str", "point_mesure": "str", "limit": "int"},
               False, _skill_eaux_rejeu_site),
+        Skill("eaux_selectionner_domaine", "Méta-outil de découverte (routage LLM 2 temps) : signatures des skills d'un domaine/cas d'usage",
+              {"domaine": "str", "cas_usage": "str", "confiance_max": "int"},
+              False, _skill_eaux_selectionner_domaine),
     ]
 }
 

@@ -122,7 +122,7 @@ _SANS_UNITE_AUTORISES = {
     # phase 3 (domaines d'extension) :
     "id_fiche", "rugosite", "nb_coudes", "filieres", "format_sortie", "modele_alt",
     "id_site", "point_mesure", "convention_lq", "lqs_par_parametre", "base_thermo",
-    "valeurs", "archiver", "limit", "skill_nom",
+    "valeurs", "archiver", "limit", "skill_nom", "confiance_max", "domaine", "cas_usage",
 }
 
 
