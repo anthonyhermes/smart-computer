@@ -7,8 +7,8 @@ pytest.importorskip("idaes")
 
 from hermes_local.espaces.eaux import EauxError
 from hermes_local.espaces.eaux_watertap import (bassin_aeration, clarification,
-                                                digestion_anaerobie, nanofiltration,
-                                                osmose_inverse)
+                                                digestion_anaerobie, echange_ions,
+                                                nanofiltration, osmose_inverse)
 
 
 def test_osmose_parametres_invalides():
@@ -118,6 +118,21 @@ def test_clarification_modele_construit_ou_erreur_solveur():
 
 def test_skills_bio_enregistres():
     from hermes_local.espaces.skills import BUILTIN_SKILLS
-    for nom in ("eaux_aeration", "eaux_clarification"):
+    for nom in ("eaux_aeration", "eaux_clarification", "eaux_echange_ions"):
         assert nom in BUILTIN_SKILLS
         assert BUILTIN_SKILLS[nom].write is False
+
+
+def test_echange_ions_parametres_invalides():
+    with pytest.raises(EauxError):
+        echange_ions(debit_m3_s=0.0)
+
+
+def test_echange_ions_modele_construit_ou_erreur_solveur():
+    try:
+        res = echange_ions(debit_m3_s=0.5, conc_cible_kg_m3=1e-6, nombre_colonnes=16)
+    except EauxError as e:
+        assert "IPOPT" in str(e) or "solveur" in str(e)
+        return
+    assert res["modele"].startswith("IonExchange0D")
+    assert res["capacite_resine_eq"] > 0

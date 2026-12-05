@@ -214,6 +214,44 @@ def _skill_eaux_clarification(debit_m3_j: float = 18446.0, fraction_soluble: flo
                          fraction_particulaire=fraction_particulaire)
 
 
+def _skill_eaux_echange_ions(debit_m3_s: float = 0.5, conc_cible_kg_m3: float = 1e-6,
+                            nombre_colonnes: int = 16) -> Dict[str, Any]:
+    from hermes_local.espaces.eaux_watertap import echange_ions
+    return echange_ions(debit_m3_s=debit_m3_s, conc_cible_kg_m3=conc_cible_kg_m3,
+                       nombre_colonnes=int(nombre_colonnes))
+
+
+def _skill_eaux_boues(debit_m3_j: float = 1000.0, mes_in: float = 300.0, mes_out: float = 20.0,
+                      dco_in: float = 450.0, dco_out: float = 50.0, rendement_y: float = 0.45) -> Dict[str, Any]:
+    from hermes_local.espaces.eaux import production_boues
+    return production_boues(debit_m3_j, mes_in, mes_out, dco_in, dco_out, rendement_y=rendement_y)
+
+
+def _skill_eaux_coagulation(debit_m3_j: float = 1000.0, dose_mg_l: float = 30.0,
+                            reactif: str = "FeCl3") -> Dict[str, Any]:
+    from hermes_local.espaces.eaux import dose_coagulant
+    return dose_coagulant(debit_m3_j, dose_mg_l, reactif=reactif)
+
+
+def _skill_eaux_gac(debit_m3_j: float = 1000.0, c0: float = 10.0, ce: float = 1.0,
+                    k: float = 5.0, n: float = 2.5) -> Dict[str, Any]:
+    from hermes_local.espaces.eaux import gac_freundlich
+    return gac_freundlich(debit_m3_j, c0, ce, k=k, n=n)
+
+
+def _skill_eaux_tour(debit_m3_h: float = 500.0, delta_t: float = 10.0,
+                     pertes_evap_pct: float = 1.0, cycles: float = 5.0) -> Dict[str, Any]:
+    from hermes_local.espaces.eaux import tour_refroidissement
+    return tour_refroidissement(debit_m3_h, delta_t, pertes_evap_pct=pertes_evap_pct, cycles=cycles)
+
+
+def _skill_eaux_chaudiere(durete_th: float = 0.0, salinite_mg_l: float = 100.0,
+                          purge_pct: float = 5.0, debit_t_h: float = 1.0) -> Dict[str, Any]:
+    from hermes_local.espaces.eaux import chaudiere
+    return chaudiere(durete_th_mmol=durete_th, salinite_eau_mg_l=salinite_mg_l,
+                     purge_pct=purge_pct, debit_vapeur_t_h=debit_t_h)
+
+
 BUILTIN_SKILLS: Dict[str, Skill] = {
     s.nom: s for s in [
         Skill("kb_ask", "Pose une question à la base de connaissances (RAG local)",
@@ -274,6 +312,23 @@ BUILTIN_SKILLS: Dict[str, Skill] = {
         Skill("eaux_clarification", "Clarificateur ASM1 (WaterTAP) : qualité effluent vs boues (underflow)",
               {"debit_m3_j": "float", "fraction_soluble": "float", "fraction_particulaire": "float"},
               False, _skill_eaux_clarification),
+        Skill("eaux_echange_ions", "Résine échangeuse d'ions 0D Freundlich (WaterTAP) : capacité résine, BV",
+              {"debit_m3_s": "float", "conc_cible_kg_m3": "float", "nombre_colonnes": "int"},
+              False, _skill_eaux_echange_ions),
+        Skill("eaux_boues", "Production de boues (kg MS/j) : MES retenues + rendement x DCO éliminée",
+              {"debit_m3_j": "float", "mes_in": "float", "mes_out": "float", "dco_in": "float",
+               "dco_out": "float", "rendement_y": "float"}, False, _skill_eaux_boues),
+        Skill("eaux_coagulation", "Consommation de coagulant (kg/j), masse molaire vérifiée (ChemPy)",
+              {"debit_m3_j": "float", "dose_mg_l": "float", "reactif": "str"}, False, _skill_eaux_coagulation),
+        Skill("eaux_gac", "Dimensionnement charbon actif (isotherme Freundlich) : masse GAC, durée de vie",
+              {"debit_m3_j": "float", "c0": "float", "ce": "float", "k": "float", "n": "float"},
+              False, _skill_eaux_gac),
+        Skill("eaux_tour", "Tour de refroidissement : évaporation, purge, appoint (cycles de concentration)",
+              {"debit_m3_h": "float", "delta_t": "float", "pertes_evap_pct": "float", "cycles": "float"},
+              False, _skill_eaux_tour),
+        Skill("eaux_chaudiere", "Eau de chaudière : dureté, sels apportés, débit de purge",
+              {"durete_th": "float", "salinite_mg_l": "float", "purge_pct": "float", "debit_t_h": "float"},
+              False, _skill_eaux_chaudiere),
     ]
 }
 

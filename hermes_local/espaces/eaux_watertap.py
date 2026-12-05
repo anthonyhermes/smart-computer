@@ -388,3 +388,87 @@ def clarification(debit_m3_j: float = 18446.0, fraction_soluble: float = 0.993,
                                      + g_m3(u.underflow, "X_P"), 4),
         "solveur": terme,
     }
+
+
+def echange_ions(debit_m3_s: float = 0.5, conc_cible_kg_m3: float = 1e-6,
+                freundlich_n: float = 1.2, bv: float = 18000.0, bv_50: float = 20000.0,
+                nombre_colonnes: int = 16, debit_service_m_h: float = 15.0,
+                c_norm: float = 0.25) -> Dict[str, Any]:
+    """
+    Échange d'ions 0D (WaterTAP, isotherme de Freundlich, ion cible Cl-,
+    régénérant NaOH) : capacité de résine utilisée/inutilisée, volumes de lit.
+    Solveur NLP (IPOPT) requis.
+    """
+    if debit_m3_s <= 0 or conc_cible_kg_m3 <= 0 or nombre_colonnes <= 0:
+        raise EauxError("débit, concentration et nombre de colonnes > 0 requis")
+    try:
+        from pyomo.environ import ConcreteModel, value
+        from idaes.core import FlowsheetBlock
+        from idaes.core.util.model_statistics import degrees_of_freedom
+        from watertap.property_models.multicomp_aq_sol_prop_pack import MCASParameterBlock
+        from watertap.unit_models import IonExchange0D
+        from watertap.core.solvers import get_solver
+    except ImportError as e:
+        raise EauxError("WaterTAP/Pyomo non installé : uv pip install watertap pyomo") from e
+
+    ion = "Cl_-"
+    m = ConcreteModel()
+    m.fs = FlowsheetBlock(dynamic=False)
+    m.fs.properties = MCASParameterBlock(
+        solute_list=[ion],
+        diffusivity_data={("Liq", ion): 1e-9},
+        mw_data={"H2O": 0.018, ion: 35.45e-3},
+        charge={ion: -1},
+    )
+    m.fs.unit = ix = IonExchange0D(
+        property_package=m.fs.properties,
+        target_ion=ion,
+        isotherm="freundlich",
+        regenerant="NaOH",
+        hazardous_waste=True,
+    )
+    ix.freundlich_n.fix(freundlich_n)
+    ix.bv_50.fix(bv_50)
+    ix.bv.fix(bv)
+    ix.resin_bulk_dens.fix(0.72)
+    ix.bed_porosity.fix()
+    ix.vel_bed.fix(6.15e-3)
+    ix.resin_diam.fix(6.75e-4)
+    ix.number_columns.fix(nombre_colonnes)
+    ix.service_flow_rate.fix(debit_service_m_h)
+    ix.c_norm.fix(c_norm)
+    try:
+        ix.process_flow.properties_in.calculate_state(
+            var_args={
+                ("flow_vol_phase", "Liq"): debit_m3_s,
+                ("conc_mass_phase_comp", ("Liq", ion)): conc_cible_kg_m3,
+                ("pressure", None): 101325,
+                ("temperature", None): 298,
+            },
+            hold_state=True,
+        )
+        ix.process_flow.properties_in[0].flow_mass_phase_comp[...]
+        ix.process_flow.properties_out[0].flow_mass_phase_comp[...]
+        ix.regeneration_stream[0].flow_mass_phase_comp[...]
+        dof = degrees_of_freedom(m)
+        if dof != 0:
+            raise EauxError(f"modèle non entièrement spécifié (DDL={dof})")
+        solver = get_solver()
+        res = solver.solve(m, tee=False)
+        terme = str(res.solver.termination_condition)
+    except EauxError:
+        raise
+    except Exception as e:
+        raise EauxError(
+            "résolution impossible : un solveur NLP (IPOPT) est requis "
+            f"(watertap.core.solvers.get_solver) — détail : {e}") from e
+
+    return {
+        "modele": "IonExchange0D Freundlich (WaterTAP, ion Cl-, régénérant NaOH)",
+        "debit_m3_s": debit_m3_s,
+        "conc_cible_kg_m3": conc_cible_kg_m3,
+        "capacite_resine_eq": round(value(ix.resin_eq_capacity), 6),
+        "capacite_resine_inutilisee": round(value(ix.resin_unused_capacity), 6),
+        "bv": bv,
+        "solveur": terme,
+    }

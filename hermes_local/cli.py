@@ -1604,6 +1604,81 @@ def cmd_eaux_clarification(args) -> int:
     return _chimie_json_ou_texte(args, res, lignes)
 
 
+def cmd_eaux_echange_ions(args) -> int:
+    from hermes_local.espaces.eaux_watertap import echange_ions
+    from hermes_local.espaces.eaux import EauxError
+    try:
+        res = echange_ions(debit_m3_s=args.debit, conc_cible_kg_m3=args.conc,
+                           nombre_colonnes=args.colonnes)
+    except EauxError as e:
+        print(f"Erreur : {e}", file=sys.stderr)
+        return 1
+    lignes = [f"Modèle : {res['modele']} (solveur : {res['solveur']})",
+              f"Capacité résine eq : {res['capacite_resine_eq']}, inutilisée : {res['capacite_resine_inutilisee']}, BV : {res['bv']}"]
+    return _chimie_json_ou_texte(args, res, lignes)
+
+
+def cmd_eaux_boues(args) -> int:
+    from hermes_local.espaces.eaux import production_boues, EauxError
+    try:
+        res = production_boues(args.debit, args.mes_in, args.mes_out, args.dco_in, args.dco_out,
+                               rendement_y=args.rendement)
+    except EauxError as e:
+        print(f"Erreur : {e}", file=sys.stderr)
+        return 1
+    lignes = [f"MES retenues : {res['mes_retenues_kg_j']} kg/j, DCO éliminée : {res['dco_eliminee_kg_j']} kg/j",
+              f"Boues produites : {res['boues_ms_kg_j']} kg MS/j"]
+    return _chimie_json_ou_texte(args, res, lignes)
+
+
+def cmd_eaux_coagulation(args) -> int:
+    from hermes_local.espaces.eaux import dose_coagulant, EauxError
+    try:
+        res = dose_coagulant(args.debit, args.dose, reactif=args.reactif)
+    except (EauxError, ValueError) as e:
+        print(f"Erreur : {e}", file=sys.stderr)
+        return 1
+    lignes = [f"{res['reactif']} (M = {res['masse_molaire_g_mol']} g/mol) à {res['dose_mg_l']} mg/L : {res['conso_kg_j']} kg/j"]
+    return _chimie_json_ou_texte(args, res, lignes)
+
+
+def cmd_eaux_gac(args) -> int:
+    from hermes_local.espaces.eaux import gac_freundlich, EauxError
+    try:
+        res = gac_freundlich(args.debit, args.c0, args.ce, k=args.k, n=args.n)
+    except EauxError as e:
+        print(f"Erreur : {e}", file=sys.stderr)
+        return 1
+    lignes = [f"qe = {res['qe_g_kg']} g/kg, charge {res['charge_kg_j']} kg/j",
+              f"Masse GAC : {res['masse_gac_kg']} kg, lit {res['volume_lit_m3']} m3, durée de vie {res['duree_vie_j']} j"]
+    return _chimie_json_ou_texte(args, res, lignes)
+
+
+def cmd_eaux_tour(args) -> int:
+    from hermes_local.espaces.eaux import tour_refroidissement, EauxError
+    try:
+        res = tour_refroidissement(args.debit, args.delta_t, pertes_evap_pct=args.pertes,
+                                   cycles=args.cycles)
+    except EauxError as e:
+        print(f"Erreur : {e}", file=sys.stderr)
+        return 1
+    lignes = [f"Évaporation : {res['evaporation_m3_h']} m3/h, purge : {res['purge_m3_h']} m3/h, appoint : {res['appoint_m3_h']} m3/h ({res['cycles']} cycles)"]
+    return _chimie_json_ou_texte(args, res, lignes)
+
+
+def cmd_eaux_chaudiere(args) -> int:
+    from hermes_local.espaces.eaux import chaudiere, EauxError
+    try:
+        res = chaudiere(durete_th_mmol=args.durete, salinite_eau_mg_l=args.salinite,
+                         purge_pct=args.purge, debit_vapeur_t_h=args.debit)
+    except EauxError as e:
+        print(f"Erreur : {e}", file=sys.stderr)
+        return 1
+    lignes = [f"TH entrée : {res['dureté_entree_th_mmol']} mmol/L, sels apportés : {res['sels_apportes_kg_j']} kg/j",
+              f"Purge : {res['purge_pct']} % = {res['debit_purge_t_h']} t/h — {res['rappel']}"]
+    return _chimie_json_ou_texte(args, res, lignes)
+
+
 def cmd_diff(args) -> int:
     from hermes_local.knowledge.diff_docs import compare_files, compare_texts
     if args.fichier_a and args.fichier_b:
@@ -3229,6 +3304,49 @@ def build_parser() -> argparse.ArgumentParser:
     ea_cl.add_argument("--frac-particulaire", type=float, default=0.5192)
     ea_cl.add_argument("--json", action="store_true")
     ea_cl.set_defaults(func=cmd_eaux_clarification)
+    ea_ix = ea_sub.add_parser("echange-ions", help="Résine échangeuse d'ions 0D Freundlich (WaterTAP, IPOPT requis)")
+    ea_ix.add_argument("--debit", type=float, default=0.5, help="débit (m3/s)")
+    ea_ix.add_argument("--conc", type=float, default=1e-6, help="concentration ion cible (kg/m3)")
+    ea_ix.add_argument("--colonnes", type=int, default=16)
+    ea_ix.add_argument("--json", action="store_true")
+    ea_ix.set_defaults(func=cmd_eaux_echange_ions)
+    ea_bo = ea_sub.add_parser("boues", help="Production de boues (kg MS/j)")
+    ea_bo.add_argument("--debit", type=float, default=1000.0, help="m3/j")
+    ea_bo.add_argument("--mes-in", type=float, default=300.0, help="g/m3")
+    ea_bo.add_argument("--mes-out", type=float, default=20.0, help="g/m3")
+    ea_bo.add_argument("--dco-in", type=float, default=450.0, help="g/m3")
+    ea_bo.add_argument("--dco-out", type=float, default=50.0, help="g/m3")
+    ea_bo.add_argument("--rendement", type=float, default=0.45, help="kg MS/kg DCO")
+    ea_bo.add_argument("--json", action="store_true")
+    ea_bo.set_defaults(func=cmd_eaux_boues)
+    ea_cg = ea_sub.add_parser("coagulation", help="Consommation de coagulant (kg/j)")
+    ea_cg.add_argument("--debit", type=float, default=1000.0, help="m3/j")
+    ea_cg.add_argument("--dose", type=float, default=30.0, help="mg/L")
+    ea_cg.add_argument("--reactif", default="FeCl3")
+    ea_cg.add_argument("--json", action="store_true")
+    ea_cg.set_defaults(func=cmd_eaux_coagulation)
+    ea_g = ea_sub.add_parser("gac", help="Dimensionnement charbon actif (Freundlich)")
+    ea_g.add_argument("--debit", type=float, default=1000.0, help="m3/j")
+    ea_g.add_argument("--c0", type=float, default=10.0, help="g/m3 en entrée")
+    ea_g.add_argument("--ce", type=float, default=1.0, help="g/m3 visée en sortie")
+    ea_g.add_argument("--k", type=float, default=5.0)
+    ea_g.add_argument("--n", type=float, default=2.5)
+    ea_g.add_argument("--json", action="store_true")
+    ea_g.set_defaults(func=cmd_eaux_gac)
+    ea_t = ea_sub.add_parser("tour", help="Tour de refroidissement : évaporation, purge, appoint")
+    ea_t.add_argument("--debit", type=float, default=500.0, help="m3/h circulation")
+    ea_t.add_argument("--delta-t", type=float, default=10.0, help="°C")
+    ea_t.add_argument("--pertes", type=float, default=1.0, help="% évaporation")
+    ea_t.add_argument("--cycles", type=float, default=5.0)
+    ea_t.add_argument("--json", action="store_true")
+    ea_t.set_defaults(func=cmd_eaux_tour)
+    ea_ch = ea_sub.add_parser("chaudiere", help="Eau de chaudière : sels, purge")
+    ea_ch.add_argument("--durete", type=float, default=0.0, help="TH entrée (mmol/L)")
+    ea_ch.add_argument("--salinite", type=float, default=100.0, help="mg/L")
+    ea_ch.add_argument("--purge", type=float, default=5.0, help="% purge")
+    ea_ch.add_argument("--debit", type=float, default=1.0, help="vapeur t/h")
+    ea_ch.add_argument("--json", action="store_true")
+    ea_ch.set_defaults(func=cmd_eaux_chaudiere)
 
     return parser
 
