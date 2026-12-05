@@ -224,10 +224,11 @@ def _skill_eaux_echange_ions(debit_m3_s: float = 0.5, conc_cible_kg_m3: float = 
                        nombre_colonnes=int(nombre_colonnes))
 
 
-def _skill_eaux_boues(debit_m3_j: float = 1000.0, mes_in: float = 300.0, mes_out: float = 20.0,
-                      dco_in: float = 450.0, dco_out: float = 50.0, rendement_y: float = 0.45) -> Dict[str, Any]:
+def _skill_eaux_boues(debit_m3_j: float = 1000.0, mes_in_g_m3: float = 300.0, mes_out_g_m3: float = 20.0,
+                      dco_in_g_m3: float = 450.0, dco_out_g_m3: float = 50.0, rendement_y: float = 0.45) -> Dict[str, Any]:
     from hermes_local.espaces.eaux import production_boues
-    return production_boues(debit_m3_j, mes_in, mes_out, dco_in, dco_out, rendement_y=rendement_y)
+    return production_boues(debit_m3_j, mes_in_g_m3, mes_out_g_m3, dco_in_g_m3, dco_out_g_m3,
+                            rendement_y=rendement_y)
 
 
 def _skill_eaux_coagulation(debit_m3_j: float = 1000.0, dose_mg_l: float = 30.0,
@@ -293,11 +294,11 @@ def _skill_eaux_membrane_uf(debit_m3_j: float = 1000.0, flux_lmh: float = 60.0,
             "permeabilite": permeabilite(flux_lmh, ptm_bar)}
 
 
-def _skill_eaux_desinfection(c_mg_l: float = 1.0, t10_min: float = 20.0, dose_uv_mj: float = 40.0,
-                             uvt_pct: float = 90.0, nh4_mg_l: float = 0.5) -> Dict[str, Any]:
+def _skill_eaux_desinfection(c_mg_l: float = 1.0, t10_min: float = 20.0, dose_uv_mj_cm2: float = 40.0,
+                             uvt_pct: float = 90.0, n_nh4_mg_l: float = 0.5) -> Dict[str, Any]:
     from hermes_local.espaces.eaux_dim import breakpoint_chlore, ct_desinfection, dose_uv
-    return {"ct": ct_desinfection(c_mg_l, t10_min), "uv": dose_uv(dose_uv_mj, uvt_pct),
-            "breakpoint": breakpoint_chlore(0.5, nh4_mg_l)}
+    return {"ct": ct_desinfection(c_mg_l, t10_min), "uv": dose_uv(dose_uv_mj_cm2, uvt_pct),
+            "breakpoint": breakpoint_chlore(0.5, n_nh4_mg_l)}
 
 
 def _skill_eaux_oxygene_opex(aor_kg_j: float = 500.0, debit_m3_j: float = 1000.0,
@@ -418,8 +419,8 @@ BUILTIN_SKILLS: Dict[str, Skill] = {
               {"debit_m3_s": "float", "conc_cible_kg_m3": "float", "nombre_colonnes": "int"},
               False, _skill_eaux_echange_ions),
         Skill("eaux_boues", "Production de boues (kg MS/j) : MES retenues + rendement x DCO éliminée",
-              {"debit_m3_j": "float", "mes_in": "float", "mes_out": "float", "dco_in": "float",
-               "dco_out": "float", "rendement_y": "float"}, False, _skill_eaux_boues),
+              {"debit_m3_j": "float", "mes_in_g_m3": "float", "mes_out_g_m3": "float", "dco_in_g_m3": "float",
+               "dco_out_g_m3": "float", "rendement_y": "float"}, False, _skill_eaux_boues),
         Skill("eaux_coagulation", "Consommation de coagulant (kg/j), masse molaire vérifiée (ChemPy)",
               {"debit_m3_j": "float", "dose_mg_l": "float", "reactif": "str"}, False, _skill_eaux_coagulation),
         Skill("eaux_gac", "Dimensionnement charbon actif (isotherme Freundlich) : masse GAC, durée de vie",
@@ -446,9 +447,9 @@ BUILTIN_SKILLS: Dict[str, Skill] = {
         Skill("eaux_membrane_uf", "UF/MF/MBR : surface via flux net LMH (rétrolavages/CEB), Lp, PTM",
               {"debit_m3_j": "float", "flux_lmh": "float", "duree_filtration_min": "float",
                "duree_retrolavage_min": "float", "ptm_bar": "float"}, False, _skill_eaux_membrane_uf),
-        Skill("eaux_desinfection", "C.t (T10), breakpoint chlore, dose UV/UVT",
-              {"c_mg_l": "float", "t10_min": "float", "dose_uv_mj": "float", "uvt_pct": "float",
-               "nh4_mg_l": "float"}, False, _skill_eaux_desinfection),
+        Skill("eaux_desinfection", "C.t (T10), breakpoint chlore (azote en N-NH4), dose UV/UVT",
+              {"c_mg_l": "float", "t10_min": "float", "dose_uv_mj_cm2": "float", "uvt_pct": "float",
+               "n_nh4_mg_l": "float"}, False, _skill_eaux_desinfection),
         Skill("eaux_oxygene_opex", "AOR->SOR, débit air surpresseurs, OPEX €/m3",
               {"aor_kg_j": "float", "debit_m3_j": "float", "kwh_j": "float", "reactifs_eur_j": "float"},
               False, _skill_eaux_oxygene_opex),
@@ -495,6 +496,15 @@ for _nom, _niveau in CONFIANCE_PAR_SKILL.items():
     if _nom in BUILTIN_SKILLS:
         BUILTIN_SKILLS[_nom].confiance = _niveau
 
+ALIAS_PAR_SKILL: Dict[str, Dict[str, str]] = {
+    "eaux_boues": {"mes_in": "mes_in_g_m3", "mes_out": "mes_out_g_m3",
+                   "dco_in": "dco_in_g_m3", "dco_out": "dco_out_g_m3"},
+    "eaux_desinfection": {"nh4_mg_l": "n_nh4_mg_l", "dose_uv_mj": "dose_uv_mj_cm2"},
+}
+for _nom, _alias in ALIAS_PAR_SKILL.items():
+    if _nom in BUILTIN_SKILLS:
+        BUILTIN_SKILLS[_nom].alias = _alias
+
 
 class SkillsError(Exception):
     """Erreur de skill (inconnu, paramètres invalides)."""
@@ -539,11 +549,8 @@ def run_skill(nom: str, params: Optional[Dict[str, Any]] = None,
                 f"Paramètre '{pname}' sans suffixe d'unité reconnu "
                 f"(ex: _mg_l, _m3_j, _bar) — rejeté pour éviter les erreurs de conversion")
         if pname not in params:
-            if ptype == "int":
-                params[pname] = 0
-            else:
-                params[pname] = ""
-        elif ptype == "int":
+            continue  # laisser le défaut du handler s'appliquer
+        if ptype == "int":
             try:
                 params[pname] = int(params[pname])
             except (TypeError, ValueError) as e:
