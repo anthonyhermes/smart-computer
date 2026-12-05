@@ -4,8 +4,11 @@ import pytest
 
 chempy = pytest.importorskip("chempy")
 
-from hermes_local.espaces.eaux import (CRITERES, EauxError, bilan_charges,
-                                       comparer_filieres, depassement, dose_reactif)
+from hermes_local.espaces.eaux import (CRITERES, EauxError, bilan_charges, chaudiere,
+                                       comparer_filieres, depassement, dose_coagulant,
+                                       dose_reactif, epaississement, gac_freundlich,
+                                       production_boues, siccite_desydratation,
+                                       tour_refroidissement)
 
 
 def test_depassement_sulfures():
@@ -81,3 +84,59 @@ def test_skills_eaux_enregistres():
                                   "mesure_mg_l": 2.3, "limite_mg_l": 0.5,
                                   "debit_m3_j": 1000.0})["result"]
     assert res["dose_theorique_kg_j"] == pytest.approx(3.14, abs=0.01)
+
+
+def test_production_boues():
+    res = production_boues(1000.0, 300.0, 20.0, 450.0, 50.0, rendement_y=0.45)
+    assert res["mes_retenues_kg_j"] == pytest.approx(280.0)
+    assert res["dco_eliminee_kg_j"] == pytest.approx(400.0)
+    assert res["boues_ms_kg_j"] == pytest.approx(280.0 + 0.45 * 400.0)
+
+
+def test_siccitie():
+    res = siccite_desydratation(1000.0, 5.0, 25.0)
+    assert res["ms_kg"] == pytest.approx(50.0)
+    assert res["masse_gateau_kg"] == pytest.approx(200.0)
+    assert res["eau_a_retirer_kg"] == pytest.approx(800.0)
+    with pytest.raises(EauxError):
+        siccite_desydratation(100.0, 30.0, 20.0)
+
+
+def test_epaississement():
+    res = epaississement(1000.0, 5000.0, 40000.0, taux_capture=0.95)
+    assert res["charge_entree_kg_j"] == pytest.approx(5000.0)
+    assert res["debit_sousverse_m3_j"] == pytest.approx(118.75)
+
+
+def test_dose_coagulant():
+    res = dose_coagulant(1000.0, 30.0, reactif="FeCl3")
+    assert res["conso_kg_j"] == pytest.approx(30.0)
+    assert res["masse_molaire_g_mol"] == pytest.approx(162.2, abs=0.1)
+
+
+def test_gac():
+    res = gac_freundlich(1000.0, 10.0, 1.0, k=5.0, n=2.5)
+    assert res["qe_g_kg"] == pytest.approx(5.0 * 1.0 ** 0.4)
+    assert res["charge_kg_j"] == pytest.approx(9.0)
+    assert res["masse_gac_kg"] > 0
+
+
+def test_tour_refroidissement():
+    res = tour_refroidissement(500.0, 10.0, pertes_evap_pct=1.0, cycles=5.0)
+    assert res["evaporation_m3_h"] == pytest.approx(5.0)
+    assert res["purge_m3_h"] == pytest.approx(1.25)
+    assert res["appoint_m3_h"] == pytest.approx(6.25)
+
+
+def test_chaudiere():
+    res = chaudiere(durete_th_mmol=2.0, salinite_eau_mg_l=100.0, purge_pct=5.0, debit_vapeur_t_h=2.0)
+    assert res["debit_purge_t_h"] == pytest.approx(0.1)
+    assert res["sels_apportes_kg_j"] == pytest.approx(2.0 * 100 / 24, abs=1e-3)
+
+
+def test_skills_lots_1_5_enregistres():
+    from hermes_local.espaces.skills import BUILTIN_SKILLS
+    for nom in ("eaux_echange_ions", "eaux_boues", "eaux_coagulation", "eaux_gac",
+                "eaux_tour", "eaux_chaudiere"):
+        assert nom in BUILTIN_SKILLS
+        assert BUILTIN_SKILLS[nom].write is False

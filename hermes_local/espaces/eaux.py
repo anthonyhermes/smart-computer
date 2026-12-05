@@ -111,3 +111,123 @@ def comparer_filieres(poids: Dict[str, float]) -> Dict[str, Any]:
               for f, s in FILIERS_BIOLOGIQUES.items()}
     classement = sorted(scores.items(), key=lambda kv: -kv[1])
     return {"poids": poids, "scores": scores, "classement": [f for f, _ in classement]}
+
+
+def production_boues(debit_m3_j: float, mes_entree_g_m3: float, mes_sortie_g_m3: float,
+                     dco_entree_g_m3: float, dco_sortie_g_m3: float,
+                     rendement_y: float = 0.45) -> Dict[str, Any]:
+    """Production de boues (kg MS/j) : MES retenues + rendement x DCO éliminée."""
+    if debit_m3_j <= 0:
+        raise EauxError("débit (m3/j) > 0 requis")
+    mes_retenues = (mes_entree_g_m3 - mes_sortie_g_m3) * debit_m3_j / 1000.0
+    dco_eliminee = (dco_entree_g_m3 - dco_sortie_g_m3) * debit_m3_j / 1000.0
+    return {
+        "mes_retenues_kg_j": round(mes_retenues, 4),
+        "dco_eliminee_kg_j": round(dco_eliminee, 4),
+        "boues_ms_kg_j": round(mes_retenues + rendement_y * dco_eliminee, 4),
+    }
+
+
+def siccite_desydratation(masse_boues_kg: float, siccite_init_pct: float,
+                          siccite_cible_pct: float) -> Dict[str, Any]:
+    """Eau à retirer (kg) pour passer d'une siccité initiale à une siccité cible (% MS)."""
+    if not 0 < siccite_init_pct < siccite_cible_pct <= 100:
+        raise EauxError("0 < siccite_init < siccite_cible <= 100 requis")
+    ms = masse_boues_kg * siccite_init_pct / 100.0
+    eau_init = masse_boues_kg - ms
+    masse_cible = ms / (siccite_cible_pct / 100.0)
+    return {
+        "ms_kg": round(ms, 3),
+        "eau_a_retirer_kg": round(eau_init - (masse_cible - ms), 3),
+        "masse_gateau_kg": round(masse_cible, 3),
+        "siccite_cible_pct": siccite_cible_pct,
+    }
+
+
+def epaississement(debit_m3_j: float, conc_entree_g_m3: float, conc_sortie_g_m3: float,
+                   taux_capture: float = 0.95) -> Dict[str, Any]:
+    """Épaississeur gravitaire : débit de sousverse et charge récupérée."""
+    if debit_m3_j <= 0 or conc_entree_g_m3 <= 0 or conc_sortie_g_m3 <= conc_entree_g_m3:
+        raise EauxError("débit > 0 et 0 < conc_entree < conc_sortie requis")
+    if not 0 < taux_capture < 1:
+        raise EauxError("taux_capture dans ]0, 1[")
+    charge_kg_j = debit_m3_j * conc_entree_g_m3 / 1000.0
+    recuperee = charge_kg_j * taux_capture
+    debit_sousverse = recuperee * 1000.0 / conc_sortie_g_m3
+    return {
+        "charge_entree_kg_j": round(charge_kg_j, 4),
+        "recuperee_kg_j": round(recuperee, 4),
+        "debit_sousverse_m3_j": round(debit_sousverse, 3),
+        "debit_surnageant_m3_j": round(debit_m3_j - debit_sousverse, 3),
+    }
+
+
+def dose_coagulant(debit_m3_j: float, dose_mg_l: float, reactif: str = "FeCl3") -> Dict[str, Any]:
+    """Consommation de coagulant (kg/j) + masse molaire vérifiée du réactif."""
+    if debit_m3_j <= 0 or dose_mg_l < 0:
+        raise EauxError("débit > 0 et dose >= 0 requis")
+    mm = masse_molaire(reactif)["masse_molaire_g_mol"]
+    return {
+        "reactif": reactif,
+        "masse_molaire_g_mol": mm,
+        "dose_mg_l": dose_mg_l,
+        "conso_kg_j": round(debit_m3_j * dose_mg_l / 1000.0, 4),
+    }
+
+
+def gac_freundlich(debit_m3_j: float, c0_g_m3: float, ce_g_m3: float,
+                   k: float = 5.0, n: float = 2.5, densite_kg_m3: float = 450.0,
+                   ebct_min: float = 10.0) -> Dict[str, Any]:
+    """Dimensionnement charbon actif (GAC) par isotherme de Freundlich qe = k*Ce^(1/n)."""
+    if debit_m3_j <= 0 or c0_g_m3 <= 0 or not 0 <= ce_g_m3 < c0_g_m3:
+        raise EauxError("débit > 0 et 0 <= Ce < C0 requis")
+    if k <= 0 or n <= 0:
+        raise EauxError("k > 0 et n > 0 requis")
+    qe = k * ce_g_m3 ** (1.0 / n) if ce_g_m3 > 0 else k * (c0_g_m3 * 0.01) ** (1.0 / n)
+    charge_kg_j = debit_m3_j * (c0_g_m3 - ce_g_m3) / 1000.0
+    masse_kg = charge_kg_j * 30.0 / qe  # 30 j de durée de vie visée
+    volume_m3 = masse_kg / densite_kg_m3
+    return {
+        "qe_g_kg": round(qe, 4),
+        "charge_kg_j": round(charge_kg_j, 4),
+        "masse_gac_kg": round(masse_kg, 2),
+        "volume_lit_m3": round(volume_m3, 3),
+        "surface_m2": round(volume_m3 / 2.0, 3),
+        "ebct_min": ebct_min,
+        "duree_vie_j": 30.0,
+    }
+
+
+def tour_refroidissement(debit_circulation_m3_h: float, delta_t_c: float,
+                         pertes_evap_pct: float = 1.0, cycles: float = 5.0) -> Dict[str, Any]:
+    """Tour de refroidissement : appoint et purge selon les cycles de concentration."""
+    if debit_circulation_m3_h <= 0 or delta_t_c <= 0 or cycles <= 1:
+        raise EauxError("débit > 0, deltaT > 0, cycles > 1 requis")
+    if not 0 < pertes_evap_pct < 10:
+        raise EauxError("pertes évaporation dans ]0, 10[ %")
+    evap_m3_h = debit_circulation_m3_h * pertes_evap_pct / 100.0
+    purge_m3_h = evap_m3_h / (cycles - 1.0)
+    appoint_m3_h = evap_m3_h + purge_m3_h
+    return {
+        "evaporation_m3_h": round(evap_m3_h, 3),
+        "purge_m3_h": round(purge_m3_h, 3),
+        "appoint_m3_h": round(appoint_m3_h, 3),
+        "cycles": cycles,
+    }
+
+
+def chaudiere(durete_th_mmol: float = 0.0, salinite_eau_mg_l: float = 100.0,
+              purge_pct: float = 5.0, debit_vapeur_t_h: float = 1.0) -> Dict[str, Any]:
+    """Eau de chaudière : charge sels et débit de purge."""
+    if debit_vapeur_t_h <= 0 or not 0 <= purge_pct < 100:
+        raise EauxError("débit vapeur > 0 et purge dans [0, 100[ %")
+    if durete_th_mmol < 0 or salinite_eau_mg_l < 0:
+        raise EauxError("dureté et salinité >= 0 requises")
+    debit_purge_t_h = debit_vapeur_t_h * purge_pct / 100.0
+    return {
+        "dureté_entree_th_mmol": durete_th_mmol,
+        "debit_purge_t_h": round(debit_purge_t_h, 4),
+        "sels_apportes_kg_j": round(debit_vapeur_t_h * 1000 * salinite_eau_mg_l / 1000 / 24, 4),
+        "purge_pct": purge_pct,
+        "rappel": "adoucissement amont recommandé si TH > 0,1 mmol/L",
+    }
