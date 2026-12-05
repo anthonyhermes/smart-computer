@@ -325,6 +325,19 @@ def _skill_eaux_dtg(debit_moyen_m3_j: float = 1000.0, debit_pointe_m3_j: float =
                 limite_mg_l=limite_mg_l)}
 
 
+def _skill_eaux_phreeqc(ph: float = 7.5, temperature_c: float = 20.0, calcium_mg_l: float = 100.0,
+                        tac_mg_l: float = 200.0) -> Dict[str, Any]:
+    from hermes_local.espaces.eaux_dim import equilibre_phreeqc
+    return equilibre_phreeqc(ph, temperature_c, calcium_mg_l, tac_mg_l)
+
+
+def _skill_eaux_asm2d(debit_m3_j: float = 20648.0, volume_m3: float = 1000.0,
+                      o2_injecte_g_m3s: float = 2e-3, temperature_c: float = 20.0) -> Dict[str, Any]:
+    from hermes_local.espaces.eaux_watertap import bassin_aeration_asm2d
+    return bassin_aeration_asm2d(debit_m3_j=debit_m3_j, volume_m3=volume_m3,
+                                 o2_injecte_g_m3s=o2_injecte_g_m3s, temperature_c=temperature_c)
+
+
 BUILTIN_SKILLS: Dict[str, Skill] = {
     s.nom: s for s in [
         Skill("kb_ask", "Pose une question à la base de connaissances (RAG local)",
@@ -430,6 +443,12 @@ BUILTIN_SKILLS: Dict[str, Skill] = {
         Skill("eaux_dtg", "Régime dynamique : bassin tampon anti-pointe + stress-test DTG multi-scénarios",
               {"debit_moyen_m3_j": "float", "debit_pointe_m3_j": "float", "duree_pointe_h": "float",
                "limite_mg_l": "float"}, False, _skill_eaux_dtg),
+        Skill("eaux_phreeqc", "Équilibre aqueux réel par PHREEQC embarqué : pH, pe, LSI, RSI, tendance",
+              {"ph": "float", "temperature_c": "float", "calcium_mg_l": "float", "tac_mg_l": "float"},
+              False, _skill_eaux_phreeqc),
+        Skill("eaux_aeration_asm2d", "Bassin d'aération ASM2d (WaterTAP) : Bio-P (PO4), NH4, NO3, PAO",
+              {"debit_m3_j": "float", "volume_m3": "float", "o2_injecte_g_m3s": "float",
+               "temperature_c": "float"}, False, _skill_eaux_asm2d),
     ]
 }
 

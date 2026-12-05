@@ -287,6 +287,52 @@ def bassin_tampon(debit_moyen_m3_j: float, debit_pointe_m3_j: float, duree_point
             "facteur_pointe": round(debit_pointe_m3_j / debit_moyen_m3_j, 3)}
 
 
+def equilibre_phreeqc(ph: float, temperature_c: float = 20.0, calcium_mg_l: float = 100.0,
+                      tac_mg_l_caco3: float = 200.0, sulfate_mg_l: float = 0.0,
+                      chlorure_mg_l: float = 0.0) -> Dict[str, Any]:
+    """
+    Équilibre aqueux réel par PHREEQC embarqué (phreeqpython, 100 % local) :
+    pH, pe, indice de saturation calcite (LSI = SI), RSI, tendance entartrage.
+    """
+    if not 0 < ph <= 14 or calcium_mg_l < 0 or tac_mg_l_caco3 < 0:
+        raise EauxError("pH ]0,14], Ca et TAC >= 0 requis")
+    try:
+        from phreeqpython import PhreeqPython
+    except ImportError as e:
+        raise EauxError("phreeqpython non installé : uv pip install phreeqpython") from e
+    pp = PhreeqPython()
+    inp = (
+        "SOLUTION 1\n"
+        "  -units mg/L\n"
+        f"  pH {ph}\n"
+        f"  temp {temperature_c}\n"
+        f"  Ca {calcium_mg_l}\n"
+        f"  Alkalinity {tac_mg_l_caco3} as CaCO3\n"
+        f"  S(6) {sulfate_mg_l}\n"
+        f"  Cl {chlorure_mg_l}\n"
+        "END\n"
+    )
+    try:
+        pp.ip.run_string(inp)
+        sol = pp.ip.get_solution_list()[0]
+        ph_reel = pp.ip.get_ph(sol)
+        pe = pp.ip.get_pe(sol)
+        si_calcite = pp.ip.get_si(sol, "Calcite")
+    except Exception as e:
+        raise EauxError(f"calcul PHREEQC en échec : {e}") from e
+    lsi = si_calcite  # LSI = pH - pHs = SI calcite
+    rsi = ph_reel - 2 * si_calcite
+    if lsi > 0.5:
+        tendance = "entartrante"
+    elif lsi < -0.5:
+        tendance = "corrosive"
+    else:
+        tendance = "équilibrée"
+    return {"moteur": "PHREEQC embarqué (phreeqpython)",
+            "ph": round(ph_reel, 4), "pe": round(pe, 3),
+            "lsi": round(lsi, 4), "rsi": round(rsi, 4), "tendance": tendance}
+
+
 def stress_dtg(debit_m3_j: float, scenarios: List[Dict[str, float]], parametre: str = "DCO",
                limite_mg_l: float = 100.0) -> Dict[str, Any]:
     """Stress-test DTG : applique eaux_depassement à chaque scénario (min/max/T°)."""

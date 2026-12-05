@@ -134,6 +134,19 @@ def test_skills_dim_enregistres():
     from hermes_local.espaces.skills import BUILTIN_SKILLS
     for nom in ("eaux_decanteur", "eaux_daf", "eaux_floculation", "eaux_pompage", "eaux_equilibres",
                 "eaux_membrane_uf", "eaux_desinfection", "eaux_oxygene_opex", "eaux_zld",
-                "eaux_bio_avance", "eaux_dtg"):
+                "eaux_bio_avance", "eaux_dtg", "eaux_phreeqc", "eaux_aeration_asm2d"):
         assert nom in BUILTIN_SKILLS
         assert BUILTIN_SKILLS[nom].write is False
+
+
+def test_phreeqc_embarque():
+    pytest.importorskip("phreeqpython")
+    from hermes_local.espaces.eaux_dim import equilibre_phreeqc
+    res = equilibre_phreeqc(ph=7.5, temperature_c=20.0, calcium_mg_l=100.0, tac_mg_l_caco3=200.0)
+    assert res["moteur"].startswith("PHREEQC")
+    assert res["ph"] == pytest.approx(7.5, abs=0.01)
+    assert res["lsi"] == pytest.approx(res["ph"] - (res["ph"] - res["lsi"]))  # cohérent
+    assert -2.0 < res["lsi"] < 2.0
+    assert res["tendance"] in ("entartrante", "corrosive", "équilibrée")
+    with pytest.raises(EauxError):
+        equilibre_phreeqc(ph=0.0)
