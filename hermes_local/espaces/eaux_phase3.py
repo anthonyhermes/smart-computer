@@ -185,10 +185,19 @@ _DB_PATH = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__
 
 def _db() -> sqlite3.Connection:
     os.makedirs(os.path.dirname(_DB_PATH), exist_ok=True)
-    con = sqlite3.connect(_DB_PATH)
+    con = sqlite3.connect(_DB_PATH, timeout=15)
+    con.execute("PRAGMA journal_mode=WAL")
     con.execute("""CREATE TABLE IF NOT EXISTS fiches (
         id_fiche TEXT PRIMARY KEY, horodatage TEXT, modele TEXT, confiance INTEGER,
-        fiche_json TEXT NOT NULL)""")
+        id_site TEXT, skill_nom TEXT, point_mesure TEXT, fiche_json TEXT NOT NULL)""")
+    # migration : colonnes ajoutées si base ancienne
+    cols = {r[1] for r in con.execute("PRAGMA table_info(fiches)").fetchall()}
+    for col, typ in (("id_site", "TEXT"), ("skill_nom", "TEXT"), ("point_mesure", "TEXT")):
+        if col not in cols:
+            con.execute(f"ALTER TABLE fiches ADD COLUMN {col} {typ}")
+    con.execute("CREATE INDEX IF NOT EXISTS idx_site ON fiches(id_site)")
+    con.execute("CREATE INDEX IF NOT EXISTS idx_skill ON fiches(skill_nom)")
+    con.execute("CREATE INDEX IF NOT EXISTS idx_horodatage ON fiches(horodatage)")
     return con
 
 
@@ -201,14 +210,23 @@ def archiver_fiche(fiche_json: str) -> Dict[str, Any]:
     idf = fiche.get("id_fiche")
     if not idf:
         raise EauxPhase3Error("fiche sans id_fiche")
+    ent = fiche.get("entrees", {}) if isinstance(fiche.get("entrees"), dict) else {}
+    res = fiche.get("resultat", {}) if isinstance(fiche.get("resultat"), dict) else {}
+    hyp = fiche.get("hypotheses", {}) if isinstance(fiche.get("hypotheses"), dict) else {}
+    id_site = ent.get("id_site") or res.get("id_site") or hyp.get("id_site")
+    point = ent.get("point_mesure") or res.get("point_mesure") or hyp.get("point_mesure")
+    skill_nom = fiche.get("modele", "")[:120]
     con = _db()
-    con.execute("INSERT OR REPLACE INTO fiches VALUES (?,?,?,?,?)",
+    con.execute("""INSERT OR REPLACE INTO fiches
+        (id_fiche, horodatage, modele, confiance, fiche_json, id_site, skill_nom, point_mesure)
+        VALUES (?,?,?,?,?,?,?,?)""",
                 (idf, fiche.get("horodatage"), fiche.get("modele"),
-                 fiche.get("confiance"), fiche_json))
+                 fiche.get("confiance"), fiche_json, id_site, skill_nom, point))
     con.commit()
     n = con.execute("SELECT COUNT(*) FROM fiches").fetchone()[0]
     con.close()
-    return {"id_fiche": idf, "archivee": True, "total_fiches_en_base": n}
+    return {"id_fiche": idf, "archivee": True, "total_fiches_en_base": n,
+            "id_site": id_site, "point_mesure": point}
 
 
 def rejouer_fiche(id_fiche: str) -> Dict[str, Any]:
@@ -279,3 +297,86 @@ def reseau_simple(longueur_m: float, diametre_m: float, debit_m3_h: float,
             "perte_charge_singuliere_m": round(h_sing, 3),
             "perte_charge_totale_m": round(h_lineaire + h_sing, 3),
             "note": "conduite simple ; WNTR/EPANET prévus pour les réseaux ramifiés"}
+
+
+def lister_fiches_site(id_site: str, skill_nom: str = "", point_mesure: str = "",
+                       limit: int = 500) -> Dict[str, Any]:
+    """Rejeu longitudinal : fiches d'un site, filtres optionnels skill_nom et point_mesure."""
+    con = _db()
+    where, args = ["id_site=?"], [id_site]
+    if skill_nom:
+        where.append("skill_nom LIKE ?")
+        args.append(f"%{skill_nom}%")
+    if point_mesure:
+        where.append("point_mesure=?")
+        args.append(point_mesure)
+    args.append(limit)
+    rows = con.execute(
+        "SELECT id_fiche, horodatage, modele, confiance, point_mesure FROM fiches "
+        f"WHERE {' AND '.join(where)} ORDER BY horodatage DESC LIMIT ?", args).fetchall()
+    con.close()
+    return {"id_site": id_site, "point_mesure": point_mesure or None, "total": len(rows),
+            "fiches": [{"id_fiche": r[0], "horodatage": r[1], "modele": r[2],
+                        "confiance": r[3], "point_mesure": r[4]} for r in rows]}
+
+
+def balayage(skill_id: str, param: str, valeurs: str, id_site: str = "",
+             archiver: str = "true") -> Dict[str, Any]:
+    """Balayage paramétrique 1D d'un skill : une fiche par valeur, tableau plat en sortie.
+
+    Orchestrateur de niveau 1 ; la confiance de la fiche parente hérite du skill cible.
+    Chaque fiche enfant est archivée dans SQLite avec id_site si archiver=true.
+    """
+    from hermes_local.espaces.skills import run_skill, BUILTIN_SKILLS, CONFIANCE_PAR_SKILL, SkillsError
+    if skill_id not in BUILTIN_SKILLS:
+        raise EauxPhase3Error(f"skill inconnu : {skill_id}")
+    if param not in BUILTIN_SKILLS[skill_id].params:
+        raise EauxPhase3Error(f"paramètre inconnu pour {skill_id} : {param}")
+    ptype = BUILTIN_SKILLS[skill_id].params.get(param, "float")
+    if ptype == "str":
+        vals = [x.strip() for x in valeurs.split(",") if x.strip()]  # catégoriel (ex: 0,lq_2,lq)
+    else:
+        try:
+            vals = [float(x) for x in valeurs.split(",") if x.strip()]
+        except ValueError as e:
+            raise EauxPhase3Error("valeurs : nombres séparés par virgules") from e
+    if not vals:
+        raise EauxPhase3Error("au moins une valeur requise")
+    arch = str(archiver).strip().lower() in ("1", "true", "oui", "yes")
+    lignes, ids_enfants = [], []
+    accepte_site = "id_site" in BUILTIN_SKILLS[skill_id].params
+    for v in vals:
+        params_run = {param: v}
+        if id_site and accepte_site:
+            params_run["id_site"] = id_site
+        out = run_skill(skill_id, params_run)
+        fiche = out["result"]
+        if id_site and isinstance(fiche, dict) and not accepte_site:
+            fiche.setdefault("hypotheses", {})["id_site"] = id_site
+        brut = fiche.get("resultat", fiche) if isinstance(fiche, dict) else fiche
+        premiere = None
+        if isinstance(brut, dict):
+            for vv in brut.values():
+                if isinstance(vv, (int, float)) and not isinstance(vv, bool):
+                    premiere = float(vv)
+                    break
+        ligne = {"var_balayee": param, "valeur": v, "metrique_cible": premiere,
+                 "confiance": fiche.get("confiance") if isinstance(fiche, dict) else None,
+                 "id_fiche_enfant": fiche.get("id_fiche") if isinstance(fiche, dict) else None}
+        lignes.append(ligne)
+        if arch and isinstance(fiche, dict) and fiche.get("id_fiche"):
+            try:
+                archiver_fiche(json.dumps(fiche))
+                ids_enfants.append(fiche["id_fiche"])
+            except Exception:
+                pass
+    metriques = [l["metrique_cible"] for l in lignes if l["metrique_cible"] is not None]
+    bornes = None
+    if metriques:
+        bornes = {"min": min(metriques), "mediane": sorted(metriques)[len(metriques) // 2],
+                  "max": max(metriques)}
+    return {"mode": "grille_1d", "skill": skill_id, "param": param,
+            "id_site": id_site or None, "n_points": len(lignes),
+            "tableau": lignes, "bornes": bornes,
+            "id_fiche_enfants": ids_enfants,
+            "tracabilite_amont_note": "fiche parente ; enfants listés dans id_fiche_enfants"}

@@ -120,6 +120,23 @@
       "write": false
     },
     {
+      "id": "eaux_balayage",
+      "domaine": "traitement",
+      "description": "Balayage paramétrique 1D d'un skill : tableau plat + bornes + fiches enfants archivées",
+      "confiance": 1,
+      "confiance_dynamique": true,
+      "meta_outil": false,
+      "cas_usage": [],
+      "params": {
+        "skill_id": "str",
+        "param": "str",
+        "valeurs": "str",
+        "id_site": "str",
+        "archiver": "str"
+      },
+      "write": false
+    },
+    {
       "id": "eaux_bilan",
       "domaine": "bilans",
       "description": "Charges polluantes journalières (kg/j) d'un débit et de concentrations",
@@ -877,6 +894,22 @@
         "lq_mg_l": "float",
         "convention_lq": "str",
         "id_site": "str"
+      },
+      "write": false
+    },
+    {
+      "id": "eaux_rejeu_site",
+      "domaine": "traitement",
+      "description": "Rejeu longitudinal : fiches d'un id_site (filtres skill_nom et point_mesure optionnels)",
+      "confiance": 1,
+      "confiance_dynamique": false,
+      "meta_outil": false,
+      "cas_usage": [],
+      "params": {
+        "id_site": "str",
+        "skill_nom": "str",
+        "point_mesure": "str",
+        "limit": "int"
       },
       "write": false
     },

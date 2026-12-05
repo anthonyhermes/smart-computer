@@ -6,7 +6,7 @@ Aucune IA « boîte noire » comme source de vérité ; aucun outil commercial.
 
 ## État actuel (v2 du registre)
 
-- **58 skills**, 16 domaines : `chimie`, `bilans`, `thermo`, `dimensionnement`,
+- **60 skills**, 17 domaines : `chimie`, `bilans`, `thermo`, `dimensionnement`,
   `procede_watertap`, `orchestration`, `metrologie`, `restitution`
 - `fiche_calcul` validée à l'exécution (JSON Schema Draft 2020-12 + fallback)
 - Golden-master : hash SHA-256 par skill (`tests/golden_fiches.json`)
@@ -58,6 +58,12 @@ Aucune IA « boîte noire » comme source de vérité ; aucun outil commercial.
 - ✅ `eaux_crosscheck` : validation croisée WaterTAP vs qsdsan/asm2dbsm2 (import différé)
 - ✅ `pyproject.toml` + config cibuildwheel (wheels cp312/cp313 multi-OS)
 - ⬜ Refonte CLI Typer+Rich, UI Streamlit/Dash, installateurs fspack (NSIS/.deb) — domaines futurs
+
+## Chantier 2 — Balayage & Rejeu SQLite ✅ livré (PR #42)
+- `eaux_balayage` : grille 1D d'un skill (tableau plat + bornes min/médiane/max + `id_fiche_enfants`), confiance héritée du skill cible
+- `eaux_rejeu_site` : rejeu longitudinal par `id_site` (+ filtre `skill_nom`)
+- SQLite `.hermes/fiches_calcul.db` indexée : `id_site`, `skill_nom`, `horodatage` (WAL, migration auto)
+- Contrat de données figé pour l'UI : Streamlit lira le `tableau`/`bornes` sans logique métier
 
 ## Règles de non-régression
 
