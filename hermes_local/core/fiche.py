@@ -11,9 +11,37 @@ Compatibilité : Python 3.12+
 """
 
 import logging
-from typing import Any, Dict, Optional
+import subprocess
+import uuid
+from datetime import datetime, timezone
+from typing import Any, Dict, List, Optional
 
 logger = logging.getLogger(__name__)
+
+
+def _version_code() -> str:
+    """SHA git du commit courant (court), 'inconnu' hors dépôt git."""
+    try:
+        sha = subprocess.run(
+            ["git", "rev-parse", "--short", "HEAD"],
+            capture_output=True, text=True, timeout=5,
+            cwd=__file__.rsplit("/", 2)[0] if "/" in __file__ else None,
+        ).stdout.strip()
+        return sha or "inconnu"
+    except Exception:
+        return "inconnu"
+
+
+def _versions_dependances() -> Dict[str, str]:
+    """Versions des dépendances de calcul utilisées (import différé, optionnel)."""
+    versions: Dict[str, str] = {}
+    for mod in ("chempy", "rdkit", "watertap", "phreeqpy"):
+        try:
+            m = __import__(mod)
+            versions[mod] = getattr(m, "__version__", "présente")
+        except ImportError:
+            pass
+    return versions
 
 AVERTISSEMENT = (
     "Pré-dimensionnement : résultat calculé à partir d'hypothèses d'ingénierie, "
@@ -24,8 +52,10 @@ AVERTISSEMENT = (
 NIVEAUX_CONFIANCE = {
     1: "Calcul stœchiométrique ou bilan de conservation exact (données complètes).",
     2: "Thermodynamique / équilibres aqueux (PHREEQC, formules validées, hypothèses standard).",
-    3: "Dimensionnement préliminaire déterministe (abaques, formules de procédés, hypothèses standard).",
-    4: "Modèle cinétique/physique NON calé sur site — calibration ou jar-test nécessaire avant usage.",
+    3: ("Dimensionnement préliminaire déterministe : abaques, corrélations empiriques, "
+        "formules de procédés, hypothèses de régime permanent (non calé sur site)."),
+    4: ("Modèle physique/cinétique NON calé sur site (WaterTAP ASM1/ASM2d/ADM1, membranes 0D, "
+        "orchestration de filière) — calibration ou jar-test nécessaire avant usage."),
 }
 
 _SUFFIXES_UNITES = (
@@ -60,20 +90,33 @@ def fiche_calcul(entrees: Dict[str, Any], modele: str, resultat: Any, confiance:
                  hypotheses: Optional[Dict[str, Any]] = None,
                  unites: Optional[Dict[str, str]] = None,
                  marges: Optional[Dict[str, Any]] = None,
-                 avertissement: str = AVERTISSEMENT) -> Dict[str, Any]:
-    """Enveloppe normalisée d'un résultat de calcul."""
+                 avertissement: str = AVERTISSEMENT,
+                 references: Optional[List[str]] = None,
+                 tracabilite_amont: Optional[List[str]] = None,
+                 base_donnees_thermo: Optional[str] = None,
+                 verifications: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    """Enveloppe normalisée d'un résultat de calcul (auditable et rejouable)."""
     if confiance not in NIVEAUX_CONFIANCE:
         raise ValueError(f"niveau de confiance inconnu : {confiance} (attendu 1-4)")
     return {
+        "id_fiche": str(uuid.uuid4()),
+        "horodatage": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "version_code": _version_code(),
+        "version_dependances": _versions_dependances(),
         "entrees": entrees,
         "hypotheses": hypotheses or {},
         "modele": modele,
+        "base_donnees_thermo": base_donnees_thermo,
+        "references": references or [],
+        "tracabilite_amont": tracabilite_amont or [],
         "unites": unites or {},
         "resultat": resultat,
         "marges": marges or {},
         "confiance": confiance,
         "confiance_definition": NIVEAUX_CONFIANCE[confiance],
+        "verifications": verifications or {},
         "avertissement": avertissement,
+        "warnings": [avertissement] if avertissement else [],
     }
 
 

@@ -35,7 +35,7 @@ cryptography>=42.0.0
 # aucune IA : vérification stœchiométrie / masses molaires / SMILES
 chempy>=0.8
 rdkit>=2023.9
-# PHREEQC embarqué : équilibres aqueux réels (pH, pe, LSI/RSI, spéciation)
+# Moteur PHREEQC via phreeqpython (bibliothèque embarquée) : équilibres aqueux réels
 phreeqpython>=0.5
 chemicals>=1.2
 thermo>=0.2

@@ -297,7 +297,7 @@ def equilibre_phreeqc(ph: float, temperature_c: float = 20.0, calcium_mg_l: floa
                       chlorure_mg_l: float = 0.0, sodium_mg_l: float = 0.0,
                       magnesium_mg_l: float = 0.0, auto_balance_ions: bool = True) -> Dict[str, Any]:
     """
-    Équilibre aqueux réel par PHREEQC embarqué (phreeqpython, 100 % local) :
+    Équilibre aqueux réel via phreeqpython (bindings Python embarquant le moteur PHREEQC compilé, 100 % local) :
     pH, pe, indice de saturation calcite (LSI = SI), RSI, tendance entartrage.
     auto_balance_ions : équilibre la balance ionique (meq/L) en ajustant Cl-
     si déficit d'anions, Na+ sinon — évite les dérives artificielles de pH/SI.
@@ -346,7 +346,8 @@ def equilibre_phreeqc(ph: float, temperature_c: float = 20.0, calcium_mg_l: floa
         tendance = "corrosive"
     else:
         tendance = "équilibrée"
-    return {"moteur": "PHREEQC embarqué (phreeqpython)",
+    return {"moteur": "PHREEQC via phreeqpython (moteur compilé embarqué dans la bibliothèque)",
+            "base_donnees_thermo": "phreeqc.dat (base par défaut livrée avec phreeqpython)",
             "ph": round(ph_reel, 4), "pe": round(pe, 3),
             "lsi": round(lsi, 4), "rsi": round(rsi, 4), "tendance": tendance,
             "balance_ionique_meq_l": round(cations_meq - anions_meq, 4),

@@ -1,0 +1,478 @@
+{
+  "version": 1,
+  "description": "Registre des skills de calcul (source de vérité unique : doc, --help, tests)",
+  "niveaux_confiance": {
+    "1": "stœchiométrie / bilans fermés exacts",
+    "2": "thermodynamique / équilibres aqueux",
+    "3": "dimensionnement préliminaire déterministe (abaques, corrélations, régime permanent)",
+    "4": "modèles physiques/cinétiques non calés sur site"
+  },
+  "skills": [
+    {
+      "id": "chimie_equilibrer",
+      "description": "Équilibre une équation chimique 'A + B -> C' (ChemPy)",
+      "couche": 1,
+      "confiance": 1,
+      "confiance_dynamique": false,
+      "params": {
+        "equation": "str"
+      },
+      "write": false
+    },
+    {
+      "id": "chimie_limitant",
+      "description": "Réactif limitant et avancement max d'une réaction (ChemPy)",
+      "couche": 1,
+      "confiance": 1,
+      "confiance_dynamique": false,
+      "params": {
+        "equation": "str",
+        "quantites": "str",
+        "unite": "str"
+      },
+      "write": false
+    },
+    {
+      "id": "chimie_masse",
+      "description": "Masse molaire (g/mol) exacte d'une formule chimique (ChemPy)",
+      "couche": 1,
+      "confiance": 1,
+      "confiance_dynamique": false,
+      "params": {
+        "formule": "str"
+      },
+      "write": false
+    },
+    {
+      "id": "chimie_smiles",
+      "description": "Valide un SMILES : formule, masse molaire, structure (RDKit)",
+      "couche": 1,
+      "confiance": 1,
+      "confiance_dynamique": false,
+      "params": {
+        "smiles": "str"
+      },
+      "write": false
+    },
+    {
+      "id": "eaux_aeration",
+      "description": "Bassin d'aération ASM1 (WaterTAP) : DCO/NH4/O2/biomasse en sortie",
+      "couche": 4,
+      "confiance": 4,
+      "confiance_dynamique": false,
+      "params": {
+        "debit_m3_j": "float",
+        "volume_m3": "float",
+        "o2_injecte_g_m3s": "float",
+        "temperature_c": "float"
+      },
+      "write": false
+    },
+    {
+      "id": "eaux_aeration_asm2d",
+      "description": "Bassin d'aération ASM2d (WaterTAP) : Bio-P (PO4), NH4, NO3, PAO",
+      "couche": 4,
+      "confiance": 4,
+      "confiance_dynamique": false,
+      "params": {
+        "debit_m3_j": "float",
+        "volume_m3": "float",
+        "o2_injecte_g_m3s": "float",
+        "temperature_c": "float"
+      },
+      "write": false
+    },
+    {
+      "id": "eaux_bilan",
+      "description": "Charges polluantes journalières (kg/j) d'un débit et de concentrations",
+      "couche": 1,
+      "confiance": 1,
+      "confiance_dynamique": false,
+      "params": {
+        "debit_m3_j": "float",
+        "concentrations": "str"
+      },
+      "write": false
+    },
+    {
+      "id": "eaux_bio_avance",
+      "description": "MBBR (charge surfacique), filtres plantés (m²/EH), SBR (cycles)",
+      "couche": 3,
+      "confiance": 3,
+      "confiance_dynamique": false,
+      "params": {
+        "debit_m3_j": "float",
+        "dbo5_kg_j": "float",
+        "dbo5_g_m3": "float"
+      },
+      "write": false
+    },
+    {
+      "id": "eaux_boues",
+      "description": "Production de boues (kg MS/j) : MES retenues + rendement x DCO éliminée",
+      "couche": 2,
+      "confiance": 2,
+      "confiance_dynamique": false,
+      "params": {
+        "debit_m3_j": "float",
+        "mes_in_g_m3": "float",
+        "mes_out_g_m3": "float",
+        "dco_in_g_m3": "float",
+        "dco_out_g_m3": "float",
+        "rendement_y": "float"
+      },
+      "write": false
+    },
+    {
+      "id": "eaux_chaudiere",
+      "description": "Eau de chaudière : dureté, sels apportés, débit de purge",
+      "couche": 3,
+      "confiance": 3,
+      "confiance_dynamique": false,
+      "params": {
+        "durete_th": "float",
+        "salinite_mg_l": "float",
+        "purge_pct": "float",
+        "debit_t_h": "float"
+      },
+      "write": false
+    },
+    {
+      "id": "eaux_clarification",
+      "description": "Clarificateur ASM1 (WaterTAP) : qualité effluent vs boues (underflow)",
+      "couche": 4,
+      "confiance": 4,
+      "confiance_dynamique": false,
+      "params": {
+        "debit_m3_j": "float",
+        "fraction_soluble": "float",
+        "fraction_particulaire": "float"
+      },
+      "write": false
+    },
+    {
+      "id": "eaux_coagulation",
+      "description": "Consommation de coagulant (kg/j), masse molaire vérifiée (ChemPy)",
+      "couche": 3,
+      "confiance": 3,
+      "confiance_dynamique": false,
+      "params": {
+        "debit_m3_j": "float",
+        "dose_mg_l": "float",
+        "reactif": "str"
+      },
+      "write": false
+    },
+    {
+      "id": "eaux_comparer",
+      "description": "Compare les filières de traitement biologique selon des poids de critères",
+      "couche": 3,
+      "confiance": 3,
+      "confiance_dynamique": false,
+      "params": {
+        "poids": "str"
+      },
+      "write": false
+    },
+    {
+      "id": "eaux_daf",
+      "description": "Flottation DAF : ratio A/S, débit d'air (Nm3/h), débit de pressurisation",
+      "couche": 3,
+      "confiance": 3,
+      "confiance_dynamique": false,
+      "params": {
+        "debit_m3_h": "float",
+        "mes_mg_l": "float",
+        "ratio_as": "float"
+      },
+      "write": false
+    },
+    {
+      "id": "eaux_decanteur",
+      "description": "Décanteur : surface (vitesse de Hazen), volume (TSH), hauteur",
+      "couche": 3,
+      "confiance": 3,
+      "confiance_dynamique": false,
+      "params": {
+        "debit_m3_h": "float",
+        "v_hazen": "float",
+        "tsh_min": "float"
+      },
+      "write": false
+    },
+    {
+      "id": "eaux_depassement",
+      "description": "Compare une mesure à une limite de rejet (ratio, écart, mmol/L)",
+      "couche": 1,
+      "confiance": 1,
+      "confiance_dynamique": false,
+      "params": {
+        "parametre": "str",
+        "mesure_mg_l": "float",
+        "limite_mg_l": "float",
+        "formule": "str"
+      },
+      "write": false
+    },
+    {
+      "id": "eaux_desinfection",
+      "description": "C.t (T10), breakpoint chlore (azote en N-NH4), dose UV/UVT",
+      "couche": 3,
+      "confiance": 3,
+      "confiance_dynamique": false,
+      "params": {
+        "c_mg_l": "float",
+        "t10_min": "float",
+        "dose_uv_mj_cm2": "float",
+        "uvt_pct": "float",
+        "n_nh4_mg_l": "float"
+      },
+      "write": false
+    },
+    {
+      "id": "eaux_digestion",
+      "description": "Digesteur anaérobie ADM1 (WaterTAP) : production de biogaz CH4, DCO de sortie",
+      "couche": 4,
+      "confiance": 4,
+      "confiance_dynamique": false,
+      "params": {
+        "debit_m3_j": "float",
+        "volume_liquide_m3": "float",
+        "volume_gaz_m3": "float",
+        "temperature_c": "float"
+      },
+      "write": false
+    },
+    {
+      "id": "eaux_dose",
+      "description": "Dose théorique de réactif (kg/j) pour ramener un polluant sous sa limite (stœchiométrie vérifiée)",
+      "couche": 2,
+      "confiance": 2,
+      "confiance_dynamique": true,
+      "params": {
+        "equation": "str",
+        "cible": "str",
+        "reactif": "str",
+        "mesure_mg_l": "float",
+        "limite_mg_l": "float",
+        "debit_m3_j": "float"
+      },
+      "write": false
+    },
+    {
+      "id": "eaux_dtg",
+      "description": "Régime dynamique : bassin tampon anti-pointe + stress-test DTG multi-scénarios",
+      "couche": 3,
+      "confiance": 3,
+      "confiance_dynamique": false,
+      "params": {
+        "debit_moyen_m3_j": "float",
+        "debit_pointe_m3_j": "float",
+        "duree_pointe_h": "float",
+        "limite_mg_l": "float"
+      },
+      "write": false
+    },
+    {
+      "id": "eaux_echange_ions",
+      "description": "Résine échangeuse d'ions 0D Freundlich (WaterTAP) : capacité résine, BV",
+      "couche": 4,
+      "confiance": 4,
+      "confiance_dynamique": false,
+      "params": {
+        "debit_m3_s": "float",
+        "conc_cible_kg_m3": "float",
+        "nombre_colonnes": "int"
+      },
+      "write": false
+    },
+    {
+      "id": "eaux_equilibres",
+      "description": "LSI/RSI (entartrage), solubilité hydroxydes métalliques vs pH",
+      "couche": 2,
+      "confiance": 2,
+      "confiance_dynamique": false,
+      "params": {
+        "ph": "float",
+        "temperature_c": "float",
+        "calcium_mg_l": "float",
+        "tac_mg_l": "float",
+        "tds_mg_l": "float",
+        "metal": "str"
+      },
+      "write": false
+    },
+    {
+      "id": "eaux_filiere",
+      "description": "Orchestrateur de filière : passes itératives avec recyclage en tête, OPEX agrégé",
+      "couche": 4,
+      "confiance": 4,
+      "confiance_dynamique": true,
+      "params": {
+        "debit_m3_j": "float",
+        "dco_entree": "float",
+        "dco_limite": "float",
+        "recyclage_pct": "float"
+      },
+      "write": false
+    },
+    {
+      "id": "eaux_floculation",
+      "description": "Cuve de floculation : volume, gradient G, critère de Camp G*t",
+      "couche": 3,
+      "confiance": 3,
+      "confiance_dynamique": false,
+      "params": {
+        "debit_m3_h": "float",
+        "g_s": "float",
+        "t_s": "float"
+      },
+      "write": false
+    },
+    {
+      "id": "eaux_fractionnement",
+      "description": "Fractionne DCO/DBO5/MES/NTK/P en vecteur d'état ASM2d (ATV/STOWA, conservation de masse)",
+      "couche": 3,
+      "confiance": 3,
+      "confiance_dynamique": false,
+      "params": {
+        "dco_tot": "float",
+        "dbo5": "float",
+        "mes": "float",
+        "ntk": "float",
+        "ptot": "float"
+      },
+      "write": false
+    },
+    {
+      "id": "eaux_gac",
+      "description": "Dimensionnement charbon actif (isotherme Freundlich) : masse GAC, durée de vie",
+      "couche": 3,
+      "confiance": 3,
+      "confiance_dynamique": false,
+      "params": {
+        "debit_m3_j": "float",
+        "c0": "float",
+        "ce": "float",
+        "k": "float",
+        "n": "float"
+      },
+      "write": false
+    },
+    {
+      "id": "eaux_membrane_uf",
+      "description": "UF/MF/MBR : surface via flux net LMH (rétrolavages/CEB), Lp, PTM",
+      "couche": 3,
+      "confiance": 3,
+      "confiance_dynamique": false,
+      "params": {
+        "debit_m3_j": "float",
+        "flux_lmh": "float",
+        "duree_filtration_min": "float",
+        "duree_retrolavage_min": "float",
+        "ptm_bar": "float"
+      },
+      "write": false
+    },
+    {
+      "id": "eaux_nanofiltration",
+      "description": "Modèle de nanofiltration 0D (WaterTAP, ions Na+/Cl-) : rejet, perméat, rétentat",
+      "couche": 4,
+      "confiance": 4,
+      "confiance_dynamique": false,
+      "params": {
+        "debit_kg_s": "float",
+        "salinite_g_l": "float",
+        "pression_feed_bar": "float",
+        "recovery": "float",
+        "aire_m2": "float",
+        "rejet_nacl": "float"
+      },
+      "write": false
+    },
+    {
+      "id": "eaux_osmose",
+      "description": "Modèle d'osmose inverse 0D (WaterTAP) : perméat, rétentat, récupération",
+      "couche": 4,
+      "confiance": 4,
+      "confiance_dynamique": false,
+      "params": {
+        "debit_kg_s": "float",
+        "salinite_g_l": "float",
+        "pression_feed_bar": "float",
+        "aire_m2": "float"
+      },
+      "write": false
+    },
+    {
+      "id": "eaux_oxygene_opex",
+      "description": "AOR->SOR, débit air surpresseurs, OPEX €/m3",
+      "couche": 3,
+      "confiance": 3,
+      "confiance_dynamique": false,
+      "params": {
+        "aor_kg_j": "float",
+        "debit_m3_j": "float",
+        "kwh_j": "float",
+        "reactifs_eur_j": "float"
+      },
+      "write": false
+    },
+    {
+      "id": "eaux_phreeqc",
+      "description": "Équilibre aqueux réel par moteur PHREEQC (via phreeqpython, base phreeqc.dat) : pH, pe, LSI, RSI, tendance",
+      "couche": 2,
+      "confiance": 2,
+      "confiance_dynamique": false,
+      "params": {
+        "ph": "float",
+        "temperature_c": "float",
+        "calcium_mg_l": "float",
+        "tac_mg_l": "float"
+      },
+      "write": false
+    },
+    {
+      "id": "eaux_pompage",
+      "description": "Pertes de charge (Darcy), puissance pompe (HMT), NPSH",
+      "couche": 3,
+      "confiance": 3,
+      "confiance_dynamique": false,
+      "params": {
+        "debit_m3_h": "float",
+        "diametre_m": "float",
+        "longueur_m": "float",
+        "hmt_m": "float",
+        "rendement": "float"
+      },
+      "write": false
+    },
+    {
+      "id": "eaux_tour",
+      "description": "Tour de refroidissement : évaporation, purge, appoint (cycles de concentration)",
+      "couche": 3,
+      "confiance": 3,
+      "confiance_dynamique": false,
+      "params": {
+        "debit_m3_h": "float",
+        "delta_t": "float",
+        "pertes_evap_pct": "float",
+        "cycles": "float"
+      },
+      "write": false
+    },
+    {
+      "id": "eaux_zld",
+      "description": "ZLD thermique : BPE, bilan évaporation, puissance CMV",
+      "couche": 3,
+      "confiance": 3,
+      "confiance_dynamique": false,
+      "params": {
+        "eau_m3_j": "float",
+        "evaporee_m3_j": "float",
+        "tds_mg_l": "float"
+      },
+      "write": false
+    }
+  ]
+}

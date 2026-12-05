@@ -3395,7 +3395,9 @@ def build_parser() -> argparse.ArgumentParser:
     ea_ch.add_argument("--debit", type=float, default=1.0, help="vapeur t/h")
     ea_ch.add_argument("--json", action="store_true")
     ea_ch.set_defaults(func=cmd_eaux_chaudiere)
-    ea_dim = ea_sub.add_parser("dim", help="Dimensionnement (Hazen, DAF, G.t, LSI, UF, UV, SOR, ZLD, MBBR, DTG...) : --params k=v,...")
+    ea_dim = ea_sub.add_parser("dim",
+        help="Namespace « couche physique » (niveau 3-4) : eaux dim <fonction> --params k=v,... "
+             "(Hazen, DAF, G.t, LSI, UF, UV, SOR, ZLD, MBBR, DTG, PHREEQC, filiere...)")
     ea_dim.add_argument("fonction", choices=[
         "decanteur_hazen", "daf", "floculation", "pertes_charge", "pompage", "npsh",
         "lsi_rsi", "solubilite_metal", "ratio_fe_p", "membrane_uf", "permeabilite",

@@ -26,6 +26,7 @@ class Skill:
     write: bool = False
     handler: Optional[Callable[..., Any]] = None
     confiance: int = 0  # 0 = pas de fiche_calcul ; 1-4 = niveau (voir core.fiche)
+    confiance_fn: Optional[Callable[[Dict[str, Any]], int]] = None  # confiance dynamique selon params
     alias: Dict[str, str] = field(default_factory=dict)  # ancien nom -> nouveau nom (déprécié)
 
     def to_dict(self) -> Dict[str, Any]:
@@ -460,7 +461,7 @@ BUILTIN_SKILLS: Dict[str, Skill] = {
         Skill("eaux_dtg", "Régime dynamique : bassin tampon anti-pointe + stress-test DTG multi-scénarios",
               {"debit_moyen_m3_j": "float", "debit_pointe_m3_j": "float", "duree_pointe_h": "float",
                "limite_mg_l": "float"}, False, _skill_eaux_dtg),
-        Skill("eaux_phreeqc", "Équilibre aqueux réel par PHREEQC embarqué : pH, pe, LSI, RSI, tendance",
+        Skill("eaux_phreeqc", "Équilibre aqueux réel par moteur PHREEQC (via phreeqpython, base phreeqc.dat) : pH, pe, LSI, RSI, tendance",
               {"ph": "float", "temperature_c": "float", "calcium_mg_l": "float", "tac_mg_l": "float"},
               False, _skill_eaux_phreeqc),
         Skill("eaux_aeration_asm2d", "Bassin d'aération ASM2d (WaterTAP) : Bio-P (PO4), NH4, NO3, PAO",
@@ -479,22 +480,46 @@ BUILTIN_SKILLS: Dict[str, Skill] = {
 CONFIANCE_PAR_SKILL: Dict[str, int] = {
     # 1 — stœchiométrie / bilans fermés exacts
     "chimie_masse": 1, "chimie_equilibrer": 1, "chimie_limitant": 1, "chimie_smiles": 1,
-    "eaux_bilan": 1, "eaux_dose": 1, "eaux_depassement": 1,
+    "eaux_bilan": 1, "eaux_depassement": 1,
+    "eaux_dose": 2,  # défaut prudent ; affiné par réactif via confiance_fn (1 = stœchio pure)
     # 2 — thermodynamique / équilibres aqueux
     "eaux_phreeqc": 2, "eaux_equilibres": 2, "eaux_boues": 2,
-    # 3 — dimensionnement préliminaire déterministe / abaques
+    # 3 — dimensionnement préliminaire déterministe / abaques / corrélations
     "eaux_comparer": 3, "eaux_decanteur": 3, "eaux_daf": 3, "eaux_floculation": 3,
     "eaux_pompage": 3, "eaux_membrane_uf": 3, "eaux_desinfection": 3, "eaux_oxygene_opex": 3,
     "eaux_zld": 3, "eaux_bio_avance": 3, "eaux_gac": 3, "eaux_coagulation": 3,
     "eaux_tour": 3, "eaux_chaudiere": 3, "eaux_dtg": 3, "eaux_fractionnement": 3,
-    "eaux_osmose": 3, "eaux_nanofiltration": 3, "eaux_echange_ions": 3,
-    # 4 — modèles cinétiques/physiques non calés sur site
+    # 4 — modèles physiques/cinétiques non calés sur site (WaterTAP, orchestration)
+    "eaux_osmose": 4, "eaux_nanofiltration": 4, "eaux_echange_ions": 4,
     "eaux_aeration": 4, "eaux_aeration_asm2d": 4, "eaux_digestion": 4, "eaux_filiere": 4,
+    "eaux_clarification": 4,
 }
+
+# Confiance de eaux_dose selon le réactif : 1 = stœchiométrie pure (base/acide pur),
+# 2 = réactif à basicité/teneur variable (coagulants). Défaut : 2 (prudent).
+CONFIANCE_DOSE_PAR_REACTIF: Dict[str, int] = {
+    "naoh": 1, "ca(oh)2": 1, "h2so4": 1, "hcl": 1, "nahco3": 1, "caso4": 1,
+    "na2co3": 1, "caco3": 1, "mgo": 1, "mg(oh)2": 1, "h3po4": 1,
+}
+
+
+def _confiance_dose(params: Dict[str, Any]) -> int:
+    reactif = str(params.get("reactif", "")).strip().lower().replace(" ", "")
+    return CONFIANCE_DOSE_PAR_REACTIF.get(reactif, 2)
+
+
+def _confiance_filiere(params: Dict[str, Any]) -> int:
+    # Maillon faible : la filière enchaîne des modèles non calés sur site (niveau 4).
+    return max(CONFIANCE_PAR_SKILL.get(n, 4) for n in (
+        "eaux_aeration", "eaux_clarification", "eaux_fractionnement", "eaux_depassement"))
+
 
 for _nom, _niveau in CONFIANCE_PAR_SKILL.items():
     if _nom in BUILTIN_SKILLS:
         BUILTIN_SKILLS[_nom].confiance = _niveau
+
+BUILTIN_SKILLS["eaux_dose"].confiance_fn = _confiance_dose
+BUILTIN_SKILLS["eaux_filiere"].confiance_fn = _confiance_filiere
 
 ALIAS_PAR_SKILL: Dict[str, Dict[str, str]] = {
     "eaux_boues": {"mes_in": "mes_in_g_m3", "mes_out": "mes_out_g_m3",
@@ -562,10 +587,14 @@ def run_skill(nom: str, params: Optional[Dict[str, Any]] = None,
     except Exception as e:
         logger.error("Skill %s en échec : %s", nom, e)
         raise SkillsError(f"Échec du skill '{nom}' : {e}") from e
-    if skill.confiance > 0:
+    confiance = skill.confiance_fn(params) if skill.confiance_fn else skill.confiance
+    if confiance > 0:
         hypotheses = {"parametres_par_defaut": "voir schéma du skill"}
         if deprecies:
             hypotheses["alias_deprecies"] = deprecies
+        if skill.confiance_fn:
+            hypotheses["confiance_dynamique"] = (
+                "niveau calculé selon les paramètres (réactif / maillon faible de la filière)")
         result = fiche_calcul(entrees=params, modele=skill.description, resultat=result,
-                              confiance=skill.confiance, hypotheses=hypotheses)
+                              confiance=confiance, hypotheses=hypotheses)
     return {"skill": nom, "ok": True, "result": result}
