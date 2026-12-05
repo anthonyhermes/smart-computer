@@ -92,7 +92,10 @@ def test_skills_chimie_enregistres():
     for nom in ("chimie_masse", "chimie_equilibrer", "chimie_limitant", "chimie_smiles"):
         assert nom in BUILTIN_SKILLS
         assert BUILTIN_SKILLS[nom].write is False
-    res = run_skill("chimie_masse", {"formule": "H2O"})["result"]
+    from hermes_local.core.fiche import desarmorcer
+    fiche = run_skill("chimie_masse", {"formule": "H2O"})["result"]
+    assert fiche["confiance"] == 1 and "avertissement" in fiche and "entrees" in fiche
+    res = desarmorcer(fiche)
     assert res["masse_molaire_g_mol"] == pytest.approx(18.015, abs=0.01)
-    res = run_skill("chimie_smiles", {"smiles": "CCO"})["result"]
+    res = desarmorcer(run_skill("chimie_smiles", {"smiles": "CCO"})["result"])
     assert res["formule"] == "C2H6O"

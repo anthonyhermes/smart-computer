@@ -25,13 +25,16 @@ class Skill:
     params: Dict[str, str] = field(default_factory=dict)  # nom -> type ("str", "int", ...)
     write: bool = False
     handler: Optional[Callable[..., Any]] = None
+    confiance: int = 0  # 0 = pas de fiche_calcul ; 1-4 = niveau (voir core.fiche)
+    alias: Dict[str, str] = field(default_factory=dict)  # ancien nom -> nouveau nom (déprécié)
 
     def to_dict(self) -> Dict[str, Any]:
         return {
             "nom": self.nom,
             "description": self.description,
             "params": self.params,
-            "write": self.write
+            "write": self.write,
+            "confiance": self.confiance,
         }
 
 
@@ -184,6 +187,16 @@ BUILTIN_SKILLS: Dict[str, Skill] = {
 }
 
 
+CONFIANCE_PAR_SKILL: Dict[str, int] = {
+    # couche 1 (fondation) : stœchiométrie / identifications exactes
+    "chimie_masse": 1, "chimie_equilibrer": 1, "chimie_limitant": 1, "chimie_smiles": 1,
+}
+
+for _nom, _niveau in CONFIANCE_PAR_SKILL.items():
+    if _nom in BUILTIN_SKILLS:
+        BUILTIN_SKILLS[_nom].confiance = _niveau
+
+
 class SkillsError(Exception):
     """Erreur de skill (inconnu, paramètres invalides)."""
 
@@ -209,19 +222,26 @@ def run_skill(nom: str, params: Optional[Dict[str, Any]] = None,
     Refuse les skills d'écriture si allow_write=False (défense en profondeur,
     ex: API locale en lecture seule).
     """
+    from hermes_local.core.fiche import fiche_calcul, unite_reconnue
     skill = get_skill(nom)
     if skill.write and not allow_write:
         raise SkillsError(f"Skill '{nom}' en écriture refusé (allow_write=False)")
     if skill.handler is None:
         raise SkillsError(f"Skill '{nom}' sans handler")
     params = dict(params or {})
+    deprecies = {}
+    for ancien, nouveau in skill.alias.items():
+        if ancien in params and nouveau not in params:
+            params[nouveau] = params.pop(ancien)
+            deprecies[ancien] = nouveau
     for pname, ptype in skill.params.items():
+        if not unite_reconnue(pname):
+            raise SkillsError(
+                f"Paramètre '{pname}' sans suffixe d'unité reconnu "
+                f"(ex: _mg_l, _m3_j, _bar) — rejeté pour éviter les erreurs de conversion")
         if pname not in params:
-            if ptype == "int":
-                params[pname] = 0
-            else:
-                params[pname] = ""
-        elif ptype == "int":
+            continue  # laisser le défaut du handler s'appliquer
+        if ptype == "int":
             try:
                 params[pname] = int(params[pname])
             except (TypeError, ValueError) as e:
@@ -233,4 +253,10 @@ def run_skill(nom: str, params: Optional[Dict[str, Any]] = None,
     except Exception as e:
         logger.error("Skill %s en échec : %s", nom, e)
         raise SkillsError(f"Échec du skill '{nom}' : {e}") from e
+    if skill.confiance > 0:
+        hypotheses = {"parametres_par_defaut": "voir schéma du skill"}
+        if deprecies:
+            hypotheses["alias_deprecies"] = deprecies
+        result = fiche_calcul(entrees=params, modele=skill.description, resultat=result,
+                              confiance=skill.confiance, hypotheses=hypotheses)
     return {"skill": nom, "ok": True, "result": result}
