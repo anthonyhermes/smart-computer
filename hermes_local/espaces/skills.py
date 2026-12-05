@@ -252,6 +252,79 @@ def _skill_eaux_chaudiere(durete_th: float = 0.0, salinite_mg_l: float = 100.0,
                      purge_pct=purge_pct, debit_vapeur_t_h=debit_t_h)
 
 
+def _skill_eaux_decanteur(debit_m3_h: float = 100.0, v_hazen: float = 1.0, tsh_min: float = 90.0) -> Dict[str, Any]:
+    from hermes_local.espaces.eaux_dim import decanteur_hazen
+    return decanteur_hazen(debit_m3_h, v_hazen, tsh_min)
+
+
+def _skill_eaux_daf(debit_m3_h: float = 100.0, mes_mg_l: float = 100.0, ratio_as: float = 0.02) -> Dict[str, Any]:
+    from hermes_local.espaces.eaux_dim import daf
+    return daf(debit_m3_h, mes_mg_l, ratio_as=ratio_as)
+
+
+def _skill_eaux_floculation(debit_m3_h: float = 100.0, g_s: float = 40.0, t_s: float = 1200.0) -> Dict[str, Any]:
+    from hermes_local.espaces.eaux_dim import floculation
+    return floculation(debit_m3_h, g_s, t_s)
+
+
+def _skill_eaux_pompage(debit_m3_h: float = 100.0, diametre_m: float = 0.3, longueur_m: float = 100.0,
+                        hmt_m: float = 20.0, rendement: float = 0.7) -> Dict[str, Any]:
+    from hermes_local.espaces.eaux_dim import npsh, pertes_charge, pompage
+    return {"pertes_charge": pertes_charge(debit_m3_h, diametre_m, longueur_m),
+            "puissance": pompage(debit_m3_h, hmt_m, rendement),
+            "npsh": npsh()}
+
+
+def _skill_eaux_equilibres(ph: float = 7.5, temperature_c: float = 20.0, calcium_mg_l: float = 100.0,
+                           tac_mg_l: float = 200.0, tds_mg_l: float = 400.0, metal: str = "Cu") -> Dict[str, Any]:
+    from hermes_local.espaces.eaux_dim import lsi_rsi, solubilite_metal
+    return {"lsi_rsi": lsi_rsi(ph, temperature_c, calcium_mg_l, tac_mg_l, tds_mg_l),
+            "solubilite": solubilite_metal(metal, ph)}
+
+
+def _skill_eaux_membrane_uf(debit_m3_j: float = 1000.0, flux_lmh: float = 60.0,
+                            duree_filtration_min: float = 30.0, duree_retrolavage_min: float = 2.0,
+                            ptm_bar: float = 2.0) -> Dict[str, Any]:
+    from hermes_local.espaces.eaux_dim import membrane_uf, permeabilite
+    return {"dimensionnement": membrane_uf(debit_m3_j, flux_lmh, duree_filtration_min, duree_retrolavage_min),
+            "permeabilite": permeabilite(flux_lmh, ptm_bar)}
+
+
+def _skill_eaux_desinfection(c_mg_l: float = 1.0, t10_min: float = 20.0, dose_uv_mj: float = 40.0,
+                             uvt_pct: float = 90.0, nh4_mg_l: float = 0.5) -> Dict[str, Any]:
+    from hermes_local.espaces.eaux_dim import breakpoint_chlore, ct_desinfection, dose_uv
+    return {"ct": ct_desinfection(c_mg_l, t10_min), "uv": dose_uv(dose_uv_mj, uvt_pct),
+            "breakpoint": breakpoint_chlore(0.5, nh4_mg_l)}
+
+
+def _skill_eaux_oxygene_opex(aor_kg_j: float = 500.0, debit_m3_j: float = 1000.0,
+                             kwh_j: float = 300.0, reactifs_eur_j: float = 20.0) -> Dict[str, Any]:
+    from hermes_local.espaces.eaux_dim import opex_m3, sor_depuis_aor
+    return {"aeration": sor_depuis_aor(aor_kg_j),
+            "opex": opex_m3(debit_m3_j, kwh_j, reactifs_eur_j=reactifs_eur_j)}
+
+
+def _skill_eaux_zld(eau_m3_j: float = 100.0, evaporee_m3_j: float = 90.0, tds_mg_l: float = 50000.0) -> Dict[str, Any]:
+    from hermes_local.espaces.eaux_dim import bilan_evaporation, bpe_elevation
+    return {"bpe": bpe_elevation(tds_mg_l), "evaporation": bilan_evaporation(eau_m3_j, evaporee_m3_j)}
+
+
+def _skill_eaux_bio_avance(debit_m3_j: float = 1000.0, dbo5_kg_j: float = 200.0,
+                           dbo5_g_m3: float = 200.0) -> Dict[str, Any]:
+    from hermes_local.espaces.eaux_dim import filtres_plantes, mbbr, sbr
+    return {"mbbr": mbbr(debit_m3_j, dbo5_kg_j), "filtres_plantes": filtres_plantes(debit_m3_j, dbo5_g_m3),
+            "sbr": sbr(debit_m3_j, dbo5_kg_j)}
+
+
+def _skill_eaux_dtg(debit_moyen_m3_j: float = 1000.0, debit_pointe_m3_j: float = 2500.0,
+                    duree_pointe_h: float = 2.0, limite_mg_l: float = 100.0) -> Dict[str, Any]:
+    from hermes_local.espaces.eaux_dim import bassin_tampon, stress_dtg
+    return {"tampon": bassin_tampon(debit_moyen_m3_j, debit_pointe_m3_j, duree_pointe_h),
+            "stress": stress_dtg(debit_moyen_m3_j, [
+                {"nom": "hiver", "concentration": 80.0}, {"nom": "ete", "concentration": 120.0}],
+                limite_mg_l=limite_mg_l)}
+
+
 BUILTIN_SKILLS: Dict[str, Skill] = {
     s.nom: s for s in [
         Skill("kb_ask", "Pose une question à la base de connaissances (RAG local)",
@@ -329,6 +402,34 @@ BUILTIN_SKILLS: Dict[str, Skill] = {
         Skill("eaux_chaudiere", "Eau de chaudière : dureté, sels apportés, débit de purge",
               {"durete_th": "float", "salinite_mg_l": "float", "purge_pct": "float", "debit_t_h": "float"},
               False, _skill_eaux_chaudiere),
+        Skill("eaux_decanteur", "Décanteur : surface (vitesse de Hazen), volume (TSH), hauteur",
+              {"debit_m3_h": "float", "v_hazen": "float", "tsh_min": "float"}, False, _skill_eaux_decanteur),
+        Skill("eaux_daf", "Flottation DAF : ratio A/S, débit d'air (Nm3/h), débit de pressurisation",
+              {"debit_m3_h": "float", "mes_mg_l": "float", "ratio_as": "float"}, False, _skill_eaux_daf),
+        Skill("eaux_floculation", "Cuve de floculation : volume, gradient G, critère de Camp G*t",
+              {"debit_m3_h": "float", "g_s": "float", "t_s": "float"}, False, _skill_eaux_floculation),
+        Skill("eaux_pompage", "Pertes de charge (Darcy), puissance pompe (HMT), NPSH",
+              {"debit_m3_h": "float", "diametre_m": "float", "longueur_m": "float", "hmt_m": "float",
+               "rendement": "float"}, False, _skill_eaux_pompage),
+        Skill("eaux_equilibres", "LSI/RSI (entartrage), solubilité hydroxydes métalliques vs pH",
+              {"ph": "float", "temperature_c": "float", "calcium_mg_l": "float", "tac_mg_l": "float",
+               "tds_mg_l": "float", "metal": "str"}, False, _skill_eaux_equilibres),
+        Skill("eaux_membrane_uf", "UF/MF/MBR : surface via flux net LMH (rétrolavages/CEB), Lp, PTM",
+              {"debit_m3_j": "float", "flux_lmh": "float", "duree_filtration_min": "float",
+               "duree_retrolavage_min": "float", "ptm_bar": "float"}, False, _skill_eaux_membrane_uf),
+        Skill("eaux_desinfection", "C.t (T10), breakpoint chlore, dose UV/UVT",
+              {"c_mg_l": "float", "t10_min": "float", "dose_uv_mj": "float", "uvt_pct": "float",
+               "nh4_mg_l": "float"}, False, _skill_eaux_desinfection),
+        Skill("eaux_oxygene_opex", "AOR->SOR, débit air surpresseurs, OPEX €/m3",
+              {"aor_kg_j": "float", "debit_m3_j": "float", "kwh_j": "float", "reactifs_eur_j": "float"},
+              False, _skill_eaux_oxygene_opex),
+        Skill("eaux_zld", "ZLD thermique : BPE, bilan évaporation, puissance CMV",
+              {"eau_m3_j": "float", "evaporee_m3_j": "float", "tds_mg_l": "float"}, False, _skill_eaux_zld),
+        Skill("eaux_bio_avance", "MBBR (charge surfacique), filtres plantés (m²/EH), SBR (cycles)",
+              {"debit_m3_j": "float", "dbo5_kg_j": "float", "dbo5_g_m3": "float"}, False, _skill_eaux_bio_avance),
+        Skill("eaux_dtg", "Régime dynamique : bassin tampon anti-pointe + stress-test DTG multi-scénarios",
+              {"debit_moyen_m3_j": "float", "debit_pointe_m3_j": "float", "duree_pointe_h": "float",
+               "limite_mg_l": "float"}, False, _skill_eaux_dtg),
     ]
 }
 

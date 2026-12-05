@@ -1679,6 +1679,30 @@ def cmd_eaux_chaudiere(args) -> int:
     return _chimie_json_ou_texte(args, res, lignes)
 
 
+def cmd_eaux_dim(args) -> int:
+    import hermes_local.espaces.eaux_dim as dim
+    from hermes_local.espaces.eaux import EauxError
+    fonc = getattr(dim, args.fonction, None)
+    if fonc is None:
+        print(f"Erreur : fonction inconnue {args.fonction}", file=sys.stderr)
+        return 1
+    params = {}
+    for paire in (args.params or "").split(","):
+        if "=" in paire:
+            k, v = paire.split("=", 1)
+            try:
+                params[k.strip()] = float(v.strip())
+            except ValueError:
+                params[k.strip()] = v.strip()
+    try:
+        res = fonc(**params)
+    except (EauxError, TypeError, ValueError) as e:
+        print(f"Erreur : {e}", file=sys.stderr)
+        return 1
+    lignes = [f"{args.fonction} :"] + [f"  {k} = {v}" for k, v in res.items()]
+    return _chimie_json_ou_texte(args, res, lignes)
+
+
 def cmd_diff(args) -> int:
     from hermes_local.knowledge.diff_docs import compare_files, compare_texts
     if args.fichier_a and args.fichier_b:
@@ -3347,6 +3371,16 @@ def build_parser() -> argparse.ArgumentParser:
     ea_ch.add_argument("--debit", type=float, default=1.0, help="vapeur t/h")
     ea_ch.add_argument("--json", action="store_true")
     ea_ch.set_defaults(func=cmd_eaux_chaudiere)
+    ea_dim = ea_sub.add_parser("dim", help="Dimensionnement (Hazen, DAF, G.t, LSI, UF, UV, SOR, ZLD, MBBR, DTG...) : --params k=v,...")
+    ea_dim.add_argument("fonction", choices=[
+        "decanteur_hazen", "daf", "floculation", "pertes_charge", "pompage", "npsh",
+        "lsi_rsi", "solubilite_metal", "ratio_fe_p", "membrane_uf", "permeabilite",
+        "ct_desinfection", "breakpoint_chlore", "dose_uv", "sor_depuis_aor", "opex_m3",
+        "bpe_elevation", "bilan_evaporation", "mbbr", "filtres_plantes", "sbr",
+        "bassin_tampon", "stress_dtg"])
+    ea_dim.add_argument("--params", default="", help="k=v,k2=v2 (valeurs numériques)")
+    ea_dim.add_argument("--json", action="store_true")
+    ea_dim.set_defaults(func=cmd_eaux_dim)
 
     return parser
 
