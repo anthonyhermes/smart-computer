@@ -24,7 +24,9 @@ def test_app_se_charge_sans_erreur(tmp_path, monkeypatch):
         id_site TEXT, skill_nom TEXT, point_mesure TEXT, fiche_json TEXT NOT NULL)""")
     fiche = {"id_fiche": "t1", "horodatage": "2026-01-01T00:00:00+00:00", "modele": "test",
              "confiance": 1, "entrees": {}, "resultat": {"x": 1}, "warnings": []}
-    con.execute("INSERT INTO fiches VALUES (?,?,?,?,?,?,?,?)",
+    con.execute("""INSERT INTO fiches
+        (id_fiche, horodatage, modele, confiance, fiche_json, id_site, skill_nom, point_mesure)
+        VALUES (?,?,?,?,?,?,?,?)""",
                 ("t1", fiche["horodatage"], "test", 1, json.dumps(fiche), "S1", "test", "rejet"))
     con.commit()
     con.close()

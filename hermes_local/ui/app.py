@@ -44,8 +44,15 @@ def _fiches_filtrees(id_site: str = "", point_mesure: str = "", confiance_min: i
         f"SELECT id_fiche, horodatage, modele, confiance, id_site, point_mesure, fiche_json "
         f"FROM fiches WHERE {' AND '.join(where)} ORDER BY horodatage DESC LIMIT ?", args).fetchall()
     con.close()
-    return [{"id_fiche": r[0], "horodatage": r[1], "modele": r[2], "confiance": r[3],
-             "id_site": r[4], "point_mesure": r[5], "fiche": json.loads(r[6])} for r in rows]
+    out = []
+    for r in rows:
+        try:
+            fiche = json.loads(r[6])
+        except (json.JSONDecodeError, TypeError):
+            fiche = {"resultat": {}, "warnings": ["fiche_json illisible"]}
+        out.append({"id_fiche": r[0], "horodatage": r[1], "modele": r[2], "confiance": r[3],
+                    "id_site": r[4], "point_mesure": r[5], "fiche": fiche})
+    return out
 
 
 def main() -> None:
