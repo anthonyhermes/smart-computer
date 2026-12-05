@@ -221,3 +221,20 @@ def test_balayage_et_rejeu_site():
     assert len(tab) == 2 and fiche["resultat"]["bornes"]["min"] == 100.0
     r2 = run_skill("eaux_rejeu_site", {"id_site": "TEST-SITE"})
     assert r2["result"]["resultat"]["total"] >= 2
+
+
+def test_routage_llm_deux_temps():
+    from hermes_local.espaces.registry import selectionner_skills
+    # requête métier -> filtrage audit (16 skills tagués)
+    r = selectionner_skills("autosurveillance STEP-01 bilan rejet < LQ campagne", confiance_min=4)
+    assert r["n"] >= 10 and "audit" in r["mode"]
+    # requête vide -> jeu minimal <= 6
+    r2 = selectionner_skills("", confiance_min=4)
+    assert r2["n"] <= 6
+    assert any(s["id"] == "eaux_selectionner_domaine" for s in r2["skills"])
+    # mode strict : niveaux 3-4 invisibles
+    r3 = selectionner_skills("bilan rejet", confiance_min=2)
+    assert all(s["confiance"] <= 2 for s in r3["skills"])
+    # méta-outil de découverte
+    r4 = run_skill("eaux_selectionner_domaine", {"domaine": "thermo", "confiance_max": 4})
+    assert r4["result"]["n"] >= 5
