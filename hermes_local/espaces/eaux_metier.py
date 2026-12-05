@@ -26,9 +26,13 @@ _ALIAS_LQ = {
 }
 
 
-def _appliquer_lq(valeur: float, lq_mg_l: float, convention_lq: str) -> tuple:
-    """Applique la convention de censure < LQ. Retourne (valeur, trace)."""
-    if lq_mg_l > 0 and valeur < lq_mg_l:
+def _appliquer_lq(valeur: float, lq_mg_l: float, convention_lq: str, explicite: bool = False) -> tuple:
+    """Applique la convention de censure < LQ. Retourne (valeur, trace).
+
+    explicite=True (LQ fournie pour ce paramètre, ex. export labo '< 30') :
+    une valeur égale à la LQ est aussi censurée (c'est un '< LQ' rapporté).
+    """
+    if lq_mg_l > 0 and (valeur < lq_mg_l or (explicite and valeur == lq_mg_l)):
         conv = convention_lq.strip().lower() or "lq_2"
         if conv not in _CONVENTIONS_LQ:
             raise EauxMetierError(f"convention_lq : {_CONVENTIONS_LQ}")
@@ -41,7 +45,7 @@ def coherence_analyse(ca_mg_l: float = 0.0, mg_mg_l: float = 0.0, na_mg_l: float
                       cl_mg_l: float = 0.0, no3_mg_l: float = 0.0,
                       dco_mg_l: float = 0.0, dbo5_mg_l: float = 0.0,
                       ntk_mg_l: float = 0.0, n_nh4_mg_l: float = 0.0,
-                      ptot_mg_l: float = 0.0, po4_mg_l: float = 0.0,
+                      ptot_mg_l: float = 0.0, po4_mg_l: float = 0.0, mes_mg_l: float = 0.0,
                       conduc_mes_us_cm: float = 0.0,
                       lq_mg_l: float = 0.0, convention_lq: str = "lq_2",
                       lqs_par_parametre: str = "", id_site: str = "",
@@ -75,7 +79,7 @@ def coherence_analyse(ca_mg_l: float = 0.0, mg_mg_l: float = 0.0, na_mg_l: float
     for _nom, _val in (("dco_mg_l", dco_mg_l), ("dbo5_mg_l", dbo5_mg_l),
                        ("ntk_mg_l", ntk_mg_l), ("ptot_mg_l", ptot_mg_l)):
         _lq = lqs.get(_nom, lq_mg_l)  # clés déjà normalisées en _mg_l
-        _c, _t = _appliquer_lq(_val, _lq, convention_lq)
+        _c, _t = _appliquer_lq(_val, _lq, convention_lq, explicite=_nom in lqs)
         if _t:
             traces_lq.append(f"{_nom}: {_t}")
         if _nom == "dco_mg_l": dco_mg_l = _c

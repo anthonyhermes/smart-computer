@@ -123,6 +123,7 @@ _SANS_UNITE_AUTORISES = {
     "id_fiche", "rugosite", "nb_coudes", "filieres", "format_sortie", "modele_alt",
     "id_site", "point_mesure", "convention_lq", "lqs_par_parametre", "base_thermo",
     "valeurs", "archiver", "limit", "skill_nom", "confiance_max", "domaine", "cas_usage",
+    "chemin_fichier", "forcer",
 }
 
 

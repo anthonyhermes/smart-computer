@@ -71,6 +71,12 @@ Aucune IA « boîte noire » comme source de vérité ; aucun outil commercial.
 - extra `[ui]` (streamlit) + job CI `ui-smoke` (AppTest sans serveur)
 - Streamlit reste une couche de lecture/pilotage : l'orchestration des scénarios reste côté batch (`eaux_balayage`)
 
+## Connecteur Sandre/CSV ✅ livré (PR #46)
+- `eaux_ingerer_labo` (confiance 1, cas_usage audit/exploitation) : parsing tolérant (utf-8-sig/cp1252, ;/\t/,, décimales ,), double détection < LQ (préfixe cellule + Code remarque Sandre 10)
+- Mapping codes Sandre -> suffixes canoniques + conversions d'espèces tracées (NH4+/N 1,2878, NO3-/N 4,4268, NO2-/N 3,2844, PO4^3-/P 3,0662, m3/h->m3/j x24) dans `traces_conversion`
+- Chaînage auto : coherence_analyse par (id_site, point_mesure, date) + reconciliation si couple amont/rejet ; idempotence SHA-256 par campagne
+- Fixture `tests/fixtures/sandre_step_vallee_01.csv` + test d'intégration bout en bout
+
 ## Règles de non-régression
 
 - Tout nouveau skill entre dans `skills_registry.json` (test de cohérence auto).

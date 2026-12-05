@@ -31,13 +31,14 @@ DOMAINES: Dict[str, list] = {
     "conception": ["eaux_concevoir"],
     "validation_croisee": ["eaux_crosscheck"],
     "routage": ["eaux_selectionner_domaine"],
+    "ingestion": ["eaux_ingerer_labo"],
 }
 
 # Skills exposés en priorité au routage LLM (méta-outils)
 META_OUTILS = {"eaux_filiere", "eaux_concevoir", "eaux_selectionner_domaine"}
 
 # Cas d'usage pour le filtrage dynamique (audit/exploitation de sites existants)
-CAS_USAGE_AUDIT = {"eaux_coherence_analyse", "eaux_conforme", "eaux_reconciliation",
+CAS_USAGE_AUDIT = {"eaux_ingerer_labo", "eaux_coherence_analyse", "eaux_conforme", "eaux_reconciliation",
                    "eaux_debitmetrie", "eaux_nutriments", "eaux_nitrification",
                    "eaux_denitrification", "eaux_sulfures", "eaux_jar_test",
                    "eaux_sensibilite", "eaux_incertitude", "eaux_consignes_automate",
