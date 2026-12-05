@@ -1,0 +1,37 @@
+"""Tests de l'intégration WaterTAP (osmose inverse 0D)."""
+
+import pytest
+
+watertap = pytest.importorskip("watertap")
+pytest.importorskip("idaes")
+
+from hermes_local.espaces.eaux import EauxError
+from hermes_local.espaces.eaux_watertap import osmose_inverse
+
+
+def test_osmose_parametres_invalides():
+    with pytest.raises(EauxError):
+        osmose_inverse(debit_kg_s=0.0)
+    with pytest.raises(EauxError):
+        osmose_inverse(salinite_g_l=-1.0)
+
+
+def test_osmose_modele_construit_et_resolu_ou_erreur_solveur():
+    """Selon la machine : modèle résolu (IPOPT présent) ou EauxError explicite."""
+    try:
+        res = osmose_inverse(debit_kg_s=1.0, salinite_g_l=35.0,
+                             pression_feed_bar=50.0, aire_m2=50.0)
+    except EauxError as e:
+        assert "IPOPT" in str(e) or "solveur" in str(e)
+        return
+    assert res["modele"].startswith("ReverseOsmosis0D")
+    assert 0.0 < res["recuperation_massique"] <= 1.0
+    assert res["permeat_nacl_g_l"] < res["salinite_alim_g_l"]
+    assert res["retentat_nacl_g_l"] > res["salinite_alim_g_l"]
+    assert res["permeat_kg_s"] + res["retentat_kg_s"] == pytest.approx(res["alimentation_kg_s"], abs=1e-3)
+
+
+def test_skill_eaux_osmose_enregistre():
+    from hermes_local.espaces.skills import BUILTIN_SKILLS
+    assert "eaux_osmose" in BUILTIN_SKILLS
+    assert BUILTIN_SKILLS["eaux_osmose"].write is False

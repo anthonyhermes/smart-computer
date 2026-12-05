@@ -1515,6 +1515,24 @@ def cmd_eaux_comparer(args) -> int:
     return _chimie_json_ou_texte(args, res, lignes)
 
 
+def cmd_eaux_osmose(args) -> int:
+    from hermes_local.espaces.eaux_watertap import osmose_inverse
+    from hermes_local.espaces.eaux import EauxError
+    try:
+        res = osmose_inverse(debit_kg_s=args.debit, salinite_g_l=args.salinite,
+                             pression_feed_bar=args.pression, aire_m2=args.aire)
+    except EauxError as e:
+        print(f"Erreur : {e}", file=sys.stderr)
+        return 1
+    lignes = [
+        f"Modèle : {res['modele']} (solveur : {res['solveur']})",
+        f"Récupération massique : {res['recuperation_massique']*100:.1f} %",
+        f"Perméat : {res['permeat_kg_s']} kg/s à {res['permeat_nacl_g_l']} g/L NaCl",
+        f"Rétentat : {res['retentat_kg_s']} kg/s à {res['retentat_nacl_g_l']} g/L NaCl",
+    ]
+    return _chimie_json_ou_texte(args, res, lignes)
+
+
 def cmd_diff(args) -> int:
     from hermes_local.knowledge.diff_docs import compare_files, compare_texts
     if args.fichier_a and args.fichier_b:
@@ -3104,6 +3122,13 @@ def build_parser() -> argparse.ArgumentParser:
     ea_c.add_argument("--poids", required=True, help="critere=poids,... (ex: 'cout_exploitation=3,qualite_rejet=5')")
     ea_c.add_argument("--json", action="store_true")
     ea_c.set_defaults(func=cmd_eaux_comparer)
+    ea_o = ea_sub.add_parser("osmose", help="Modèle d'osmose inverse 0D (WaterTAP, solveur IPOPT requis)")
+    ea_o.add_argument("--debit", type=float, default=1.0, help="débit d'alimentation (kg/s)")
+    ea_o.add_argument("--salinite", type=float, default=35.0, help="TDS alimentation (g/L)")
+    ea_o.add_argument("--pression", type=float, default=50.0, help="pression d'alimentation (bar)")
+    ea_o.add_argument("--aire", type=float, default=50.0, help="aire membranaire (m2)")
+    ea_o.add_argument("--json", action="store_true")
+    ea_o.set_defaults(func=cmd_eaux_osmose)
 
     return parser
 

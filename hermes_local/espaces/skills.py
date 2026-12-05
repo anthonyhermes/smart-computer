@@ -177,6 +177,13 @@ def _skill_eaux_comparer(poids: str = "") -> Dict[str, Any]:
     return comparer_filieres(p)
 
 
+def _skill_eaux_osmose(debit_kg_s: float = 1.0, salinite_g_l: float = 35.0,
+                       pression_feed_bar: float = 50.0, aire_m2: float = 50.0) -> Dict[str, Any]:
+    from hermes_local.espaces.eaux_watertap import osmose_inverse
+    return osmose_inverse(debit_kg_s=debit_kg_s, salinite_g_l=salinite_g_l,
+                         pression_feed_bar=pression_feed_bar, aire_m2=aire_m2)
+
+
 BUILTIN_SKILLS: Dict[str, Skill] = {
     s.nom: s for s in [
         Skill("kb_ask", "Pose une question à la base de connaissances (RAG local)",
@@ -222,6 +229,9 @@ BUILTIN_SKILLS: Dict[str, Skill] = {
                "limite_mg_l": "float", "debit_m3_j": "float"}, False, _skill_eaux_dose),
         Skill("eaux_comparer", "Compare les filières de traitement biologique selon des poids de critères",
               {"poids": "str"}, False, _skill_eaux_comparer),
+        Skill("eaux_osmose", "Modèle d'osmose inverse 0D (WaterTAP) : perméat, rétentat, récupération",
+              {"debit_kg_s": "float", "salinite_g_l": "float", "pression_feed_bar": "float",
+               "aire_m2": "float"}, False, _skill_eaux_osmose),
     ]
 }
 
