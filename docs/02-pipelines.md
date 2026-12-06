@@ -61,6 +61,10 @@ python cli.py notes --dossier ~/Notes --recherche "..."
 python cli.py encrypt --fichier secret.txt            # decrypt --fichier secret.txt.enc
 ```
 
+## Garde-fou API externe (C2)
+
+L'API Mistral n'est appelée que si **les deux** opt-ins sont présents : `HERMES_ALLOW_API_FALLBACK=1` **et** `--allow-api` sur la commande (`chat`, `translate`). En contexte **sensible** (`--sensible`, `--local-only`, collection `kb_prive`, document de `espace_prive/`) l'appel est **interdit techniquement**, indépendamment de toute configuration. Chaque appel autorisé est journalisé (hash SHA-256 du prompt, jamais le contenu) dans `espace_prive/veille/api_calls.jsonl`, avec un compteur journalier exposé dans `cli.py status` (`api_externe_jour`) et une alerte dans le rapport du dashboard.
+
 ## Coût
 
 | Couche | Coût | Quand |

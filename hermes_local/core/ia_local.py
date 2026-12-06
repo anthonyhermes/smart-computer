@@ -109,6 +109,56 @@ class IAConfig:
             )
 
 
+def log_api_call(endpoint: str, model: str, prompt_text: str, commande: str = "") -> None:
+    """Journalise un appel API externe dans Config.API_CALLS_LOG (JSONL).
+
+    On ne journalise JAMAIS le contenu : hash SHA-256 du prompt + taille uniquement.
+    """
+    from hermes_local.core.config import Config
+    entry = {
+        "ts": time.time(),
+        "endpoint": endpoint,
+        "model": model,
+        "prompt_sha256": hashlib.sha256(prompt_text.encode("utf-8")).hexdigest(),
+        "chars": len(prompt_text),
+        "commande": commande,
+    }
+    path = Config.API_CALLS_LOG
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with open(path, "a", encoding="utf-8") as f:
+            f.write(json.dumps(entry, ensure_ascii=False) + "\n")
+    except OSError as e:
+        logger.warning("Journal api_calls illisible (%s)", e)
+
+
+def api_calls_stats(jours: int = 1) -> Dict[str, Any]:
+    """Compte les appels API externes journalisés sur les `jours` derniers jours."""
+    from hermes_local.core.config import Config
+    path = Config.API_CALLS_LOG
+    if not path.exists():
+        return {"total": 0, "fenetre_jours": jours, "par_endpoint": {}}
+    seuil = time.time() - jours * 86400
+    total = 0
+    par_endpoint: Dict[str, int] = {}
+    try:
+        with open(path, encoding="utf-8") as f:
+            for ligne in f:
+                ligne = ligne.strip()
+                if not ligne:
+                    continue
+                try:
+                    e = json.loads(ligne)
+                except ValueError:
+                    continue
+                if e.get("ts", 0) >= seuil:
+                    total += 1
+                    par_endpoint[e.get("endpoint", "?")] = par_endpoint.get(e.get("endpoint", "?"), 0) + 1
+    except OSError:
+        pass
+    return {"total": total, "fenetre_jours": jours, "par_endpoint": par_endpoint}
+
+
 class IACache:
     """Gestion du cache SQLite pour éviter les appels répétitifs"""
     
@@ -724,7 +774,7 @@ class IAManager:
     
     def chat(self, messages: List[Dict[str, Any]], model: str = None,
              temperature: float = 0.7, max_tokens: int = 2048,
-             use_cache: bool = True) -> Tuple[Optional[str], str]:
+             use_cache: bool = True, sensitive: bool = False) -> Tuple[Optional[str], str]:
         """
         Génération en mode chat avec fallback
         
@@ -756,10 +806,13 @@ class IAManager:
                     self.cache.set_text(cache_key, result, model_key, "ollama")
                 return result, "ollama"
         
-        # 3. Essayer Mistral API (uniquement si opt-in explicite)
-        if IAConfig.ALLOW_API_FALLBACK and self.mistral.is_available():
+        # 3. API Mistral : dernier recours, DOUBLE opt-in (HERMES_ALLOW_API_FALLBACK=1
+        #    + --allow-api sur la commande). BAN TECHNIQUE si contexte sensible
+        #    (espace prive / document confidentiel), independant de toute config.
+        if not sensitive and IAConfig.ALLOW_API_FALLBACK and self.mistral.is_available():
             result = self.mistral.chat(messages, model, temperature, max_tokens)
             if result:
+                log_api_call("chat", model or "mistral-tiny", cache_key)
                 if use_cache:
                     self.cache.set_text(cache_key, result, model_key, "mistral")
                 return result, "mistral"
@@ -768,7 +821,7 @@ class IAManager:
     
     def generate(self, prompt: str, system: str = None, model: str = None,
                  temperature: float = 0.7, max_tokens: int = 2048,
-                 use_cache: bool = True) -> Tuple[Optional[str], str]:
+                 use_cache: bool = True, sensitive: bool = False) -> Tuple[Optional[str], str]:
         """
         Génération simple avec fallback
         
@@ -788,10 +841,10 @@ class IAManager:
             messages.append({"role": "system", "content": system})
         messages.append({"role": "user", "content": prompt})
         
-        return self.chat(messages, model, temperature, max_tokens, use_cache)
+        return self.chat(messages, model, temperature, max_tokens, use_cache, sensitive=sensitive)
     
     def translate(self, text: str, from_lang: str, to_lang: str,
-                  use_cache: bool = True) -> Tuple[Optional[str], str]:
+                  use_cache: bool = True, sensitive: bool = False) -> Tuple[Optional[str], str]:
         """
         Traduction avec fallback intelligent
         
@@ -849,8 +902,8 @@ class IAManager:
                     self.cache.set_fuzzy(f"{from_lang}-{to_lang}", text, result)
                 return result, "argos"
         
-        # 4. Essayer API Mistral (uniquement si opt-in explicite)
-        if IAConfig.ALLOW_API_FALLBACK and self.mistral.is_available():
+        # 5. API Mistral : double opt-in + BAN TECHNIQUE si contexte sensible
+        if not sensitive and IAConfig.ALLOW_API_FALLBACK and self.mistral.is_available():
             messages = [
                 {
                     "role": "system",
@@ -860,6 +913,7 @@ class IAManager:
             ]
             result = self.mistral.chat(messages, temperature=0.3)
             if result:
+                log_api_call("translate", "mistral-tiny", text)
                 if use_cache:
                     self.cache.set_text(cache_key, result, "translation", "mistral")
                     self.cache.set_fuzzy(f"{from_lang}-{to_lang}", text, result)
@@ -908,7 +962,7 @@ class IAManager:
 
     def translate_document(self, text: str, from_lang: str, to_lang: str,
                            chunk_size: int = None, use_cache: bool = True,
-                           progress=None) -> Tuple[str, List[str]]:
+                           progress=None, sensitive: bool = False) -> Tuple[str, List[str]]:
         """Traduit un texte (long ou non) chunk par chunk.
 
         Le cache flou s'applique alors par chunk et non par document entier.
@@ -925,7 +979,7 @@ class IAManager:
         for i, chunk in enumerate(chunks):
             if progress:
                 progress(i + 1, len(chunks), chunk)
-            traduction, source = self.translate(chunk, from_lang, to_lang, use_cache=use_cache)
+            traduction, source = self.translate(chunk, from_lang, to_lang, use_cache=use_cache, sensitive=sensitive)
             if traduction is None:
                 traduction = f"[TRADUCTION ÉCHOUÉE : {chunk[:100]}...]"
             traductions.append(traduction)
@@ -979,6 +1033,7 @@ class IAManager:
                 "available": self.mistral.is_available()
             },
             "local_only": IAConfig.LOCAL_ONLY,
+            "api_externe_jour": api_calls_stats(jours=1),
             "cache": {
                 "path": str(self.cache.db_path),
                 "exists": self.cache.db_path.exists(),

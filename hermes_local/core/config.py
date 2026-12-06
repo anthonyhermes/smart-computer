@@ -107,6 +107,8 @@ class Config:
     VEILLE_SUJJETS_FILE = VEILLE_DIR / "sujets.json"
     VEILLE_SOURCES_FILE = VEILLE_DIR / "sources.json"
     VEILLE_DOWNLOADS_DIR = VEILLE_DIR / "telechargements"
+    # Journal des appels API externes (hash du prompt, jamais le contenu)
+    API_CALLS_LOG = VEILLE_DIR / "api_calls.jsonl"
 
     # Sauvegardes chiffrées
     BACKUP_DIR = BASE_DIR / "backups"
@@ -469,6 +471,7 @@ class Config:
         cls.VEILLE_SUJJETS_FILE = cls.VEILLE_DIR / "sujets.json"
         cls.VEILLE_SOURCES_FILE = cls.VEILLE_DIR / "sources.json"
         cls.VEILLE_DOWNLOADS_DIR = cls.VEILLE_DIR / "telechargements"
+        cls.API_CALLS_LOG = cls.VEILLE_DIR / "api_calls.jsonl"
     
     @classmethod
     def to_dict(cls) -> Dict[str, Any]:
