@@ -35,6 +35,20 @@ Principes directeurs (non négociables, issus des règles du dépôt) :
 | C20 | Multi-utilisateur & connecteurs (long terme) | Profils séparés, chiffrement indépendant, contrôles d'accès, versions documentaires ; connecteurs locaux contrôlés (calendrier, fichiers, e-mail lecture seule, navigateur) avec permissions granulaires + audit |
 | C21 | SECURITY.md & modèle de menace | Actifs, adversaires (malware local, LLM hostile, dépendance compromise, exfiltration), limites (accès physique, root, side-channels), procédure de divulgation, modèle de menace 1 page |
 
+## 1b. Ajustements validés (revues du plan)
+
+- Développement par **lots avec validation entre lots** : Lot 1 données (C1, C2, C3, protections de base C4, C5, C6) → Lot 2 vérifiabilité (C15 socle CI, C16, C17) → Lot 3 architecture (C7, C8, C11) → Lot 4 connaissance (C13, C14, C10) → Lot 5 assistant métier (C9, C19, C12, C18) → Lot 6 plateforme (C20, signature skills, sandbox stricte C4).
+- **C4 scindé** : P0 = limites CPU/RAM, timeout, interdiction des commandes dangereuses, aucune exécution implicite ; P2 = confinement OS strict (bwrap/nsjail/Job Object/sandbox-exec). L'AST n'est jamais considérée comme une frontière de sécurité.
+- **C20 scindé** : P2 = étude d'architecture + prototype de séparation des profils ; P3 = multi-utilisateur et connecteurs opérationnels (connecteurs d'abord en **lecture seule**, permissions granulaires).
+- **C1** : chiffrement des valeurs sensibles au niveau champ d'abord (Fernet) ; SQLCipher/base entière = décision ultérieure via ADR.
+- **C2** : l'interdiction d'appel API pour `espace_prive/` et documents confidentiels est **technique et absolue**, indépendante de toute configuration utilisateur.
+- **C3** : l'autorisation des actions est imposée **côté exécuteur**, indépendamment des décisions du LLM.
+- **C15** : la couverture à 90 % ne garantit pas la sécurité ; compléter par des tests ciblés sur scénarios d'attaque et propriétés de sécurité.
+- **C16** : le chaînage de hachages détecte les altérations mais ne les empêche pas ; prévoir protection des clés et copie d'audit séparée.
+- **C5/C6** : définir délais de rétention, exceptions et **preuve de suppression**.
+- **Indicateur transversal ajouté** : aucune régression fonctionnelle sur les commandes existantes (référence CLI + tests de compatibilité + comparaison sorties/codes de retour avant/après, période de compatibilité avant toute suppression d'interface) — critique pour C7/C8.
+- Spécification détaillée du premier chantier : [spec C1 — cache et données sensibles](spec-C1-cache-donnees-sensibles.md).
+
 ## 2. Matrice de priorisation
 
 Critères : **Impact sécurité/utilisateur**, **Effort**, **Risque de régression**. Priorité P0 = 0–30 j, P1 = 1–3 mois, P2 = 3–6 mois, P3 = long terme.
