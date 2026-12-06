@@ -389,20 +389,25 @@ class KnowledgeBase:
         if self.backend == "sqlite":
             self._store = SQLiteVectorStore(self.persist_dir / f"{collection}.db")
 
-    def _embed(self, text: str) -> List[float]:
-        embedding = self.embedding_fn(text)
+    def _embed(self, text: str, sensitive: bool = False) -> List[float]:
+        if sensitive:
+            # Chemin prioritaire : flag transmis au cache IA (texte chiffré si politique encrypted)
+            embedding = ia_manager.embeddings(text, sensitive=True)[0]
+        else:
+            embedding = self.embedding_fn(text)
         if not embedding:
             raise RuntimeError("Embedding indisponible (Ollama arrêté ?)")
         return embedding
 
     def add_text(self, text: str, source: str = "inline",
-                 metadata: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+                 metadata: Optional[Dict[str, Any]] = None,
+                 sensitive: bool = False) -> Dict[str, Any]:
         """Ajoute un texte brut à la base."""
         doc_id = uuid.uuid4().hex[:12]
         chunks = chunk_text(text)
         if not chunks:
             return {"doc_id": doc_id, "chunks": 0, "source": source}
-        embeddings = [self._embed(c) for c in chunks]
+        embeddings = [self._embed(c, sensitive=sensitive) for c in chunks]
         meta = dict(metadata or {})
         meta["source"] = source
         self._store_document(doc_id, source, chunks, embeddings, meta)
@@ -418,7 +423,12 @@ class KnowledgeBase:
             raise ValueError(f"Aucun texte extrait de {path}")
         meta = dict(metadata or {})
         meta.update({"file_name": path.name, "file_size": path.stat().st_size})
-        return self.add_text(texte, source=str(path), metadata=meta)
+        # Document issu de l'espace privé (y compris verrouille/) : flag sensitive pour le cache IA
+        try:
+            sensitive = str(path.resolve()).startswith(str(Config.PRIVE_DIR.resolve()))
+        except OSError:
+            sensitive = False
+        return self.add_text(texte, source=str(path), metadata=meta, sensitive=sensitive)
 
     def _store_document(self, doc_id: str, source: str, chunks: List[str],
                         embeddings: List[List[float]], metadata: Dict[str, Any]) -> None:

@@ -24,7 +24,8 @@ Source retournée : `cache`, `cache_fuzzy`, `ollama`, `argos` ou `mistral`.
 
 - **Cache flou borné** (`IACache.get_fuzzy` / `set_fuzzy`) : scan limité aux `FUZZY_SCAN_LIMIT` entrées les plus récentes par paire de langues, pré-filtre sur la longueur (`ratio <= 2*min/(n+m)`) avant tout `SequenceMatcher`, colonne `timestamp` + éviction LRU au-delà de `FUZZY_MAX_ENTRIES` entrées par paire de langues.
 - **Documents longs** : découpés en chunks d'environ `Config.TRANSLATION_CHUNK_SIZE` (2000 car.) par `IAManager.translate_document` / `chunk_text` — utilisé par `cli.py translate`, `POST /api/translate` et le skill `translate` ; le cache flou s'applique alors **par chunk**, pas par document entier.
-- **`cli.py translate --sensible`** : local-only + sans cache — rien n'est écrit en clair dans `ia_cache.db` (utile pour fiscal/médical, le cache flou stockant sinon le texte source en clair).
+- **`cli.py translate --sensible`** : local-only + sans cache — rien n'est écrit en clair dans `ia_cache.db`.
+- **Politique de cache (C1)** : `HERMES_CACHE_POLICY=clear|encrypted|ephemeral` (défaut `encrypted`). En `encrypted`, toute entrée détectée sensible (PII, mots-clés confidentiels, origine `espace_prive/`) est chiffrée champ par champ (Fernet, préfixe `ENC:`, colonne `enc`) ; `ephemeral` n'écrit rien ; `clear` (opt-in) laisse tout en clair. La politique active est exposée dans `cli.py status` (`cache.policy`).
 
 ## Embeddings
 

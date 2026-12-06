@@ -342,7 +342,15 @@ class Config:
     # externe (API Mistral) et refuse tout appel réseau (web, veille).
     # Recommandé pour les données sensibles (fiscal, bancaire, médical...).
     LOCAL_ONLY = os.environ.get("HERMES_LOCAL_ONLY", "").lower() in ("1", "true", "yes", "oui")
-    
+
+    # Politique du cache IA pour les données sensibles (ia_cache.db) :
+    #   "encrypted" (défaut) : contenu sensible chiffré champ par champ (Fernet)
+    #   "clear"     : tout en clair (opt-in explicite, exception documentée)
+    #   "ephemeral" : aucune écriture persistante dans le cache
+    CACHE_POLICY = os.environ.get("HERMES_CACHE_POLICY", "encrypted").strip().lower()
+    if CACHE_POLICY not in ("clear", "encrypted", "ephemeral"):
+        CACHE_POLICY = "encrypted"
+
     # Taille maximale des chunks pour la traduction
     TRANSLATION_CHUNK_SIZE = 2000
     
