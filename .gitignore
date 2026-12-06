@@ -59,8 +59,11 @@ config_local.py
 .api_token
 .master_key
 
-# Dossiers de données
+# Dossiers de données (tout est contenu dans le dossier smart-computer)
 .hermes_local/
+.hermes/
+.ollama/
+.local/
 
 # Fichiers temporaires
 tmp/

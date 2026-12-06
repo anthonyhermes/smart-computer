@@ -251,6 +251,13 @@ chmod +x scripts/verify.sh
 ./scripts/update.sh --apply   # applique : uv, dépendances Python, modèles Ollama, puis scripts/verify.sh
 ```
 
+Migration d'une installation existante vers le dossier `<smart-computer>` (sans rien retélécharger — les modèles Ollama et uv sont déplacés, pas re-téléchargés) :
+
+```bash
+./scripts/migrate_into_smart_computer.sh           # check : liste les déplacements SANS rien modifier
+./scripts/migrate_into_smart_computer.sh --apply   # déplace ~/.hermes, ~/.hermes_local, ~/.ollama, uv dans <smart-computer>
+```
+
 Politique de versions du projet :
 
 - `requirements.txt` n'utilise que des **planchers `>=`** (jamais de pin `==`) : les mises à jour de dépendances ne bloquent jamais l'installation

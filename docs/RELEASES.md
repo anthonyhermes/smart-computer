@@ -39,6 +39,11 @@ manuellement (<https://ollama.com/download/mac>).
   Toutes ces variables restent surchargeables ; `scripts/update.sh --apply`
   met à jour uv, les dépendances du venv et les modèles Ollama sans jamais
   écrire hors du dossier smart-computer.
+- **Outil de migration sans retéléchargement** :
+  `scripts/migrate_into_smart_computer.sh` (check par défaut) puis `--apply`
+  déplacent les données existantes (`~/.hermes`, `~/.hermes_local`,
+  `~/.ollama` — modèles inclus, `~/.local/bin/uv`, `~/.local/share/uv`) dans
+  le dossier `<smart-computer>`, avec fusion si la destination existe déjà.
 
 ## v0.6.0-installer
 
