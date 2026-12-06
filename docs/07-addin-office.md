@@ -45,7 +45,7 @@ Sideload du manifeste dans Office 2019 (Word) :
 ## Utilisation dans Word
 
 1. Sélectionnez un passage du document.
-2. Volet **Hermes** (ruban Accueil > Compléments, ou Mes compléments) : collez le **token** (`~/.hermes_local/.api_token`, une fois par session).
+2. Volet **Hermes** (ruban Accueil > Compléments, ou Mes compléments) : collez le **token** (`<smart-computer>/.hermes_local/.api_token`, une fois par session).
 3. Cliquez **« Lire la sélection »**, tapez votre consigne (ou un raccourci : Corriger / Résumer / Traduire EN / Expliquer), puis **« Envoyer à Hermes »**.
 4. **« Insérer dans le document »** remplace la sélection par la réponse (`setSelectedDataAsync`, CoercionType.Text).
 
@@ -61,7 +61,7 @@ Sans Office, pour tester la chaîne : `python cli.py addin test "résume ce text
 ## Dépannage Office 2019
 
 - **Volet vide / « Office.js absent »** : vérifiez que `serve` tourne sur le port du manifeste ; re-générez le manifeste si le port a changé (`addin manifest --port ...`). En secours, le volet tente le CDN Microsoft.
-- **401** : token invalide — recopiez `~/.hermes_local/.api_token` dans le champ token.
+- **401** : token invalide — recopiez `<smart-computer>/.hermes_local/.api_token` dans le champ token.
 - **403 Host** : le manifeste pointe sur une autre adresse que 127.0.0.1/localhost — regénérez-le.
 - **Erreur d'insertion** : sélectionnez d'abord du texte (ou placez le curseur) ; `setSelectedDataAsync` écrit à la sélection/cursor.
 - **WebView IE11** : la page est écrite en ES5 volontairement ; ne pas y coller de JS moderne.

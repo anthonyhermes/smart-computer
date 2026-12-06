@@ -27,13 +27,16 @@ Write-Host "Python détecté : $($python.Source)"
 if (-not (Get-Command uv -ErrorAction SilentlyContinue)) {
     Write-Host "Installation de uv (installeur Windows officiel)..."
     powershell -NoProfile -ExecutionPolicy Bypass -Command "irm https://astral.sh/uv/install.ps1 | iex"
-    $env:Path = "$env:USERPROFILE\.local\bin;$env:Path"
+    $repoDir = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
+    $env:UV_INSTALL_DIR = if ($env:UV_INSTALL_DIR) { $env:UV_INSTALL_DIR } else { Join-Path $repoDir ".local\bin" }
+    $env:Path = "$env:UV_INSTALL_DIR;$env:USERPROFILE\.local\bin;$env:Path"
 }
 Write-Host "uv détecté : $(uv --version)"
 Write-Host ""
 
 # Créer l'environnement virtuel (Python 3.12, isolé)
-$venvDir = Join-Path $env:USERPROFILE ".hermes_local\.venv"
+$repoDir = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
+$venvDir = if ($env:HERMES_VENV_DIR) { $env:HERMES_VENV_DIR } else { Join-Path $repoDir ".venv" }
 Write-Host "Création de l'environnement virtuel dans $venvDir..."
 uv venv $venvDir --python 3.12
 
@@ -58,7 +61,7 @@ Write-Host ""
 Write-Host "=========================================="
 Write-Host "Dossiers"
 Write-Host "=========================================="
-$baseDir = Join-Path $env:USERPROFILE ".hermes_local"
+$baseDir = if ($env:HERMES_BASE_DIR) { $env:HERMES_BASE_DIR } else { Join-Path $repoDir ".hermes_local" }
 New-Item -ItemType Directory -Force -Path "$baseDir\cache", "$baseDir\logs", "$baseDir\espace_pro\documents", "$baseDir\espace_prive\notes" | Out-Null
 
 Write-Host ""

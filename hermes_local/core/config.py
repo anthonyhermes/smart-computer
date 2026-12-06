@@ -23,8 +23,10 @@ class Config:
     # CHEMINS
     # ========================================================================
     
-    # Dossier de base pour les données
-    BASE_DIR = Path.home() / ".hermes_local"
+    # Dossier de base pour les données : par défaut DANS le dossier local
+    # smart-computer (rien n'est créé hors du dépôt) ; surchargeable via
+    # HERMES_BASE_DIR.
+    BASE_DIR = Path(os.environ.get("HERMES_BASE_DIR") or (Path(__file__).resolve().parents[2] / ".hermes_local"))
     
     # Cache
     CACHE_DIR = BASE_DIR / "cache"

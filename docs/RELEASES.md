@@ -23,6 +23,28 @@ Ollama + modèles adaptés à la machine, clés API). Connexion Internet requise
 au moment de l'installation. Sur macOS sans Homebrew, Ollama s'installe
 manuellement (<https://ollama.com/download/mac>).
 
+## v0.6.1-installer
+
+- **Contention totale dans le dossier local smart-computer** : plus aucun
+  fichier n'est créé hors du dossier `<smart-computer>`. Tout y vit désormais :
+  - agent Hermes (config, `.env`, skills, sessions) → `<smart-computer>/.hermes`
+    (`HERMES_HOME`) ;
+  - données (espaces pro/privé, cache, KB, clés) → `<smart-computer>/.hermes_local`
+    (`HERMES_BASE_DIR`, et `Config.BASE_DIR` suit la même valeur) ;
+  - venv Python 3.12 → `<smart-computer>/.venv` ;
+  - modèles Ollama → `<smart-computer>/.ollama/models` (`OLLAMA_MODELS`, exporté
+    par `setup_hermes.sh`, `install.sh` et `update.sh` avant tout `ollama serve`/`pull`) ;
+  - uv + ses Python → `<smart-computer>/.local` (`UV_INSTALL_DIR`,
+    `UV_PYTHON_INSTALL_DIR`).
+  Toutes ces variables restent surchargeables ; `scripts/update.sh --apply`
+  met à jour uv, les dépendances du venv et les modèles Ollama sans jamais
+  écrire hors du dossier smart-computer.
+- **Outil de migration sans retéléchargement** :
+  `scripts/migrate_into_smart_computer.sh` (check par défaut) puis `--apply`
+  déplacent les données existantes (`~/.hermes`, `~/.hermes_local`,
+  `~/.ollama` — modèles inclus, `~/.local/bin/uv`, `~/.local/share/uv`) dans
+  le dossier `<smart-computer>`, avec fusion si la destination existe déjà.
+
 ## v0.6.0-installer
 
 - **Tout le travail fusionné depuis v0.5.0** (PR #34, #35, #40–#47) :
@@ -52,8 +74,8 @@ manuellement (<https://ollama.com/download/mac>).
   `%LOCALAPPDATA%\hermes-local\smart-computer` sur Windows 11, surchargeable
   via `HERMES_SETUP_DIR`) ; le venv Python vit dans
   `<smart-computer>/.venv` et `scripts/update.sh` n'écrit jamais ailleurs
-  (`HERMES_VENV_DIR` pour surcharge). Les données utilisateur (espaces
-  pro/privé, cache, KB) restent dans `~/.hermes_local`, séparées du code.
+  (`HERMES_VENV_DIR` pour surcharge). Voir v0.6.1 pour la contention totale
+  (données, agent Hermes et modèles Ollama eux aussi dans `<smart-computer>`).
 
 ## v0.5.0-installer
 

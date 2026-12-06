@@ -24,7 +24,7 @@ flowchart TD
         ADDIN["📎 Complément Office<br/>volet Word / Excel / PowerPoint 2019"]
     end
 
-    subgraph ESPACES["Espaces pro / privé — données locales (~/.hermes_local)"]
+    subgraph ESPACES["Espaces pro / privé — données locales (<smart-computer>/.hermes_local)"]
         PRO["💼 Espace pro<br/>documents triés (ingest), projets, contacts, KB pro"]
         PRIVE["🔒 Espace privé<br/>tâches, agenda, notes, finances, habitudes, journal chiffré,<br/>mémoire long terme, sessions, veille, scheduler, skills"]
     end
@@ -108,7 +108,7 @@ Commandes utiles :
 Un seul exécutable télécharge tout ce qui est nécessaire — agent **Hermes** (Nous), **uv**,
 **Ollama** + modèles (`bge-m3` et le modèle de génération adapté à la machine — profil léger/standard/confort, voir `cli.py ressources modele`), venv Python 3.12 + dépendances,
 dossiers espace pro/privé — puis vous accompagne **pas à pas** pour renseigner les clés API
-dans `~/.hermes/.env` (saisie masquée, fichier en `chmod 600`, valeurs jamais affichées) :
+dans `<smart-computer>/.hermes/.env` (saisie masquée, fichier en `chmod 600`, valeurs jamais affichées) :
 
 ```bash
 # Cloner le dépôt
@@ -176,12 +176,12 @@ Deux modes :
 
 - venv Python 3.12 **isolé** + toutes les dépendances (`requirements.txt` via `uv`)
 - **contrôle d'import des pipelines** avec le venv : `hermes_local/core/config`, puis `hermes_local/core/ia_local` + `hermes_local/core/hermes_integration`
-- **méthodologie installée dans Hermes** : skill `~/.hermes/skills/hermes-local/SKILL.md`
+- **méthodologie installée dans Hermes** : skill `<smart-computer>/.hermes/skills/hermes-local/SKILL.md`
   (chaîne local-first : cache → Ollama/`bge-m3` → Argos → API Mistral en dernier recours,
   commandes des pipelines, espaces pro/privé)
-- arborescence `~/.hermes_local` complète (cache, logs, kb, `tri/input`, `espace_pro`, `espace_prive` dont `verrouille/` en 700) + `config_local.py`
+- arborescence `<smart-computer>/.hermes_local` complète (cache, logs, kb, `tri/input`, `espace_pro`, `espace_prive` dont `verrouille/` en 700) + `config_local.py`
 - serveur Ollama démarré en arrière-plan si besoin, modèles téléchargés (`bge-m3`, `qwen3.5...`)
-- clés API guidées pas à pas dans `~/.hermes/.env` (`chmod 600`, saisie masquée) + `./.env`
+- clés API guidées pas à pas dans `<smart-computer>/.hermes/.env` (`chmod 600`, saisie masquée) + `./.env`
 - en option : exécution de `./scripts/verify.sh` en fin d'installation
 
 `scripts/install.sh` reste disponible pour une installation légère (venv + dépendances seules) :
@@ -251,6 +251,13 @@ chmod +x scripts/verify.sh
 ./scripts/update.sh --apply   # applique : uv, dépendances Python, modèles Ollama, puis scripts/verify.sh
 ```
 
+Migration d'une installation existante vers le dossier `<smart-computer>` (sans rien retélécharger — les modèles Ollama et uv sont déplacés, pas re-téléchargés) :
+
+```bash
+./scripts/migrate_into_smart_computer.sh           # check : liste les déplacements SANS rien modifier
+./scripts/migrate_into_smart_computer.sh --apply   # déplace ~/.hermes, ~/.hermes_local, ~/.ollama, uv dans <smart-computer>
+```
+
 Politique de versions du projet :
 
 - `requirements.txt` n'utilise que des **planchers `>=`** (jamais de pin `==`) : les mises à jour de dépendances ne bloquent jamais l'installation
@@ -273,7 +280,7 @@ export MISTRAL_API_KEY="votre_clé_api"
 # Hôte Ollama (par défaut : http://127.0.0.1:11434)
 export OLLAMA_HOST="http://127.0.0.1:11434"
 
-# Dossier de base (par défaut : ~/.hermes_local)
+# Dossier de base (par défaut : <smart-computer>/.hermes_local)
 export BASE_DIR="chemin/vers/votre/dossier"
 
 # Niveau de log (DEBUG, INFO, WARNING, ERROR)
@@ -284,9 +291,9 @@ export LOG_LEVEL="INFO"
 export HERMES_LOCAL_ONLY=1
 ```
 
-> Les clés API de l'agent **Hermes** (Nous) se renseignent dans `~/.hermes/.env`
+> Les clés API de l'agent **Hermes** (Nous) se renseignent dans `<smart-computer>/.hermes/.env`
 > (jamais dans `config.yaml`) — `./scripts/setup_hermes.sh` vous y guide pas à pas.
-> Pour les charger dans votre shell courant : `set -a; . ~/.hermes/.env; set +a`
+> Pour les charger dans votre shell courant : `set -a; . <smart-computer>/.hermes/.env; set +a`
 
 ### Fichier de configuration
 
@@ -335,7 +342,7 @@ smart-computer/
 │   ├── knowledge/
 │   │   ├── knowledge_base.py   # Base de connaissances RAG locale (ChromaDB ou SQLite, OCR)
 │   │   ├── ingestion.py        # Section tri : entrée unique tri/input + tri par contenu (OCR)
-│   │   ├── scan.py             # Scan lecture seule du disque (catalogue ~/.hermes_local/scan/scan.json)
+│   │   ├── scan.py             # Scan lecture seule du disque (catalogue <smart-computer>/.hermes_local/scan/scan.json)
 │   │   ├── recherche.py        # Recherche globale unifiée (kb, mémoire, tâches, notes, agenda...)
 │   │   ├── ner.py              # Extraction d'entités (dates, montants, emails + IA locale)
 │   │   ├── vision.py           # Vision locale (glm-ocr via Ollama, images 100 % locales)
@@ -362,7 +369,7 @@ smart-computer/
 │   │   ├── crypto.py           # Chiffrement local (Fernet/AES, clé maître ou mot de passe)
 │   │   ├── privacy.py          # Détection PII (masquées) + classification confidentiel
 │   │   ├── vault.py            # Coffre-fort de mots de passe (chiffré au repos)
-│   │   ├── backup.py           # Sauvegarde chiffrée de ~/.hermes_local + restauration
+│   │   ├── backup.py           # Sauvegarde chiffrée de <smart-computer>/.hermes_local + restauration
 │   │   └── sandbox.py          # Exécution de code Python en sandbox locale (réseau bloqué)
 │   ├── interfaces/
 │   │   ├── server.py           # API HTTP loopback sécurisée (127.0.0.1 + token) + mini UI web
@@ -393,7 +400,7 @@ python cli.py status              # état des services + ressources machine (pro
 python cli.py ressources           # détail CPU/RAM/disque + recommandations d'utilisation (`--json` dispo)
 
 # Structure des espaces pro/privé
-python cli.py init               # crée l'arborescence sous ~/.hermes_local (idempotent)
+python cli.py init               # crée l'arborescence sous <smart-computer>/.hermes_local (idempotent)
 python cli.py init --dry-run     # affiche sans rien créer
 python cli.py espaces            # affiche l'arborescence (pro/privé + communs)
 python cli.py espaces --json
@@ -432,13 +439,13 @@ python cli.py taches export --sortie taches.md
 python cli.py notes --dossier ~/Notes --recherche "idée de projet"
 
 # Chiffrement local
-python cli.py encrypt --fichier secret.txt            # clé maître locale (~/.hermes_local/.master_key)
+python cli.py encrypt --fichier secret.txt            # clé maître locale (<smart-computer>/.hermes_local/.master_key)
 python cli.py encrypt --fichier secret.txt --password "mon-mot-de-passe"
 python cli.py decrypt --fichier secret.txt.enc
 python cli.py decrypt --fichier secret.txt.enc --stdout   # clair vers stdout : aucun fichier créé (texte)
 python cli.py grep-enc "cholestérol"                       # recherche dans les .enc de l'espace privé
                                                            # (déchiffrement en mémoire, aucun clair écrit)
-python cli.py decrypt-dir --dossier ~/.hermes_local/espace_prive/medical   # tout déchiffrer vers un dossier de travail 0700
+python cli.py decrypt-dir --dossier <smart-computer>/.hermes_local/espace_prive/medical   # tout déchiffrer vers un dossier de travail 0700
 python cli.py encrypt-dir --dossier /tmp/hermes_session_x --supprimer-clair  # rechiffrer le dossier de travail
 # Binaire OK (PDF, images : préfixe HBIN) ; le fichier déchiffré est créé en 600.
 # Tes données restent les tiennes : déchiffre à la demande, travaille en local, rechiffre ensuite.
@@ -450,7 +457,7 @@ python cli.py encrypt-dir --dossier /tmp/hermes_session_x --supprimer-clair  # r
 ```bash
 # API locale pour Hermes (NOUS) — loopback 127.0.0.1 UNIQUEMENT, token requis
 python cli.py serve --port 11435     # UI web sur http://127.0.0.1:11435 (token demandé dans la page)
-# Garde-fous : bind 127.0.0.1 strict, token dans ~/.hermes_local/.api_token (chmod 600),
+# Garde-fous : bind 127.0.0.1 strict, token dans <smart-computer>/.hermes_local/.api_token (chmod 600),
 # contrôle Host/Origin, pas de CORS, écriture désactivée (Config.LOCAL_API_ALLOW_WRITE=False)
 
 # Complément Office 2019 (volet « Hermes » dans Word/Excel/PowerPoint, 100 % local — voir docs/07-addin-office.md)
@@ -506,11 +513,11 @@ python cli.py veille sujet add "RAG local" --requete "rag local ollama" --type l
 python cli.py veille sujet list
 python cli.py veille run <id_sujet> --telecharger --resumer --kb --espace pro   # ou: veille run all
 python cli.py veille chercher "vector store sqlite" --type documents --telecharger --json
-# Les documents téléchargés vont dans ~/.hermes_local/espace_prive/veille/telechargements/<sujet>/
-# et les résultats sont dédoublonnés par URL dans ~/.hermes_local/espace_prive/veille/sujets.json
+# Les documents téléchargés vont dans <smart-computer>/.hermes_local/espace_prive/veille/telechargements/<sujet>/
+# et les résultats sont dédoublonnés par URL dans <smart-computer>/.hermes_local/espace_prive/veille/sujets.json
 
 # Sources de veille indépendantes des sujets : fichier de données JSON uniquement
-# (~/.hermes_local/espace_prive/veille/sources.json, éditable à la main — liste d'URLs
+# (<smart-computer>/.hermes_local/espace_prive/veille/sources.json, éditable à la main — liste d'URLs
 # ou objets {"url", "nom"?, "tags"?} ; aucun exécutable ni script) :
 #   ["https://exemple.fr/feed.xml", {"url": "https://autre.fr/atom", "tags": ["tech"]}]
 python cli.py veille source add https://exemple.fr/feed.xml --nom "Exemple" --tag ia
@@ -534,7 +541,7 @@ python cli.py relecture --fichier brouillon.md --niveau style --sortie propre.md
 
 ### Inbox unique et tri automatique des documents (`ingest`)
 
-Section **tri** dédiée : un seul dossier d'entrée, `~/.hermes_local/tri/input/` (l'ancienne `~/.hermes_local/inbox/` est migrée automatiquement). Tout fichier déposé là
+Section **tri** dédiée : un seul dossier d'entrée, `<smart-computer>/.hermes_local/tri/input/` (l'ancienne `<smart-computer>/.hermes_local/inbox/` est migrée automatiquement). Tout fichier déposé là
 (y compris un PDF scanné au nom opaque comme `3245824689.pdf`) est **ouvert et
 lu** (texte extrait, OCR RapidOCR pack latin — fallback Tesseract — si scanné ; pour un PDF scanné, seules les `Config.OCR_PREVIEW_MAX_PAGES` = 3 premières pages passent l'OCR à cette étape, l'indexation KB relit ensuite le document complet), puis classé **par son contenu** :
 
@@ -552,7 +559,7 @@ Aperçu de classement **sans rien déplacer**, et règles personnalisées :
 ```bash
 python cli.py classer document.pdf            # classe par le contenu (espace/catégorie/sensible)
 python cli.py classer --regles --json         # règles actives (défaut + perso)
-# Règles perso : ~/.hermes_local/regles_classement.json (jamais committé), ex. :
+# Règles perso : <smart-computer>/.hermes_local/regles_classement.json (jamais committé), ex. :
 # [{"espace": "pro", "categorie": "concurrence", "sensible": false, "mots": ["concurrent"]}]
 # Prioritaires sur les règles par défaut ; leur dossier est créé par `cli.py init`.
 ```
@@ -594,7 +601,7 @@ Chaque fichier est classé (espace `pro`/`privé`, catégorie, sensible) par son
 nom via les mêmes règles que `classer` ; `--contenu` extrait aussi le texte pour
 classer par le contenu. Sont exclus par défaut : dossiers et fichiers cachés,
 `.git`, `node_modules`, venvs, `AppData`, `Program Files`, la corbeille, et
-`~/.hermes_local` lui-même (déjà organisé).
+`<smart-computer>/.hermes_local` lui-même (déjà organisé).
 
 ```bash
 python cli.py scan                                # scanne le dossier utilisateur
@@ -608,12 +615,12 @@ python cli.py scan --rapport scan.json --json     # rapport machine aussi écrit
 
 Le scan **ne déplace et ne supprime jamais rien** : il se contente de lister, et
 la copie éventuelle n'intervient que sur ton choix explicite (`--copier-inbox`,
-copie `shutil.copy2` vers `~/.hermes_local/tri/input` — les originaux restent en
+copie `shutil.copy2` vers `<smart-computer>/.hermes_local/tri/input` — les originaux restent en
 place, y compris sur une clé USB ou un disque externe). Pour ingérer ensuite,
 lancez `python cli.py ingest` : il ne traitera que la **copie** placée dans
 l'entrée du tri (`tri/input`).
 
-Le catalogue du dernier scan est persisté dans `~/.hermes_local/scan/scan.json`
+Le catalogue du dernier scan est persisté dans `<smart-computer>/.hermes_local/scan/scan.json`
 (`--no-sauvegarde` pour ne pas l'écrire), ce qui rend `--nouveaux` incrémental.
 
 ### 1. Utilisation basique
@@ -807,7 +814,7 @@ Pipeline : extraction du texte → découpage en chunks (800 caractères avec re
 
 ## ✅ Gestionnaire de tâches (espace privé)
 
-`hermes_local/espaces/taches.py` stocke les tâches en JSON local (`~/.hermes_local/espace_prive/taches/taches.json`) :
+`hermes_local/espaces/taches.py` stocke les tâches en JSON local (`<smart-computer>/.hermes_local/espace_prive/taches/taches.json`) :
 
 ```python
 from hermes_local.espaces.taches import TaskManager
@@ -827,7 +834,7 @@ tm.export_markdown("taches.md")
 ```python
 from hermes_local.securite.crypto import LocalCrypto
 
-c = LocalCrypto()                          # clé maître dans ~/.hermes_local/.master_key (chmod 600)
+c = LocalCrypto()                          # clé maître dans <smart-computer>/.hermes_local/.master_key (chmod 600)
 c.encrypt_file("notes_privees.txt")        # -> notes_privees.txt.enc
 c.decrypt_file("notes_privees.txt.enc")
 
@@ -836,7 +843,7 @@ c2 = LocalCrypto(password="mon-mot-de-passe")
 c2.encrypt_file("secret.txt", password="mon-mot-de-passe")
 ```
 
-La clé maître est résolue dans l'ordre : argument → variable `HERMES_MASTER_KEY` → fichier `~/.hermes_local/.master_key` (créé automatiquement, jamais commité grâce à `.gitignore`).
+La clé maître est résolue dans l'ordre : argument → variable `HERMES_MASTER_KEY` → fichier `<smart-computer>/.hermes_local/.master_key` (créé automatiquement, jamais commité grâce à `.gitignore`).
 
 ### 1. Cache intelligent
 
@@ -1025,7 +1032,7 @@ Le serveur n'écoute **que sur `127.0.0.1`** (il refuse de démarrer sur `0.0.0.
 adresse non-loopback) : aucune exposition réseau, aucun tunnel. De plus :
 
 - **token obligatoire** sur chaque requête (`Authorization: Bearer <token>`), stocké dans
-  `~/.hermes_local/.api_token` (chmod 600, ignoré par git), comparé en temps constant
+  `<smart-computer>/.hermes_local/.api_token` (chmod 600, ignoré par git), comparé en temps constant
 - **contrôle des headers** `Host` (loopback uniquement) et `Origin` (refus des origines
   étrangères → bloque CSRF et DNS rebinding) ; aucun header CORS renvoyé
 - **écriture désactivée par défaut** : `Config.LOCAL_API_ALLOW_WRITE = False` bloque les
@@ -1040,7 +1047,7 @@ adresse non-loopback) : aucune exposition réseau, aucun tunnel. De plus :
 3. **Cache protégé** : les embeddings sont stockés en JSON (jamais en `pickle`, qui serait une exécution de code arbitraire si le fichier est modifié) ; le répertoire `~/.hermes_cache` et la base sont en `0700`/`0600` (POSIX)
 4. **Ne pointez jamais `OLLAMA_HOST` vers un hôte non local** sans le savoir (un avertissement est loggé sinon)
 5. **Chiffrer les données sensibles** : Utilisez des outils comme `gpg` pour les données critiques
-6. **Chiffrer les fichiers sensibles** : utiliser `hermes_local/securite/crypto.py` / `python cli.py encrypt --fichier ...` pour les notes privées et documents confidentiels ; la clé maêtre reste dans `~/.hermes_local/.master_key` (hors dépôt, chmod 600)
+6. **Chiffrer les fichiers sensibles** : utiliser `hermes_local/securite/crypto.py` / `python cli.py encrypt --fichier ...` pour les notes privées et documents confidentiels ; la clé maêtre reste dans `<smart-computer>/.hermes_local/.master_key` (hors dépôt, chmod 600)
 7. **Mettre à jour régulièrement** : Maintenez Ollama et les modèles à jour
 8. **Sauvegarder le cache** : Le cache contient des données précieuses
 
@@ -1150,7 +1157,7 @@ python cli.py kb --help
 - `espaces/dashboard.py` : métriques d'usage locales + rapport hebdomadaire
 - `securite/privacy.py` : détection PII (masquage) + classification confidentiel
 - `securite/vault.py` : coffre-fort de mots de passe (chiffré au repos)
-- `securite/backup.py` : sauvegarde chiffrée de `~/.hermes_local` + restauration
+- `securite/backup.py` : sauvegarde chiffrée de `<smart-computer>/.hermes_local` + restauration
 - `securite/sandbox.py` : exécution de code Python en sandbox locale (réseau bloqué)
 - `interfaces/server.py` : API HTTP loopback sécurisée (127.0.0.1 + token) + mini UI web
 - `interfaces/web.py` : fetch/résumé de pages web (réseau uniquement sur appel explicite)

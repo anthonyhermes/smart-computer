@@ -18,6 +18,12 @@ fi
 PYTHON=$(command -v python3)
 PYTHON_VERSION=$($PYTHON --version 2>&1 | cut -d' ' -f2 | cut -d'.' -f1-2)
 
+# Tout est contenu dans le dossier local smart-computer (aucun fichier hors du depot).
+REPO_DIR=$(CDPATH= cd -P "$(dirname "$0")/.." && pwd)
+HERMES_BASE_DIR=${HERMES_BASE_DIR:-$REPO_DIR/.hermes_local}
+export HERMES_BASE_DIR
+export OLLAMA_MODELS="${OLLAMA_MODELS:-$REPO_DIR/.ollama/models}"
+
 echo "Python détecté : $PYTHON ($PYTHON_VERSION)"
 
 # Détection de l'OS (Git Bash / MSYS2 sur Windows 11 rapporte MINGW*/MSYS*)
@@ -39,14 +45,14 @@ if ! command -v uv &> /dev/null; then
     else
         curl -LsSf --proto '=https' --tlsv1.2 https://astral.sh/uv/install.sh | sh
     fi
-    export PATH="$HOME/.local/bin:$PATH"
+    export PATH="$REPO_DIR/.local/bin:$HOME/.local/bin:$PATH"
 fi
 
 echo "uv détecté : $(uv --version)"
 echo ""
 
 # Créer l'environnement virtuel (Python 3.12, isolé de l'interpréteur système)
-VENV_DIR="${HOME}/.hermes_local/.venv"
+VENV_DIR="${HERMES_VENV_DIR:-$REPO_DIR/.venv}"
 echo "Création de l'environnement virtuel dans $VENV_DIR..."
 uv venv "$VENV_DIR" --python 3.12
 
@@ -124,7 +130,7 @@ echo "=========================================="
 echo ""
 
 # Créer le fichier de configuration
-CONFIG_FILE="${HOME}/.hermes_local/config_local.py"
+CONFIG_FILE="$HERMES_BASE_DIR/config_local.py"
 if [ ! -f "$CONFIG_FILE" ]; then
     echo "Création du fichier de configuration par défaut..."
     cat > "$CONFIG_FILE" << 'EOF'
@@ -144,19 +150,19 @@ echo ""
 
 # Créer les dossiers nécessaires
 echo "Création des dossiers..."
-mkdir -p "${HOME}/.hermes_local/cache"
-mkdir -p "${HOME}/.hermes_local/logs"
-mkdir -p "${HOME}/.hermes_local/kb/vector_db"
-mkdir -p "${HOME}/.hermes_local/espace_pro/documents"
-mkdir -p "${HOME}/.hermes_local/espace_pro/notes"
-mkdir -p "${HOME}/.hermes_local/espace_pro/projets"
-mkdir -p "${HOME}/.hermes_local/espace_prive/notes"
-mkdir -p "${HOME}/.hermes_local/espace_prive/taches"
-mkdir -p "${HOME}/.hermes_local/espace_prive/idees"
-mkdir -p "${HOME}/.hermes_local/tri/input"
-mkdir -p "${HOME}/.hermes_local/espace_prive/verrouille"
-chmod 700 "${HOME}/.hermes_local"
-chmod 700 "${HOME}/.hermes_local/espace_prive/verrouille"
+mkdir -p "$HERMES_BASE_DIR/cache"
+mkdir -p "$HERMES_BASE_DIR/logs"
+mkdir -p "$HERMES_BASE_DIR/kb/vector_db"
+mkdir -p "$HERMES_BASE_DIR/espace_pro/documents"
+mkdir -p "$HERMES_BASE_DIR/espace_pro/notes"
+mkdir -p "$HERMES_BASE_DIR/espace_pro/projets"
+mkdir -p "$HERMES_BASE_DIR/espace_prive/notes"
+mkdir -p "$HERMES_BASE_DIR/espace_prive/taches"
+mkdir -p "$HERMES_BASE_DIR/espace_prive/idees"
+mkdir -p "$HERMES_BASE_DIR/tri/input"
+mkdir -p "$HERMES_BASE_DIR/espace_prive/verrouille"
+chmod 700 "$HERMES_BASE_DIR"
+chmod 700 "$HERMES_BASE_DIR/espace_prive/verrouille"
 
 echo ""
 echo "=========================================="

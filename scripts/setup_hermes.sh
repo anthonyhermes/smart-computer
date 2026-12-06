@@ -40,9 +40,15 @@ case "$(uname -s)" in
     Darwin) OS_KIND=macos ;;
 esac
 
-HERMES_HOME=${HERMES_HOME:-$HOME/.hermes}
-HERMES_BASE_DIR=${HERMES_BASE_DIR:-$HOME/.hermes_local}
+# Tout vit DANS le dossier local smart-computer (REPO_DIR) : aucun fichier
+# n'est créé hors du dépôt (surchargeable via les variables d'environnement).
+HERMES_HOME=${HERMES_HOME:-$REPO_DIR/.hermes}
+HERMES_BASE_DIR=${HERMES_BASE_DIR:-$REPO_DIR/.hermes_local}
 VENV_DIR=${HERMES_VENV_DIR:-$REPO_DIR/.venv}
+OLLAMA_MODELS=${OLLAMA_MODELS:-$REPO_DIR/.ollama/models}
+UV_INSTALL_DIR=${UV_INSTALL_DIR:-$REPO_DIR/.local/bin}
+UV_PYTHON_INSTALL_DIR=${UV_PYTHON_INSTALL_DIR:-$REPO_DIR/.local/share/uv/python}
+export HERMES_HOME HERMES_BASE_DIR OLLAMA_MODELS UV_INSTALL_DIR UV_PYTHON_INSTALL_DIR
 OLLAMA_HOST=${OLLAMA_HOST:-http://127.0.0.1:11434}
 MODEL_GEN='qwen3.5:2b'
 MODEL_EMB='bge-m3'
@@ -313,8 +319,12 @@ Télécharge et installe tout ce qui est nécessaire :
   - uv (gestionnaire de paquets Python)
   - Ollama + les modèles locaux (qwen3.5:2b, bge-m3, ...)
   - le venv projet Python 3.12 + requirements.txt
-  - les dossiers ~/.hermes_local (espace pro / espace privé)
-Puis accompagne pas à pas le renseignement des clés API dans ~/.hermes/.env.
+  - les dossiers <smart-computer>/.hermes_local (espace pro / espace privé)
+Puis accompagne pas à pas le renseignement des clés API dans <smart-computer>/.hermes/.env.
+Tout est contenu dans le dossier local smart-computer : agent Hermes
+(<smart-computer>/.hermes), données (<smart-computer>/.hermes_local),
+venv (<smart-computer>/.venv), modèles Ollama (<smart-computer>/.ollama/models),
+uv (<smart-computer>/.local). Aucun fichier n'est créé hors du dossier.
 L'exécution se déroule en 12 étapes numérotées, chacune suivie d'une barre de
 progression globale ; en mode texte (sortie redirigée, agent, CI), les
 sous-étapes affichent aussi leur progression (modèle 1/2, etc.).
@@ -340,9 +350,10 @@ Options :
   -h, --help         affiche cette aide
 
 Variables d'environnement :
-  HERMES_HOME       dossier de configuration d'Hermes (défaut : ~/.hermes)
-  HERMES_BASE_DIR   dossier de données local       (défaut : ~/.hermes_local)
-  HERMES_VENV_DIR   venv projet                   (défaut : ./.venv)
+  HERMES_HOME       dossier de configuration d'Hermes (défaut : <smart-computer>/.hermes)
+  HERMES_BASE_DIR   dossier de données local       (défaut : <smart-computer>/.hermes_local)
+  HERMES_VENV_DIR   venv projet                   (défaut : <smart-computer>/.venv)
+  OLLAMA_MODELS     stockage des modèles Ollama   (défaut : <smart-computer>/.ollama/models)
   OLLAMA_HOST       hôte Ollama                   (défaut : http://127.0.0.1:11434)
 
 POSIX strict (sh) — fonctionne sous Linux, macOS et Git Bash/MSYS2 (Windows 11).
@@ -488,7 +499,7 @@ step_prereqs() {
 
 step_uv() {
     step "uv (gestionnaire de paquets Python)"
-    export PATH="$HOME/.local/bin:$PATH"
+    export PATH="$REPO_DIR/.local/bin:$HOME/.local/bin:$PATH"
     if command -v uv >/dev/null 2>&1; then
         ok "uv déjà installé : $(uv --version 2>/dev/null)"
         return 0
@@ -511,14 +522,14 @@ step_uv() {
             pipe "curl -LsSf --proto '=https' --tlsv1.2 $UV_INSTALL_SH | sh"
         fi
     fi
-    export PATH="$HOME/.local/bin:$PATH"
+    export PATH="$REPO_DIR/.local/bin:$HOME/.local/bin:$PATH"
     if [ "$DRY_RUN" -eq 1 ]; then
         ok "uv serait installé (dry-run)"
     elif command -v uv >/dev/null 2>&1; then
         ok "uv installé : $(uv --version 2>/dev/null)"
         check_tool_compat uv uv "$(tool_version uv)" "$UV_MIN"
     else
-        err "uv introuvable après installation — ajoutez $HOME/.local/bin au PATH"
+        err "uv introuvable après installation — ajoutez $REPO_DIR/.local/bin au PATH"
         FAILED=1
     fi
 }
@@ -526,7 +537,7 @@ step_uv() {
 step_agent() {
     step "Agent Hermes (Nous Research)"
     if [ "$SKIP_AGENT" -eq 1 ]; then say "Installation de l'agent ignorée (--skip-agent)."; return 0; fi
-    export PATH="$HOME/.local/bin:$PATH"
+    export PATH="$REPO_DIR/.local/bin:$HOME/.local/bin:$PATH"
     if command -v hermes >/dev/null 2>&1; then
         ok "Hermes déjà installé : $(hermes --version 2>/dev/null | head -n 1)"
         AGENT_OK=1
@@ -550,7 +561,7 @@ step_agent() {
     else
         pipe "curl -fsSL $HERMES_INSTALL_SH | sh"
     fi
-    export PATH="$HOME/.local/bin:$PATH"
+    export PATH="$REPO_DIR/.local/bin:$HOME/.local/bin:$PATH"
     if [ "$DRY_RUN" -eq 1 ]; then
         ok "Hermes serait installé (dry-run)"
         AGENT_OK=1
@@ -608,7 +619,7 @@ step_ollama() {
         ok "Le serveur Ollama répond déjà sur $OLLAMA_HOST"
     else
         say "Démarrage du serveur Ollama en arrière-plan..."
-        run mkdir -p "$HERMES_BASE_DIR/logs"
+        run mkdir -p "$HERMES_BASE_DIR/logs" "$OLLAMA_MODELS"
         if [ "$DRY_RUN" -eq 1 ]; then
             printf '%s[dry-run]%s nohup ollama serve >%s/logs/ollama.log 2>&1 &\n' "$C_Y" "$C_N" "$HERMES_BASE_DIR"
         else
@@ -747,13 +758,13 @@ step_methodo() {
         cat > "$_skill_file" <<'SKILL_EOF'
 ---
 name: hermes-local
-description: "Méthodologie Hermes Local — tout en local d'abord (cache, Ollama/bge-m3, Argos), API Mistral uniquement en dernier recours, espaces pro/privé sous ~/.hermes_local"
+description: "Méthodologie Hermes Local — tout en local d'abord (cache, Ollama/bge-m3, Argos), API Mistral uniquement en dernier recours, espaces pro/privé sous <smart-computer>/.hermes_local"
 ---
 
 # Hermes Local — méthodologie
 
 ## Chaîne de priorité (toujours locale d'abord)
-1. Cache SQLite (~/.hermes_local/cache)
+1. Cache SQLite (<smart-computer>/.hermes_local/cache)
 2. Ollama local (http://127.0.0.1:11434) — génération adaptée au profil machine
    (qwen3.5 par défaut ; modèle conseillé : `cli.py ressources modele`),
    embeddings bge-m3
@@ -790,17 +801,17 @@ organisateur_notes.py...) existent, mais la CLI unifiée est la voie recommandé
 
 ## Chemins
 - Dépôt : clone du dépôt ; sous Windows, %LOCALAPPDATA%\hermes-local\smart-computer
-- Données : ~/.hermes_local ; sous Windows, C:\Users\<user>\.hermes_local
-- Clés API : ~/.hermes/.env (chmod 600) — jamais dans config.yaml
+- Données : <smart-computer>/.hermes_local (dans le dossier du dépôt)
+- Clés API : <smart-computer>/.hermes/.env (chmod 600) — jamais dans config.yaml
 
 ## Espaces
-- Tri : ~/.hermes_local/tri/input (entrée unique, `cli.py ingest`)
-- Pro : ~/.hermes_local/espace_pro (documents, notes, projets, contacts, KB pro)
-- Privé : ~/.hermes_local/espace_prive (notes, taches, idees, verrouille/ pour
+- Tri : <smart-computer>/.hermes_local/tri/input (entrée unique, `cli.py ingest`)
+- Pro : <smart-computer>/.hermes_local/espace_pro (documents, notes, projets, contacts, KB pro)
+- Privé : <smart-computer>/.hermes_local/espace_prive (notes, taches, idees, verrouille/ pour
   les sensibles, chiffrement `cli.py encrypt`, chmod 700)
 
 ## Secrets
-Clés API dans ~/.hermes/.env (chmod 600) — renseignées via ./scripts/setup_hermes.sh.
+Clés API dans <smart-computer>/.hermes/.env (chmod 600) — renseignées via ./scripts/setup_hermes.sh.
 SKILL_EOF
         chmod 700 "$_skill_dir"
         chmod 600 "$_skill_file"
@@ -989,7 +1000,7 @@ main() {
         shift
     done
 
-    export PATH="$HOME/.local/bin:$PATH"
+    export PATH="$REPO_DIR/.local/bin:$HOME/.local/bin:$PATH"
 
     # Windows : console en page de code UTF-8 (best effort) pour que les accents
     # s'affichent correctement au lieu du mojibake CP850 ("tÃ©lÃ©chargement"...).
