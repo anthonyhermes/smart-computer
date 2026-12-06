@@ -23,6 +23,38 @@ Ollama + modèles adaptés à la machine, clés API). Connexion Internet requise
 au moment de l'installation. Sur macOS sans Homebrew, Ollama s'installe
 manuellement (<https://ollama.com/download/mac>).
 
+## v0.6.0-installer
+
+- **Tout le travail fusionné depuis v0.5.0** (PR #34, #35, #40–#47) :
+  - **Vérifications chimiques déterministes** ChemPy/RDKit pour le traitement
+    des eaux (couche 1) et application des 5 retours d'expertise (confiance,
+    fiche_calcul, PHREEQC, CLI, registre/tests) (#34, #35, #40).
+  - **Chantier 1** : anti-dérive du registre, suffixes d'espèces chimiques,
+    convention `< LQ` (#41) ; **chantier 2** : balayage multi-scénarios et
+    rejeu longitudinal par site (SQLite indexé) (#42) ; **chantier 3** : UI
+    Streamlit en couche lecture seule (`mode=ro`, zéro logique métier) (#43).
+  - **Routage LLM en deux temps** : pré-filtrage déterministe (0 token), jeu
+    minimal ≤ 6 tools, `eaux_selectionner_domaine`, filtre `confiance_min`
+    (HTTP 400 si invalide), `GET /api/skills?requete=` (#45).
+  - **Connecteur Sandre/CSV `eaux_ingerer_labo`** : parsing tolérant,
+    conversions d'espèces tracées, chaînage auto, idempotence SHA-256,
+    `tracabilite_amont` (fiche parente liste les fiches enfants) (#46).
+  - **Démos et bancs d'essai** : démo bout en bout autosurveillance
+    STEP-VALLEE-01 (valeurs < LQ, alias canoniques LQ courts/complets) (#44)
+    et banc d'essai du routage 2 temps — 3 scénarios déterministes (#47).
+- **Option de mise à jour intégrée** : `scripts/update.sh` (check par défaut,
+  sans rien modifier) et `scripts/update.sh --apply` (uv, dépendances Python
+  du venv, modèles Ollama, puis `scripts/verify.sh`) — non bloquant à chaque
+  étape.
+- **Organisation claire sur l'ordinateur, aucun fichier hors du dossier local
+  smart-computer** : l'installation autonome extrait le dépôt dans un seul
+  dossier (`~/.local/share/hermes-local/smart-computer` sur Linux/macOS,
+  `%LOCALAPPDATA%\hermes-local\smart-computer` sur Windows 11, surchargeable
+  via `HERMES_SETUP_DIR`) ; le venv Python vit dans
+  `<smart-computer>/.venv` et `scripts/update.sh` n'écrit jamais ailleurs
+  (`HERMES_VENV_DIR` pour surcharge). Les données utilisateur (espaces
+  pro/privé, cache, KB) restent dans `~/.hermes_local`, séparées du code.
+
 ## v0.5.0-installer
 
 - **Rapprochement entités Hermes à l'ingestion classique** (#32) : si aucune
