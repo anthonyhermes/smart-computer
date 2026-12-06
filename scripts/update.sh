@@ -17,6 +17,9 @@
 SCRIPT_DIR=$(CDPATH= cd -P "$(dirname "$0")" && pwd)
 REPO_DIR=$(CDPATH= cd -P "$SCRIPT_DIR/.." && pwd)
 
+# Stockage des modèles Ollama DANS le dossier local smart-computer.
+export OLLAMA_MODELS="${OLLAMA_MODELS:-$REPO_DIR/.ollama/models}"
+
 MODE="check"
 if [ "$1" = "--apply" ]; then
     MODE="apply"

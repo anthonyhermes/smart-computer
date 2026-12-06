@@ -1,7 +1,7 @@
 # Arborescence de tri des documents (Mermaid)
 
-Section **tri** dédiée : entrée unique `~/.hermes_local/tri/input/` (l'ancienne
-`~/.hermes_local/inbox/` est migrée automatiquement par `cli.py init` / `ingest`),
+Section **tri** dédiée : entrée unique `<smart-computer>/.hermes_local/tri/input/` (l'ancienne
+`<smart-computer>/.hermes_local/inbox/` est migrée automatiquement par `cli.py init` / `ingest`),
 puis tri automatique par `cli.py ingest` : extraction du contenu → classification
 (règles perso prioritaires, puis règles par défaut, puis rapprochement avec les
 entités Hermes connues — contacts/projets du moteur de tri strict —, puis IA
@@ -17,12 +17,12 @@ Mode historique `fichier` (`cli.py ingest --mode-sensible fichier` ou
 `HERMES_SENSIBLE_MODE=fichier`) : chiffrement `.enc` par fichier, non indexé.
 
 Catégories affichées = règles actives (`ingestion.toutes_regles()`) au moment de la
-génération ; les règles perso (`~/.hermes_local/regles_classement.json`) ajoutent
+génération ; les règles perso (`<smart-computer>/.hermes_local/regles_classement.json`) ajoutent
 des catégories et des dossiers (`cli.py init`) à la volée.
 
 ```mermaid
 flowchart TD
-    INBOX["📥 TRI / entrée unique<br/>~/.hermes_local/tri/input/<br/>dépôt manuel, scan --copier-inbox ou scheduler ingest_dossier"]
+    INBOX["📥 TRI / entrée unique<br/><smart-computer>/.hermes_local/tri/input/<br/>dépôt manuel, scan --copier-inbox ou scheduler ingest_dossier"]
 
     INBOX --> EXT["1 · EXTRACTION du contenu<br/>PDF / DOCX / PPTX / HTML / TXT / MD<br/>OCR RapidOCR (pack latin) si PDF scanné ou image<br/>classement sur le CONTENU, pas sur le nom"]
 
@@ -41,7 +41,7 @@ flowchart TD
     CLS --> SENS{"sensible ?<br/>fiscal · banque · paie · médical<br/>ou règle perso sensible = true"}
     SENS -->|"non"| MOVE
     SENS -->|"oui · mode dossier (défaut)"| LOCK["🔒 4 · DOSSIER VERROUILLÉ<br/>espace_prive/verrouille/&lt;categorie&gt;/<br/>chmod 700 sur le dossier<br/>fichier EN CLAIR, accessible<br/>indexé dans hermes_kb_prive"]
-    SENS -->|"oui · mode fichier (--mode-sensible fichier)"| ENC["🔐 chiffrement au repos<br/>.enc via LocalCrypto (Fernet)<br/>clé maîtresse ~/.hermes_local/.master_key (chmod 600)<br/>clair supprimé de l'entrée<br/>NON indexé (kb add manuel possible)"]
+    SENS -->|"oui · mode fichier (--mode-sensible fichier)"| ENC["🔐 chiffrement au repos<br/>.enc via LocalCrypto (Fernet)<br/>clé maîtresse <smart-computer>/.hermes_local/.master_key (chmod 600)<br/>clair supprimé de l'entrée<br/>NON indexé (kb add manuel possible)"]
 
     subgraph DEPL["3 · DÉPLACEMENT"]
         MOVE -->|"espace = pro"| DPRO["espace_pro / documents / (catégorie)"]
