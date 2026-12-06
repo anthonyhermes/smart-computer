@@ -8,8 +8,14 @@
 #
 # Aucune étape n'est bloquante : un outil absent ou un échec réseau produit
 # un avertissement, jamais un arrêt.
+#
+# Garantie d'emplacement : ce script n'écrit JAMAIS hors du dossier local
+# smart-computer (le venv projet vit dans <smart-computer>/.venv). Les outils
+# externes (uv, Ollama) restent gérés par leurs canaux officiels et leurs
+# propres dossiers ; aucun fichier du projet n'est créé ailleurs.
 
 SCRIPT_DIR=$(CDPATH= cd -P "$(dirname "$0")" && pwd)
+REPO_DIR=$(CDPATH= cd -P "$SCRIPT_DIR/.." && pwd)
 
 MODE="check"
 if [ "$1" = "--apply" ]; then
@@ -19,7 +25,7 @@ elif [ -n "$1" ] && [ "$1" != "--check" ]; then
     exit 2
 fi
 
-VENV_DIR="${HOME}/.hermes_local/.venv"
+VENV_DIR="${HERMES_VENV_DIR:-$REPO_DIR/.venv}"
 
 warn() { echo "⚠ $*"; }
 info() { echo "ℹ $*"; }
