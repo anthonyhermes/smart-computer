@@ -12,7 +12,7 @@ Principe directeur : **Hermes (NOUS) comme interface**, tout le travail récurre
 - [06 — Intégration du prototype dans le dépôt](06-integration-prototype.md) : `prototype/` (miroir du dossier `ia/` du PC + lanceur `ia.sh`) + fonctionnalités portées dans le cœur propre (cache flou, `--dry-run`/`--simulate`, `hermes_local/securite/privacy.py`)
 - [07 — Complément Office](07-addin-office.md) : volet « Hermes » dans Word/Excel/PowerPoint 2019 (Office.js, sideload du manifeste, consigne sur la sélection du document, 100 % local via `hermes_local/interfaces/server.py` loopback)
 - [Plan de développement](plan-developpement.md) : chantiers, priorisation, dépendances, risques et critères de validation issus de la compilation des 5 audits
-- [Spec C1 — cache et données sensibles](spec-C1-cache-donnees-sensibles.md) : spécification technique du premier chantier (Lot 1)
+- Spécifications techniques par chantier (Lots 1-2) : [C1 cache chiffré](spec-C1-cache-donnees-sensibles.md), [C3 injection de prompt](spec-C3-injection-prompt.md), [C4 sandbox (P0)](spec-C4-sandbox-base.md), [C5 clés/sauvegardes](spec-C5-cles-sauvegardes.md), [C6 rétention/suppression](spec-C6-retention-suppression.md), [C16 doctor/observabilité](spec-C16-doctor-observabilite.md)
 
 ## Règle de vérité
 

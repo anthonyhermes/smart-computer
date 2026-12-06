@@ -47,7 +47,7 @@ Principes directeurs (non négociables, issus des règles du dépôt) :
 - **C16** : le chaînage de hachages détecte les altérations mais ne les empêche pas ; prévoir protection des clés et copie d'audit séparée.
 - **C5/C6** : définir délais de rétention, exceptions et **preuve de suppression**.
 - **Indicateur transversal ajouté** : aucune régression fonctionnelle sur les commandes existantes (référence CLI + tests de compatibilité + comparaison sorties/codes de retour avant/après, période de compatibilité avant toute suppression d'interface) — critique pour C7/C8.
-- Spécification détaillée du premier chantier : [spec C1 — cache et données sensibles](spec-C1-cache-donnees-sensibles.md).
+- Spécifications détaillées disponibles : [C1 — cache et données sensibles](spec-C1-cache-donnees-sensibles.md), [C3 — injection de prompt](spec-C3-injection-prompt.md), [C4 niveau P0 — sandbox](spec-C4-sandbox-base.md), [C5 — clés et sauvegardes](spec-C5-cles-sauvegardes.md), [C6 — rétention et suppression](spec-C6-retention-suppression.md), [C16 — doctor et observabilité](spec-C16-doctor-observabilite.md).
 
 ## 2. Matrice de priorisation
 
