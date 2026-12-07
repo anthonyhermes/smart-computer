@@ -971,6 +971,41 @@ BUILTIN_SKILLS: Dict[str, Skill] = {
     ]
 }
 
+# --- lot9 : domaines industriels (skills définis dans espaces/<domaine>_skills.py) ---
+# Import tardif : materiaux_skills / automatisme_skills importent Skill depuis ce
+# module — la classe Skill est déjà définie à ce point, donc pas de cycle.
+import importlib as _importlib
+
+from hermes_local.espaces.materiaux_skills import SKILLS_MATERIAUX
+from hermes_local.espaces.electricite_skills import SKILLS_ELECTRICITE
+from hermes_local.espaces.automatisme_skills import SKILLS_AUTOMATISME
+from hermes_local.espaces.maintenance_skills import SKILLS_MAINTENANCE
+from hermes_local.espaces.electromecanique_skills import SKILLS_ELECTROMECANIQUE
+
+
+def _skill_lot9_depuis_dict(d: Dict[str, Any]) -> Skill:
+    """Normalise une définition lot9 au format dict (id/description/params/write/confiance,
+    handler ou fonction) en objet Skill."""
+    handler = d.get("handler")
+    if handler is None:
+        fonc = d.get("fonction")
+        if isinstance(fonc, str):  # ex: "hermes_local.espaces.electricite.section_minimale"
+            mod_name, _, attr = fonc.rpartition(".")
+            handler = getattr(_importlib.import_module(mod_name), attr)
+        else:
+            handler = fonc
+    return Skill(nom=d["id"], description=d["description"], params=d.get("params", {}),
+                 write=bool(d.get("write", False)), handler=handler,
+                 confiance=int(d.get("confiance", 0)))
+
+
+_SKILLS_LOT9: List[Skill] = [
+    s if isinstance(s, Skill) else _skill_lot9_depuis_dict(s)
+    for s in (SKILLS_MATERIAUX + SKILLS_ELECTRICITE + SKILLS_AUTOMATISME
+              + SKILLS_MAINTENANCE + SKILLS_ELECTROMECANIQUE)
+]
+BUILTIN_SKILLS.update({s.nom: s for s in _SKILLS_LOT9})
+
 
 CONFIANCE_PAR_SKILL: Dict[str, int] = {
     # 1 — stœchiométrie / bilans fermés exacts
@@ -997,7 +1032,36 @@ CONFIANCE_PAR_SKILL: Dict[str, int] = {
     "eaux_osmose": 4, "eaux_nanofiltration": 4, "eaux_echange_ions": 4,
     "eaux_aeration": 4, "eaux_aeration_asm2d": 4, "eaux_digestion": 4, "eaux_filiere": 4,
     "eaux_clarification": 4, "eaux_concevoir": 4,
+    # lot9 — matériaux (tables embarquées exactes / décision et dimensionnement préliminaires)
+    "materiaux_compatibilite_chimique": 1, "materiaux_limites_materiau": 1,
+    "materiaux_poids_materiaux": 1, "materiaux_epaisseur_tuyauterie": 3,
+    "materiaux_choix_materiau_filiere": 2,
+    # lot9 — électricité industrielle (dimensionnement préliminaire déterministe, NFC 15-100)
+    "electricite_section": 3, "electricite_chute": 3, "electricite_disjoncteur": 3,
+    "electricite_moteur": 3, "electricite_icc": 3, "electricite_neutre": 3,
+    "electricite_ip": 3, "electricite_batterie": 3,
+    # lot9 — automatisme (conversions exactes / corrélations / modèles non calés)
+    "automatisme_capteur_4_20ma": 1, "automatisme_modbus_crc16": 1,
+    "automatisme_modbus_convertir": 1, "automatisme_modbus_registres": 2,
+    "automatisme_variateur": 2, "automatisme_grafcet": 2, "automatisme_schema": 2,
+    "automatisme_pid_ziegler_nichols": 3, "automatisme_pid_simuler": 3,
+    # lot9 — maintenance (statistiques historiques / corrélations / optimisation préliminaire)
+    "maintenance_mtbf": 1, "maintenance_weibull": 2, "maintenance_preventif_optimal": 3,
+    "maintenance_vibration": 2, "maintenance_lubrification": 1,
+    "maintenance_plan_preventif": 1, "maintenance_structure_gmao": 1,
+    # lot9 — électromécanique (lois exactes / dimensionnement préliminaire)
+    "electromec_pompe_puissance": 1, "electromec_npsh": 1,
+    "electromec_point_fonctionnement": 3, "electromec_similitude": 1,
+    "electromec_reducteur": 1, "electromec_moteur": 3, "electromec_ventilateur": 1,
+    "electromec_accouplement": 3,
 }
+
+# Cohérence lot9 : le niveau déclaré dans CONFIANCE_PAR_SKILL doit être celui du
+# <domaine>_skills.py (source de vérité livrée par le lot 9).
+for _s in _SKILLS_LOT9:
+    assert CONFIANCE_PAR_SKILL.get(_s.nom) == _s.confiance, (
+        f"confiance en dérive pour {_s.nom}: registre={CONFIANCE_PAR_SKILL.get(_s.nom)} "
+        f"module={_s.confiance}")
 
 # Confiance de eaux_dose selon le réactif : 1 = stœchiométrie pure (base/acide pur),
 # 2 = réactif à basicité/teneur variable (coagulants). Défaut : 2 (prudent).

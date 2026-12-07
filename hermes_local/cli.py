@@ -68,6 +68,9 @@ from hermes_local import (  # lot8a (C7) : modules de domaines extraits (handler
     cli_skills_exec, cli_systeme, cli_taches, cli_tri, cli_vault, cli_veille, cli_vision, cli_voix,
     cli_web
 )
+from hermes_local import (  # lot9 : domaines industriels (handlers + register(sub))
+    cli_automatisme, cli_electricite, cli_electromecanique, cli_maintenance, cli_materiaux,
+)
 from hermes_local.cli_systeme import (  # lot8a : handlers importés depuis leur module
     cmd_doctor, cmd_status, cmd_ressources, cmd_ressources_modele, cmd_ressources_bench,
     cmd_ressources_catalogue, cmd_ressources_surveiller, cmd_serve, cmd_addin_manifest,
@@ -155,6 +158,30 @@ from hermes_local.cli_chimie_eaux import (  # lot8a : handlers importés depuis 
     cmd_eaux_digestion, cmd_eaux_aeration, cmd_eaux_clarification, cmd_eaux_echange_ions,
     cmd_eaux_boues, cmd_eaux_coagulation, cmd_eaux_gac, cmd_eaux_tour, cmd_eaux_chaudiere,
     cmd_eaux_dim, cmd_eaux_aeration_asm2d,
+)
+from hermes_local.cli_materiaux import (  # lot9 : handlers importés depuis leur module
+    cmd_materiaux_compat, cmd_materiaux_limites, cmd_materiaux_poids, cmd_materiaux_epaisseur,
+    cmd_materiaux_choix_filiere,
+)
+from hermes_local.cli_electricite import (  # lot9 : handlers importés depuis leur module
+    cmd_electricite_section, cmd_electricite_chute, cmd_electricite_disjoncteur,
+    cmd_electricite_moteur, cmd_electricite_neutre, cmd_electricite_ip, cmd_electricite_batterie,
+    cmd_electricite_icc, cmd_electricite_table,
+)
+from hermes_local.cli_automatisme import (  # lot9 : handlers importés depuis leur module
+    cmd_automatisme_capteur, cmd_automatisme_pid_regler, cmd_automatisme_pid_simuler,
+    cmd_automatisme_grafcet, cmd_automatisme_modbus_crc, cmd_automatisme_modbus_convert,
+    cmd_automatisme_modbus_registres, cmd_automatisme_variateur, cmd_automatisme_schema,
+)
+from hermes_local.cli_maintenance import (  # lot9 : handlers importés depuis leur module
+    cmd_maintenance_mtbf, cmd_maintenance_weibull, cmd_maintenance_preventif,
+    cmd_maintenance_vibration, cmd_maintenance_lubrification, cmd_maintenance_plan,
+    cmd_maintenance_gmao,
+)
+from hermes_local.cli_electromecanique import (  # lot9 : handlers importés depuis leur module
+    cmd_electromec_pompe, cmd_electromec_npsh, cmd_electromec_point_fonctionnement,
+    cmd_electromec_similitude, cmd_electromec_ventilateur, cmd_electromec_reducteur,
+    cmd_electromec_moteur, cmd_electromec_accouplement,
 )
 
 def cmd_mission(args) -> int:
@@ -503,6 +530,12 @@ def build_parser() -> argparse.ArgumentParser:
 
 
     cli_chimie_eaux.register(sub)  # lot8a : chimie, eaux
+
+    cli_materiaux.register(sub)  # lot9 : matériaux (compat, limites, poids, epaisseur, choix-filiere)
+    cli_electricite.register(sub)  # lot9 : électricité industrielle (section, chute, disjoncteur, moteur, ...)
+    cli_automatisme.register(sub)  # lot9 : automatisme (capteur, pid, grafcet, modbus, variateur, schema)
+    cli_maintenance.register(sub)  # lot9 : maintenance (mtbf, weibull, preventif, vibration, gmao)
+    cli_electromecanique.register(sub)  # lot9 : électromécanique (pompe, npsh, moteur, reducteur, ...)
 
     p = sub.add_parser("skill", help="C10 P3 : registre de skills signé Ed25519 (pack/verify)")
     sk_sub = p.add_subparsers(dest="skill_cmd", required=True)

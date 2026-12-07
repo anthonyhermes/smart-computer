@@ -131,7 +131,7 @@ def cmd_maintenance_gmao(args) -> int:
 
 def register(sub) -> None:
     """Enregistre les sous-commandes de ce domaine sur le parser principal."""
-    p = sub.add_parser("maintenance", help="Maintenance industrielle (C25, GMAO) : calculs déterministes 100 % local")
+    p = sub.add_parser("maintenance", help="Maintenance industrielle (C25, GMAO) : calculs déterministes 100 %% local")
     m_sub = p.add_subparsers(dest="maintenance_cmd", required=True)
 
     m_mtbf = m_sub.add_parser("mtbf", help="MTBF, MTTR et disponibilité à partir d'un historique")

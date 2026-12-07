@@ -222,7 +222,7 @@ def cmd_electromec_accouplement(args) -> int:
 def register(sub) -> None:
     """Enregistre les sous-commandes électromécaniques sur le parser principal."""
     p = sub.add_parser("electromec", help="Calculs électromécaniques déterministes "
-                                           "(pompes, ventilateurs, réducteurs, moteurs — 100 % local)")
+                                           "(pompes, ventilateurs, réducteurs, moteurs — 100 %% local)")
     em_sub = p.add_subparsers(dest="electromec_cmd", required=True)
 
     em_p = em_sub.add_parser("pompe", help="Puissances hydraulique / arbre / moteur d'une pompe centrifuge")
