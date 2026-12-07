@@ -57,7 +57,8 @@ Aucune IA « boîte noire » comme source de vérité ; aucun outil commercial.
   `requires_ipopt` / `requires_phreeqpython` / `requires_chempy` (`pytest.ini`)
 - ✅ `eaux_crosscheck` : validation croisée WaterTAP vs qsdsan/asm2dbsm2 (import différé)
 - ✅ `pyproject.toml` + config cibuildwheel (wheels cp312/cp313 multi-OS)
-- ⬜ Refonte CLI Typer+Rich, UI Streamlit/Dash, installateurs fspack (NSIS/.deb) — domaines futurs
+- ✅ Moteurs externes activés en imports différés (domaine `moteurs_externes`) : SALib (eaux_sobol), Brightway2 (eaux_acv_brightway), oracle BSM1/BSM2 (eaux_bsm_oracle), pyEQL (eaux_pyeql), DWSIM (eaux_dwsim)
+- ⬜ Refonte CLI Typer+Rich, UI Streamlit/Dash, installateurs fspack (NSIS/.deb) — domaines futurs restants
 
 ## Chantier 2 — Balayage & Rejeu SQLite ✅ livré (PR #42)
 - `eaux_balayage` : grille 1D d'un skill (tableau plat + bornes min/médiane/max + `id_fiche_enfants`), confiance héritée du skill cible

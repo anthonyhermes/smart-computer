@@ -1037,6 +1037,7 @@ from hermes_local.espaces.eaux_contrats_skills import SKILLS_CONTRATS
 from hermes_local.espaces.eaux_esg_skills import SKILLS_ESG
 from hermes_local.espaces.eaux_membranes_skills import SKILLS_MEMBRANES
 from hermes_local.espaces.eaux_ultrapure_skills import SKILLS_ULTRAPURE
+from hermes_local.espaces.eaux_moteurs_skills import SKILLS_MOTEURS
 
 _SKILLS_LOT9X: List[Skill] = [
     s if isinstance(s, Skill) else _skill_lot9_depuis_dict(s)
@@ -1045,7 +1046,7 @@ _SKILLS_LOT9X: List[Skill] = [
               + SKILLS_REACTIFS + SKILLS_TAR + SKILLS_PRETRAITEMENT + SKILLS_ANC
               + SKILLS_EAUX_BOUES_FILIERE + SKILLS_QUATERNAIRE + SKILLS_HSE
               + SKILLS_REUT + SKILLS_CONTRATS + SKILLS_ESG + SKILLS_MEMBRANES
-              + SKILLS_ULTRAPURE)
+              + SKILLS_ULTRAPURE + SKILLS_MOTEURS)
 ]
 BUILTIN_SKILLS.update({s.nom: s for s in _SKILLS_LOT9X})
 
@@ -1144,6 +1145,9 @@ CONFIANCE_PAR_SKILL: Dict[str, int] = {
     "eaux_membrane_normalisation": 3, "eaux_cip_protocole": 3, "eaux_fouling_diagnostic": 3,
     # lot9x — ultrapure (abaques préliminaires / chaîne non calée)
     "eaux_edi": 3, "eaux_resistivite": 3, "eaux_chaine_ultrapure": 4,
+    # moteurs externes (domaines futurs activés, imports différés)
+    "eaux_sobol": 3, "eaux_pyeql": 2,
+    "eaux_acv_brightway": 4, "eaux_bsm_oracle": 4, "eaux_dwsim": 4,
 }
 
 # Cohérence lot9 + lot9x : le niveau déclaré dans CONFIANCE_PAR_SKILL doit être

@@ -8,11 +8,6 @@
     "4": "modèles physiques/cinétiques/heuristiques non calés sur site"
   },
   "domaines_futurs": {
-    "procede_industriel": "DWSIM — bilans matière/énergie, ZLD",
-    "incertitude_globale": "SALib (Sobol/Morris) + pint — analyse multi-variables",
-    "acv_complete": "Brightway2 — ACV complète",
-    "validation_croisee_ext": "Bio2Py / bsm2-python — oracles benchmarks BSM1/BSM2",
-    "moteur_thermo_moderne": "pyEQL / IPhreeqcPy — alternative à phreeqpython",
     "distribution": "cibuildwheel / fspack — wheels multi-OS et installateurs natifs",
     "cli_moderne": "Typer + Rich — refonte CLI (sous-commandes typées, autocomplétion)",
     "ui_web": "Streamlit/Dash — interface web locale"
@@ -222,6 +217,21 @@
       "cas_usage": [],
       "params": {
         "fiche_json": "str"
+      },
+      "write": false
+    },
+    {
+      "id": "eaux_acv_brightway",
+      "domaine": "moteurs_externes",
+      "description": "ACV complète Brightway2 depuis une fiche_calcul (base de données locale requise) — complète eaux_acv (screening)",
+      "confiance": 4,
+      "confiance_dynamique": false,
+      "meta_outil": false,
+      "cas_usage": [],
+      "params": {
+        "fiche_json": "str",
+        "base_donnees": "str",
+        "activite": "str"
       },
       "write": false
     },
@@ -509,6 +519,21 @@
         "siccite_init_pct": "float",
         "siccite_cible_pct": "float",
         "jours_an": "int"
+      },
+      "write": false
+    },
+    {
+      "id": "eaux_bsm_oracle",
+      "domaine": "moteurs_externes",
+      "description": "Oracle benchmark BSM1/BSM2 (bsm2-python ou Bio2Py) pour validation croisée avec eaux_crosscheck",
+      "confiance": 4,
+      "confiance_dynamique": false,
+      "meta_outil": false,
+      "cas_usage": [],
+      "params": {
+        "modele": "str",
+        "debit_m3_j": "float",
+        "duree_j": "float"
       },
       "write": false
     },
@@ -1060,6 +1085,20 @@
         "debit_pointe_m3_j": "float",
         "duree_pointe_h": "float",
         "limite_mg_l": "float"
+      },
+      "write": false
+    },
+    {
+      "id": "eaux_dwsim",
+      "domaine": "moteurs_externes",
+      "description": "Bilan matière/énergie d'un flowsheet DWSIM (.dwsim) — procédés industriels et ZLD",
+      "confiance": 4,
+      "confiance_dynamique": false,
+      "meta_outil": false,
+      "cas_usage": [],
+      "params": {
+        "chemin_fichier": "str",
+        "scenario": "str"
       },
       "write": false
     },
@@ -1808,6 +1847,22 @@
       "write": false
     },
     {
+      "id": "eaux_pyeql",
+      "domaine": "moteurs_externes",
+      "description": "Équilibres aqueux pyEQL (pH, TAC, LSI calco-carbonique) — alternative à phreeqpython",
+      "confiance": 2,
+      "confiance_dynamique": false,
+      "meta_outil": false,
+      "cas_usage": [],
+      "params": {
+        "ph": "float",
+        "tac_mg_caco3_l": "float",
+        "temperature_c": "float",
+        "espece": "str"
+      },
+      "write": false
+    },
+    {
       "id": "eaux_pyswmm_modele",
       "domaine": "assainissement",
       "description": "Charge un réseau d'assainissement (fichier INP SWMM) avec PySWMM (import différé) et lance la simulation : volumes rejetés aux exutoires (m³), ruissellement total (m³), débordements aux nœuds (m³, top 10) et débits max des conduits (m³/s). Si pluie_mm_h > 0, une averse rectangulaire de projet est injectée dans un INP dérivé. Sans PySWMM : erreur explicite (skill indisponible, `pip install pyswmm`)",
@@ -2114,6 +2169,24 @@
       "params": {
         "contrat_json": "str",
         "mesures_json": "str"
+      },
+      "write": false
+    },
+    {
+      "id": "eaux_sobol",
+      "domaine": "moteurs_externes",
+      "description": "Analyse de sensibilité globale (Sobol, SALib, seed fixe) d'un paramètre d'un skill déterministe : S1/ST dans la fiche",
+      "confiance": 3,
+      "confiance_dynamique": false,
+      "meta_outil": false,
+      "cas_usage": [],
+      "params": {
+        "skill_id": "str",
+        "param": "str",
+        "borne_min": "float",
+        "borne_max": "float",
+        "n_base": "int",
+        "seed": "int"
       },
       "write": false
     },
