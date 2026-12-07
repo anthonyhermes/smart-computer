@@ -330,6 +330,27 @@
       "write": false
     },
     {
+      "id": "eaux_calage",
+      "domaine": "exploitation",
+      "description": "Calage borné déterministe (Nelder-Mead pur Python) d'un modèle cinétique asm1_light sur mesures SRT/S-NH4 : RMSE, R² et résidus dans la fiche",
+      "confiance": 3,
+      "confiance_dynamique": false,
+      "meta_outil": false,
+      "cas_usage": [
+        "audit",
+        "exploitation"
+      ],
+      "params": {
+        "modele": "str",
+        "srt_j": "str",
+        "s_nh4_mes_mg_l": "str",
+        "no3_mes_mg_l": "str",
+        "s_nh4_in_mg_l": "float",
+        "max_iter": "int"
+      },
+      "write": false
+    },
+    {
       "id": "eaux_chaudiere",
       "domaine": "dimensionnement",
       "description": "Eau de chaudière : dureté, sels apportés, débit de purge",

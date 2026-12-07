@@ -118,7 +118,7 @@ _SANS_UNITE_AUTORISES = {
     # phase 2 (exploitation) :
     "ouvrage", "pente", "ks", "ph_cible", "ph_in", "dco_methanol_g_g",
     "dose_fe_mg_mg", "prix_reactif_eur_kg", "skill_id", "param", "valeur",
-    "use_phreeqc", "ksp", "espece", "traitement",
+    "use_phreeqc", "ksp", "espece", "traitement", "max_iter",
     # phase 3 (domaines d'extension) :
     "id_fiche", "rugosite", "nb_coudes", "filieres", "format_sortie", "modele_alt",
     "id_site", "point_mesure", "convention_lq", "lqs_par_parametre", "base_thermo",

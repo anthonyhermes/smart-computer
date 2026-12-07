@@ -38,7 +38,7 @@ Aucune IA « boîte noire » comme source de vérité ; aucun outil commercial.
 - ✅ `eaux_sulfures` (pKa/Henry, dose Fe), `eaux_stripping` (NTU/HTU), `eaux_jar_test` (optimum €/m³)
 - ✅ `eaux_sensibilite` (±delta_pct sur n'importe quel skill), `eaux_reconciliation` (facteurs correctifs)
 - ✅ `eaux_consignes_automate` (seuils extraits d'une fiche vers supervision)
-- ⬜ `eaux_calage` (optimisation bornée ASM1/ASM2d/ADM1 via scipy, RMSE dans la fiche)
+- ✅ `eaux_calage` : Nelder-Mead borné pur Python, déterministe (modèle asm1_light Monod, RMSE/R²/résidus dans la fiche ; ASM2d/ADM1 complets via WaterTAP/QSDsan en domaine futur)
 
 ### Phase 3 — Domaines d'extension ✅ livrée (pur Python, stdlib uniquement)
 - ✅ `dynamique` : `eaux_dynamique` (CSTR 1er ordre, Euler), `eaux_colmatage` (4 lois de Hermia + R²)
