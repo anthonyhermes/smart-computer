@@ -51,6 +51,36 @@ DOMAINES: Dict[str, list] = {
                          "electromec_point_fonctionnement", "electromec_similitude",
                          "electromec_reducteur", "electromec_moteur",
                          "electromec_ventilateur", "electromec_accouplement"],
+    # lot9x — 18 modules eaux_* (chantiers C27-C43)
+    "reglementaire": ["eaux_bilan_24h", "eaux_rsde", "eaux_calendrier_autosurveillance",
+                      "eaux_rapport_annuel", "eaux_conformite_deru"],
+    "reseaux": ["eaux_epanet_modele", "eaux_schema_directeur",
+                "eaux_bilan_reseau", "eaux_ilp_ilv", "eaux_sectorisation_dma"],
+    "assainissement": ["eaux_pyswmm_modele"],
+    "fuites": ["eaux_fuites_priorisation"],
+    "supervision": ["eaux_ingerer_telemesure", "eaux_indicateurs_supervision",
+                    "eaux_alarmes", "eaux_tableau_bord_site"],
+    "energie": ["eaux_bilan_energetique", "eaux_kpi_energie",
+                "eaux_iso50001_suivi", "eaux_neutralite_deru2"],
+    "reactifs": ["eaux_stock_prevision", "eaux_seuil_reappro",
+                 "eaux_cout_reactifs", "eaux_fds"],
+    "tar": ["eaux_tar_legionelle", "eaux_tar_biocide", "eaux_tar_carnet_sanitaire"],
+    "pretraitement": ["eaux_caracteriser_effluent", "eaux_convention_rejet",
+                      "eaux_bac_a_graisse", "eaux_deshuilage", "eaux_tamisage"],
+    "anc": ["eaux_anc_dimensionner", "eaux_anc_filiere", "eaux_spanc_controle"],
+    "boues": ["eaux_boues_siccite", "eaux_filiere_boues",
+              "eaux_epandage_conforme", "eaux_boues_pfas"],
+    "quaternaire": ["eaux_quaternaire_rendement", "eaux_ozonation_dim",
+                    "eaux_cap_quaternaire", "eaux_deru2_echeancier"],
+    "hse": ["eaux_atex_zonage", "eaux_icpe_rubriques",
+            "eaux_stockage_dangereux", "eaux_fds_resume"],
+    "reut": ["eaux_reut_classe_qualite", "eaux_reut_bilan", "eaux_reut_barrieres"],
+    "contrats": ["eaux_equipement_inventaire", "eaux_ot_suivi",
+                 "eaux_sla_indicateurs", "eaux_rpqs"],
+    "esg": ["eaux_prelevements_bilan", "eaux_intensite_eau", "eaux_esg_indicateurs"],
+    "membranes": ["eaux_membrane_normalisation", "eaux_cip_protocole",
+                  "eaux_fouling_diagnostic"],
+    "ultrapure": ["eaux_edi", "eaux_chaine_ultrapure", "eaux_resistivite"],
 }
 
 # Skills exposés en priorité au routage LLM (méta-outils)
@@ -64,8 +94,8 @@ CAS_USAGE_AUDIT = {"eaux_ingerer_labo", "eaux_coherence_analyse", "eaux_conforme
                    "eaux_calage", "eaux_bilan", "eaux_depassement", "eaux_dose", "eaux_boues"}
 
 DOMAINES_FUTURS: Dict[str, str] = {
-    "reseau_avance": "WNTR/EPANET/EPyT — réseaux ramifiés complets",
-    "assainissement": "PySWMM — collecte, ruissellement, débordements",
+    # lot9x C28 : "reseau_avance" (WNTR/EPANET) et "assainissement" (PySWMM)
+    # sont activés -> domaines "reseaux" / "assainissement" de DOMAINES ci-dessus.
     "procede_industriel": "DWSIM — bilans matière/énergie, ZLD",
     "incertitude_globale": "SALib (Sobol/Morris) + pint — analyse multi-variables",
     "acv_complete": "Brightway2 — ACV complète",

@@ -8,8 +8,6 @@
     "4": "modèles physiques/cinétiques/heuristiques non calés sur site"
   },
   "domaines_futurs": {
-    "reseau_avance": "WNTR/EPANET/EPyT — réseaux ramifiés complets",
-    "assainissement": "PySWMM — collecte, ruissellement, débordements",
     "procede_industriel": "DWSIM — bilans matière/énergie, ZLD",
     "incertitude_globale": "SALib (Sobol/Morris) + pint — analyse multi-variables",
     "acv_complete": "Brightway2 — ACV complète",
@@ -260,6 +258,91 @@
       "write": false
     },
     {
+      "id": "eaux_alarmes",
+      "domaine": "supervision",
+      "description": "Évalue les alarmes d'un jeu d'indicateurs contre des seuils haut/bas avec hystérésis et gravité (info/alerte/critique), acquittement possible, et alarme 'absence_donnees' en cas de silence d'une voie télérelevée",
+      "confiance": 1,
+      "confiance_dynamique": false,
+      "meta_outil": false,
+      "cas_usage": [],
+      "params": {
+        "indicateurs_json": "str",
+        "seuils_json": "str",
+        "acquitter": "str",
+        "delai_alerte_absence_h": "float",
+        "maintenant": "str"
+      },
+      "write": false
+    },
+    {
+      "id": "eaux_anc_dimensionner",
+      "domaine": "anc",
+      "description": "Dimensionne une installation d'assainissement non collectif ≤ 20 EH : fosse toutes eaux (3 m3 pour 5 EH + 1 m3/EH au-delà) + ouvrage de traitement de la filière choisie (épandage selon K, filtre à sable, tertre, micro-station agréée, filtre planté)",
+      "confiance": 3,
+      "confiance_dynamique": false,
+      "meta_outil": false,
+      "cas_usage": [],
+      "params": {
+        "eh": "int",
+        "filiere": "str",
+        "permeabilite_mm_h": "float",
+        "debit_eh_l_j": "float"
+      },
+      "write": false
+    },
+    {
+      "id": "eaux_anc_filiere",
+      "domaine": "anc",
+      "description": "Choisit la filière ANC ≤ 20 EH la plus adaptée au site (perméabilité K en mm/h méthode Porchet, nappe haute, pente, surface disponible) avec alternatives et justifications ; signale l'agrément ministériel requis pour micro-stations et filtres plantés",
+      "confiance": 3,
+      "confiance_dynamique": false,
+      "meta_outil": false,
+      "cas_usage": [],
+      "params": {
+        "eh": "int",
+        "permeabilite_mm_h": "float",
+        "nappe_haute": "bool",
+        "pente_pct": "float",
+        "surface_disponible_m2": "float"
+      },
+      "write": false
+    },
+    {
+      "id": "eaux_atex_zonage",
+      "domaine": "hse",
+      "description": "Zonage ATEX préliminaire d'un équipement biogaz/méthanisation (zones 0/1/2, volume hypothétique Vz selon méthode simplifiée EN 60079-10-1, catégorie de matériel requise, mesures DRPCE) — indicatif, zonage définitif par bureau d'études",
+      "confiance": 2,
+      "confiance_dynamique": false,
+      "meta_outil": false,
+      "cas_usage": [],
+      "params": {
+        "gaz": "str",
+        "equipement": "str",
+        "degre_degagement": "str",
+        "debit_fuite_nm3_h": "float",
+        "volume_local_m3": "float",
+        "debit_ventilation_m3_h": "float"
+      },
+      "write": false
+    },
+    {
+      "id": "eaux_bac_a_graisse",
+      "domaine": "pretraitement",
+      "description": "Dimensionne un bac à graisse selon débit de pointe x temps de séjour (V = Q x t) avec taille nominale NF EN 1825-2 (NS = Qs x fd x ft x fr), volume du compartiment à boues et géométrie proposée (hauteur/largeur/longueur)",
+      "confiance": 3,
+      "confiance_dynamique": false,
+      "meta_outil": false,
+      "cas_usage": [],
+      "params": {
+        "debit_l_s": "float",
+        "temps_sejour_s": "float",
+        "densite_graisse_g_l": "float",
+        "temperature_c": "float",
+        "valeurs": "dict"
+      },
+      "write": false
+    },
+    {
       "id": "eaux_balayage",
       "domaine": "traitement",
       "description": "Balayage paramétrique 1D d'un skill : tableau plat + bornes + fiches enfants archivées",
@@ -290,6 +373,70 @@
       "params": {
         "debit_m3_j": "float",
         "concentrations": "str"
+      },
+      "write": false
+    },
+    {
+      "id": "eaux_bilan_24h",
+      "domaine": "reglementaire",
+      "description": "Bilan 24 h d'une STEP (arrêté 21/07/2015 modifié) à partir de mesures horaires + débits (JSON 'valeurs' ou CSV Sandre 'chemin_fichier') : volume, débit moyen, concentrations moyennes pondérées au débit, flux kg/j, et conformité vs limites/rendements (déléguée au skill eaux_conforme)",
+      "confiance": 1,
+      "confiance_dynamique": false,
+      "meta_outil": false,
+      "cas_usage": [],
+      "params": {
+        "valeurs": "str",
+        "chemin_fichier": "str",
+        "debut": "str",
+        "id_site": "str",
+        "point_mesure": "str",
+        "limite_dco_mg_l": "float",
+        "limite_dbo5_mg_l": "float",
+        "limite_mes_mg_l": "float",
+        "dco_in_mg_l": "float",
+        "dbo5_in_mg_l": "float",
+        "mes_in_mg_l": "float",
+        "rendement_min_pct": "float"
+      },
+      "write": false
+    },
+    {
+      "id": "eaux_bilan_energetique",
+      "domaine": "energie",
+      "description": "Bilan électrique d'une STEP (kWh/j) par poste — pompage (HMT, rendement, réutilise eaux_pompage), aération (AOR -> SOR -> débit d'air -> surpresseur isentropique, réutilise eaux_oxygene_opex), autres — puis kWh/m3 traité et kWh/kg DCO éliminée. Mode mesuré (kwh_total_j > 0) ou estimé (HMT + AOR).",
+      "confiance": 3,
+      "confiance_dynamique": false,
+      "meta_outil": false,
+      "cas_usage": [],
+      "params": {
+        "debit_m3_j": "float",
+        "kwh_total_j": "float",
+        "hmt_m": "float",
+        "rendement": "float",
+        "aor_kg_j": "float",
+        "pression_bar": "float",
+        "sOTE_pct": "float",
+        "kwh_autres_j": "float",
+        "dco_eliminee_kg_j": "float"
+      },
+      "write": false
+    },
+    {
+      "id": "eaux_bilan_reseau",
+      "domaine": "reseaux",
+      "description": "Bilan eau IWA d'un réseau de distribution : volume non compté, pertes réelles, rendement réseau (%), ILP et ILV (m³/j/km) avec classes, écart à l'objectif de rendement",
+      "confiance": 1,
+      "confiance_dynamique": false,
+      "meta_outil": false,
+      "cas_usage": [],
+      "params": {
+        "volume_mis_en_distribution_m3": "float",
+        "volume_consomme_autorise_m3": "float",
+        "periode_jours": "float",
+        "pertes_apparentes_m3": "float",
+        "longueur_reseau_km": "float",
+        "type_reseau": "str",
+        "rendement_cible_pct": "float"
       },
       "write": false
     },
@@ -330,6 +477,42 @@
       "write": false
     },
     {
+      "id": "eaux_boues_pfas",
+      "domaine": "boues",
+      "description": "Screening PFAS des boues (µg/kg MS) : somme des 22 PFAS de surveillance (directive UE 2020/2184 + 6:2 FTSA/FTAB), somme PFOA+PFOS+PFNA+PFHxS, PFOS seul ; comparaison aux seuils de référence internationaux (Danemark, Canada — indicatifs, aucun seuil FR à date) ; campagne de surveillance obligatoire si STEP >= 10 000 EH (arrêté du 3/09/2025 modifié) ; recommandation de suspension d'épandage si dépassement",
+      "confiance": 2,
+      "confiance_dynamique": false,
+      "meta_outil": false,
+      "cas_usage": [],
+      "params": {
+        "analyses_pfas_ug_kg": "str",
+        "seuil_ref": "str",
+        "step_eh": "int"
+      },
+      "write": false
+    },
+    {
+      "id": "eaux_boues_siccite",
+      "domaine": "boues",
+      "description": "Siccité & tonnage des boues de STEP : production (kg MS/j), masse et volume de gâteau après déshydratation (t MB/an, m3/an), eau à retirer (kg/j) — bilan de conservation exact (enchaîne eaux.production_boues + eaux.siccite_desydratation)",
+      "confiance": 2,
+      "confiance_dynamique": false,
+      "meta_outil": false,
+      "cas_usage": [],
+      "params": {
+        "debit_m3_j": "float",
+        "mes_in_g_m3": "float",
+        "mes_out_g_m3": "float",
+        "dco_in_g_m3": "float",
+        "dco_out_g_m3": "float",
+        "rendement_y": "float",
+        "siccite_init_pct": "float",
+        "siccite_cible_pct": "float",
+        "jours_an": "int"
+      },
+      "write": false
+    },
+    {
       "id": "eaux_calage",
       "domaine": "exploitation",
       "description": "Calage borné déterministe (Nelder-Mead pur Python) d'un modèle cinétique asm1_light sur mesures SRT/S-NH4 : RMSE, R² et résidus dans la fiche",
@@ -351,6 +534,82 @@
       "write": false
     },
     {
+      "id": "eaux_calendrier_autosurveillance",
+      "domaine": "reglementaire",
+      "description": "Calendrier d'autosurveillance réglementaire (arrêté 21/07/2015 modifié, annexe II) : classe de capacité (charge DBO5 kg/j), type de prélèvement (bilan 24 h vs mesure ponctuelle), fréquences/an par polluant, dates suggérées, débit continu requis, RSDE si >= 10 000 EH",
+      "confiance": 2,
+      "confiance_dynamique": false,
+      "meta_outil": false,
+      "cas_usage": [],
+      "params": {
+        "charge_dbo5_kg_j": "float",
+        "debit_m3_j": "float",
+        "valeurs": "str",
+        "id_site": "str",
+        "point_mesure": "str"
+      },
+      "write": false
+    },
+    {
+      "id": "eaux_cap_quaternaire",
+      "domaine": "quaternaire",
+      "description": "Charbon actif en quaternaire (DERU 2) : CAP en poudre (dose mg/L, conso kg/j, coût EUR/m3) ou filtres GAC (masse/volume charbon via l'isotherme de Freundlich d'eaux_gac, EBCT, nombre de filtres, renouvellement, CAPEX) — complète eaux_gac",
+      "confiance": 3,
+      "confiance_dynamique": false,
+      "meta_outil": false,
+      "cas_usage": [],
+      "params": {
+        "debit_m3_j": "float",
+        "traitement": "str",
+        "dose_cap_mg_l": "float",
+        "prix_reactif_eur_kg": "float",
+        "c0": "float",
+        "ce": "float",
+        "k": "float",
+        "n": "float",
+        "ebct_min": "float",
+        "hauteur_lit_m": "float",
+        "surface_filtre_m2": "float",
+        "cout_filtre_eur_m2": "float",
+        "duree_vie_j": "float"
+      },
+      "write": false
+    },
+    {
+      "id": "eaux_caracteriser_effluent",
+      "domaine": "pretraitement",
+      "description": "Caractérise un effluent industriel : charges polluantes (kg/j), équivalent-habitants (60 g DBO5/j/EH), rapport DCO/DBO5 (biodégradabilité), équilibre C/N/P (100/5/1) et prétraitements recommandés avant rejet au réseau collectif",
+      "confiance": 2,
+      "confiance_dynamique": false,
+      "meta_outil": false,
+      "cas_usage": [],
+      "params": {
+        "debit_m3_j": "float",
+        "concentrations": "dict",
+        "temperature_c": "float",
+        "ph": "float"
+      },
+      "write": false
+    },
+    {
+      "id": "eaux_chaine_ultrapure",
+      "domaine": "ultrapure",
+      "description": "Bilan de chaîne eau ultrapure RO -> EDI -> UV 185 nm -> lit mixte : qualité étage par étape (sels mg/L, TOC µg/L, SiO2 µg/L), résistivité finale (MΩ·cm à 25 °C), conformité vs spec (semi_f63, astm_type1, astm_type2, iso_grade1, usp_pw), bilan des débits de rejet et énergie (kWh/m³ produit) ; avec_watertap=True réutilise en import différé les skills WaterTAP eaux_osmose et eaux_echange_ions (repli déterministe si absents)",
+      "confiance": 4,
+      "confiance_dynamique": false,
+      "meta_outil": false,
+      "cas_usage": [],
+      "params": {
+        "debit_m3_h": "float",
+        "tds_alim_mg_l": "float",
+        "toc_alim_ug_l": "float",
+        "sio2_alim_ug_l": "float",
+        "spec": "str",
+        "avec_watertap": "bool"
+      },
+      "write": false
+    },
+    {
       "id": "eaux_chaudiere",
       "domaine": "dimensionnement",
       "description": "Eau de chaudière : dureté, sels apportés, débit de purge",
@@ -363,6 +622,31 @@
         "salinite_mg_l": "float",
         "purge_pct": "float",
         "debit_t_h": "float"
+      },
+      "write": false
+    },
+    {
+      "id": "eaux_cip_protocole",
+      "domaine": "membranes",
+      "description": "Protocole de nettoyage en place (CIP) adapté au type de colmatage et au type de membrane (RO/NF/UF/MF) : étapes ordonnées (rinçages, lavage alcalin NaOH/EDTA/SDS, lavage acide citrique), produits et quantités, durées, consignes sécurité, critère d'acceptation, et prévention entartrage (antiscalant, dose mg/L) à partir de la qualité d'alimentation",
+      "confiance": 3,
+      "confiance_dynamique": false,
+      "meta_outil": false,
+      "cas_usage": [],
+      "params": {
+        "type_colmatage": "str",
+        "type_membrane": "str",
+        "volume_circuit_m3": "float",
+        "debit_circulation_m3_h": "float",
+        "ph_alim": "float",
+        "temperature_alim_c": "float",
+        "calcium_mg_l": "float",
+        "tac_mg_l_caco3": "float",
+        "tds_mg_l": "float",
+        "sulfate_mg_l": "float",
+        "barium_mg_l": "float",
+        "strontium_mg_l": "float",
+        "silice_mg_l": "float"
       },
       "write": false
     },
@@ -504,6 +788,23 @@
       "write": false
     },
     {
+      "id": "eaux_conformite_deru",
+      "domaine": "reglementaire",
+      "description": "Conformité DERU (directive 91/271/CEE reprise par directive (UE) 2024/3019) : annexe I (concentration OU rendement, via eaux_conforme), nutriments en zone sensible, obligations DERU 2 (quaternaire art. 8 : rendement >= 80 % sur >= 6 des 12 substances indicatrices ; neutralité énergétique art. 11 d'ici 2045)",
+      "confiance": 1,
+      "confiance_dynamique": false,
+      "meta_outil": false,
+      "cas_usage": [],
+      "params": {
+        "charge_dbo5_kg_j": "float",
+        "debit_m3_j": "float",
+        "valeurs": "str",
+        "id_site": "str",
+        "point_mesure": "str"
+      },
+      "write": false
+    },
+    {
       "id": "eaux_consignes_automate",
       "domaine": "exploitation",
       "description": "Extrait d'une fiche les seuils/consignes exportables vers la supervision",
@@ -516,6 +817,41 @@
       ],
       "params": {
         "fiche_json": "str"
+      },
+      "write": false
+    },
+    {
+      "id": "eaux_convention_rejet",
+      "domaine": "pretraitement",
+      "description": "Admissibilité d'un effluent industriel au réseau collectif : comparaison aux seuils usuels de raccordement (RSDT type, métaux arrêté 02/02/1998 modifié), surchargeables par la convention de déversement signée (lqs_par_parametre) ; verdict, dépassements %, flux kg/j, facteur de dilution et actions requises",
+      "confiance": 2,
+      "confiance_dynamique": false,
+      "meta_outil": false,
+      "cas_usage": [],
+      "params": {
+        "debit_m3_j": "float",
+        "concentrations": "dict",
+        "ph": "float",
+        "temperature_c": "float",
+        "lqs_par_parametre": "dict"
+      },
+      "write": false
+    },
+    {
+      "id": "eaux_cout_reactifs",
+      "domaine": "reactifs",
+      "description": "Coût des réactifs en EUR/j, EUR/m3 traité et EUR/kg de polluant éliminé (charge éliminée kg/j depuis concentrations entrée/sortie en mg/L), détail par réactif avec part en % ; prix embarqués indicatifs, surchargeables (ex 'FeCl3=0.35')",
+      "confiance": 2,
+      "confiance_dynamique": false,
+      "meta_outil": false,
+      "cas_usage": [],
+      "params": {
+        "debit_m3_j": "float",
+        "doses_mg_l": "str",
+        "polluant": "str",
+        "c_in_mg_l": "float",
+        "c_out_mg_l": "float",
+        "prix_eur_kg": "str"
       },
       "write": false
     },
@@ -625,6 +961,39 @@
       "write": false
     },
     {
+      "id": "eaux_deru2_echeancier",
+      "domaine": "quaternaire",
+      "description": "Échéancier réglementaire DERU 2 (directive (UE) 2024/3019, art. 8) pour une STEP/agglomération : STEP >= 150 000 EH (paliers 20 % 2033, 60 % 2039, 100 % 2045), >= 10 000 EH en zone à risque listée (10 % 2033, 30 % 2036, 60 % 2039, 100 % 2045), REUT (art. 8 §8), prochaine échéance à la date du jour",
+      "confiance": 3,
+      "confiance_dynamique": false,
+      "meta_outil": false,
+      "cas_usage": [],
+      "params": {
+        "debit_m3_j": "float",
+        "dco_entree_mg_l": "float",
+        "cas_usage": "str",
+        "quantites": "str"
+      },
+      "write": false
+    },
+    {
+      "id": "eaux_deshuilage",
+      "domaine": "pretraitement",
+      "description": "Dimensionne un déshuileur eau-huile (API ou CPI) par la vitesse de montée de Stokes des gouttelettes : surface requise, volume, dimensions, contrôle de la vitesse horizontale (critères API 421)",
+      "confiance": 3,
+      "confiance_dynamique": false,
+      "meta_outil": false,
+      "cas_usage": [],
+      "params": {
+        "debit_m3_h": "float",
+        "diametre_goutte_m": "float",
+        "densite_huile_g_l": "float",
+        "temperature_c": "float",
+        "marge_pct": "float"
+      },
+      "write": false
+    },
+    {
       "id": "eaux_desinfection",
       "domaine": "dimensionnement",
       "description": "C.t (T10), breakpoint chlore (azote en N-NH4), dose UV/UVT",
@@ -729,6 +1098,60 @@
       "write": false
     },
     {
+      "id": "eaux_edi",
+      "domaine": "ultrapure",
+      "description": "Électrodéionisation (EDI) 0D : courant limite (A/m²), TDS de sortie (mg/L), rendement de dessalement (%), débit de concentrât (m³/h), puissance (kW) et énergie spécifique (kWh/m³ de diluat) ; régime sous/sur-limite (dissociation de l'eau)",
+      "confiance": 3,
+      "confiance_dynamique": false,
+      "meta_outil": false,
+      "cas_usage": [],
+      "params": {
+        "debit_m3_h": "float",
+        "tds_alim_mg_l": "float",
+        "courant_densite_a_m2": "float",
+        "aire_membranes_m2": "float",
+        "fraction_concentrat": "float",
+        "nombre_cellules": "int",
+        "tension_cellule_v": "float"
+      },
+      "write": false
+    },
+    {
+      "id": "eaux_epandage_conforme",
+      "domaine": "boues",
+      "description": "Screening de conformité d'un épandage de boues (arrêté du 8/01/1998 modifié) : teneurs limites ETM/CTO dans les boues et les sols, pH et pente du sol, distances d'isolement (100 m points d'eau/habitations, 35 m berges, 200 m si pente > 7 %), dose max 30 t MS/ha/3 ans, plafond 170 kg N/ha/an en zone vulnérable, périodes d'interdiction (gel, neige, pluies, sol détrempé), plan d'épandage requis, lien PFAS",
+      "confiance": 2,
+      "confiance_dynamique": false,
+      "meta_outil": false,
+      "cas_usage": [],
+      "params": {
+        "analyses_boues": "str",
+        "analyses_sol": "str",
+        "parcelle": "str",
+        "periode": "str",
+        "dose_t_ms_ha_3ans": "float",
+        "apport_n_kg_ha_an": "float",
+        "plan_epandage": "bool",
+        "pfas_conforme": "bool"
+      },
+      "write": false
+    },
+    {
+      "id": "eaux_epanet_modele",
+      "domaine": "reseaux",
+      "description": "Charge un fichier INP EPANET avec WNTR (import différé) et lance la simulation hydraulique (moteur EPANET embarqué) : pressions (mCE) et têtes (m) min/max par nœud, débits (m³/s) et vitesses (m/s) max par tronçon, demande max (m³/h). Sans WNTR : erreur explicite (skill indisponible, `pip install wntr`)",
+      "confiance": 4,
+      "confiance_dynamique": false,
+      "meta_outil": false,
+      "cas_usage": [],
+      "params": {
+        "chemin_fichier": "str",
+        "duree_h": "float",
+        "pas_h": "float"
+      },
+      "write": false
+    },
+    {
       "id": "eaux_equilibres",
       "domaine": "thermo",
       "description": "LSI/RSI (entartrage), solubilité hydroxydes métalliques vs pH",
@@ -743,6 +1166,60 @@
         "tac_mg_l": "float",
         "tds_mg_l": "float",
         "metal": "str"
+      },
+      "write": false
+    },
+    {
+      "id": "eaux_equipement_inventaire",
+      "domaine": "contrats",
+      "description": "Inventaire GMAO des équipements d'un site (liste JSON d'objets : id, type, criticite A/B/C, en_service, date_mise_en_service...) avec statistiques par type et criticité, âge moyen et alertes de renouvellement",
+      "confiance": 1,
+      "confiance_dynamique": false,
+      "meta_outil": false,
+      "cas_usage": [],
+      "params": {
+        "equipements_json": "str",
+        "date_reference": "str"
+      },
+      "write": false
+    },
+    {
+      "id": "eaux_esg_indicateurs",
+      "domaine": "esg",
+      "description": "Indicateurs consolidés ESRS E3 (E3-4 consommation/intensité, E3-5 prélèvements/rejets, E3-3 trajectoire) depuis un JSON 'valeurs' {prelevements, rejets, recyclage_m3, part_zone_stress_pct, production_unites, ca_net_eur, perimetre, annee_fiscale, trajectoire{histo, objectif_reduction_pct, annee_cible}}, avec export de l'état de durabilité (format_sortie : json|markdown|html|aucun)",
+      "confiance": 2,
+      "confiance_dynamique": false,
+      "meta_outil": false,
+      "cas_usage": [],
+      "params": {
+        "valeurs": "str",
+        "format_sortie": "str"
+      },
+      "write": false
+    },
+    {
+      "id": "eaux_fds",
+      "domaine": "reactifs",
+      "description": "Fiche de sécurité (FDS) embarquée d'un réactif de traitement des eaux (FeCl3, NaOCl/javel, chaux Ca(OH)2, polymère, charbon actif CAP) : CAS, pictogrammes, mentions de danger H, conseils de prudence P, EPI, stockage, incompatibilités ; produit vide = tout le référentiel. FDS indicatives CLP — la FDS fournisseur fait foi",
+      "confiance": 1,
+      "confiance_dynamique": false,
+      "meta_outil": false,
+      "cas_usage": [],
+      "params": {
+        "produit": "str"
+      },
+      "write": false
+    },
+    {
+      "id": "eaux_fds_resume",
+      "domaine": "hse",
+      "description": "Résumé structuré (16 sections) de la fiche de données de sécurité d'un produit usuel du traitement des eaux (FeCl3, NaOCl, NaOH, H2SO4, HCl, méthanol, H2O2, Cl2, biogaz...) : pictogrammes SGH, mentions H, phrases P, stockage, EPI, premiers secours",
+      "confiance": 2,
+      "confiance_dynamique": false,
+      "meta_outil": false,
+      "cas_usage": [],
+      "params": {
+        "produit": "str"
       },
       "write": false
     },
@@ -763,6 +1240,28 @@
       "write": false
     },
     {
+      "id": "eaux_filiere_boues",
+      "domaine": "boues",
+      "description": "Bilan masse + coût des filières de boues (épandage, compostage, méthanisation, séchage, stockage, incinération, co-incinération, pyrolyse) : t MS/an et t MB/an par filière, coût EUR/an (min/max), biogaz/énergie de la méthanisation (lien ADM1 WaterTAP en import différé si avec_adm1=true, sinon estimation simplifiée 0,35 Nm3 CH4/kg DCO dégradée) — coûts indicatifs non calés sur site",
+      "confiance": 3,
+      "confiance_dynamique": false,
+      "meta_outil": false,
+      "cas_usage": [],
+      "params": {
+        "boues_ms_t_an": "float",
+        "siccite_gateau_pct": "float",
+        "filieres": "str",
+        "repartition": "str",
+        "jours_an": "int",
+        "avec_adm1": "bool",
+        "volume_digesteur_m3": "float",
+        "taux_degradation": "float",
+        "prod_ch4_nm3_kg_dco": "float",
+        "prix_elec_eur_kwh": "float"
+      },
+      "write": false
+    },
+    {
       "id": "eaux_floculation",
       "domaine": "dimensionnement",
       "description": "Cuve de floculation : volume, gradient G, critère de Camp G*t",
@@ -774,6 +1273,21 @@
         "debit_m3_h": "float",
         "g_s": "float",
         "t_s": "float"
+      },
+      "write": false
+    },
+    {
+      "id": "eaux_fouling_diagnostic",
+      "domaine": "membranes",
+      "description": "Diagnostic du type de colmatage : meilleur modèle de Hermia (complet/standard/intermédiaire/gâteau) par R² max, réutilisant eaux_colmatage (eaux_phase3), avec mécanisme, réversibilité, type de CIP suggéré et tendance de ΔP",
+      "confiance": 3,
+      "confiance_dynamique": false,
+      "meta_outil": false,
+      "cas_usage": [],
+      "params": {
+        "temps_min": "str",
+        "flux_lmh": "str",
+        "dp_bar": "str"
       },
       "write": false
     },
@@ -795,6 +1309,23 @@
       "write": false
     },
     {
+      "id": "eaux_fuites_priorisation",
+      "domaine": "fuites",
+      "description": "Hiérarchisation des secteurs fuyards par consommation nocturne minimale (CNM) : fuites estimées m³/j et m³/j/km par secteur, part de la nuit, score de priorité, action suggérée (recherche active / surveillance) — NON calé sur site",
+      "confiance": 3,
+      "confiance_dynamique": false,
+      "meta_outil": false,
+      "cas_usage": [],
+      "params": {
+        "secteurs": "str",
+        "conso_nuit_legitime_pct": "float",
+        "seuil_part_nuit_pct": "float",
+        "periode_jours": "float",
+        "type_reseau": "str"
+      },
+      "write": false
+    },
+    {
       "id": "eaux_gac",
       "domaine": "dimensionnement",
       "description": "Dimensionnement charbon actif (isotherme Freundlich) : masse GAC, durée de vie",
@@ -808,6 +1339,41 @@
         "ce": "float",
         "k": "float",
         "n": "float"
+      },
+      "write": false
+    },
+    {
+      "id": "eaux_icpe_rubriques",
+      "domaine": "hse",
+      "description": "Rubriques ICPE applicables à un site STEP/méthanisation (2752 STEP, 2781 méthanisation, 2910 combustion, 1530 liquides inflammables, 4510/4511 produits dangereux pour l'environnement) avec régimes et seuils indicatifs",
+      "confiance": 2,
+      "confiance_dynamique": false,
+      "meta_outil": false,
+      "cas_usage": [],
+      "params": {
+        "capacite_step_eh": "float",
+        "methanisation_t_j": "float",
+        "combustion_mw": "float",
+        "stockage_inflammables_m3": "float",
+        "stockage_h400_t": "float",
+        "stockage_h411_t": "float"
+      },
+      "write": false
+    },
+    {
+      "id": "eaux_ilp_ilv",
+      "domaine": "reseaux",
+      "description": "Indice linéaire de pertes (ILP) et indice linéaire des volumes non comptés (ILV) en m³/j/km, avec classes selon les seuils embarqués (circulaire 12/DE, indicatif)",
+      "confiance": 1,
+      "confiance_dynamique": false,
+      "meta_outil": false,
+      "cas_usage": [],
+      "params": {
+        "pertes_m3": "float",
+        "volume_non_compté_m3": "float",
+        "longueur_km": "float",
+        "periode_jours": "float",
+        "type_reseau": "str"
       },
       "write": false
     },
@@ -831,6 +1397,21 @@
       "write": false
     },
     {
+      "id": "eaux_indicateurs_supervision",
+      "domaine": "supervision",
+      "description": "Calcule les indicateurs temps réel par point et paramètre (débits, niveaux, qualité) : dernier/min/max/moyenne/écart-type/tendance ; pour les compteurs m3 : volume_m3, debit_m3_h, debit_m3_j avec gestion des remises à zéro",
+      "confiance": 1,
+      "confiance_dynamique": false,
+      "meta_outil": false,
+      "cas_usage": [],
+      "params": {
+        "telemesures_json": "str",
+        "parametres": "str",
+        "fenetre_h": "float"
+      },
+      "write": false
+    },
+    {
       "id": "eaux_ingerer_labo",
       "domaine": "ingestion",
       "description": "Ingère un export labo CSV/TSV Sandre : mapping + conversions tracées, coherence_analyse par campagne, reconciliation amont/rejet, archivage SQLite idempotent (SHA-256)",
@@ -845,6 +1426,56 @@
         "chemin_fichier": "str",
         "id_site": "str",
         "forcer": "str"
+      },
+      "write": false
+    },
+    {
+      "id": "eaux_ingerer_telemesure",
+      "domaine": "supervision",
+      "description": "Ingère un fichier local de télérelève (CSV/TSV/JSON : compteurs, sondes) : mesures normalisées (horodatage ISO UTC, paramètre canonique, unité), dédupliquées et triées, avec empreinte SHA-256 et statistiques de lecture",
+      "confiance": 1,
+      "confiance_dynamique": false,
+      "meta_outil": false,
+      "cas_usage": [],
+      "params": {
+        "chemin_fichier": "str",
+        "id_site": "str",
+        "format": "str"
+      },
+      "write": false
+    },
+    {
+      "id": "eaux_intensite_eau",
+      "domaine": "esg",
+      "description": "Intensité eau (ESRS E3-4) : m3 prélevés/consommés par unité produite (quantites) et par € de chiffre d'affaires net (ca_net_eur, passé via le JSON 'valeurs')",
+      "confiance": 2,
+      "confiance_dynamique": false,
+      "meta_outil": false,
+      "cas_usage": [],
+      "params": {
+        "prelevements_m3": "float",
+        "consommation_m3": "float",
+        "quantites": "float",
+        "valeurs": "str"
+      },
+      "write": false
+    },
+    {
+      "id": "eaux_iso50001_suivi",
+      "domaine": "energie",
+      "description": "Suivi ISO 50001:2018 d'une STEP : EnPI kWh/m3 (et kWh/kg DCO) vs ligne de situation énergétique EnB (enb_kwh_m3), objectif chiffré (ratio_cible en %, ex. -10), alerte si |variation| > seuil_alerte_pct, checklist des clauses ISO 50001 couvertes par le calcul vs à documenter.",
+      "confiance": 3,
+      "confiance_dynamique": false,
+      "meta_outil": false,
+      "cas_usage": [],
+      "params": {
+        "kwh_j": "float",
+        "debit_m3_j": "float",
+        "enb_kwh_m3": "float",
+        "dco_eliminee_kg_j": "float",
+        "ratio_cible": "float",
+        "seuil_alerte_pct": "float",
+        "jours": "int"
       },
       "write": false
     },
@@ -864,6 +1495,47 @@
         "abattements_pct": "str",
         "prix_reactif_eur_kg": "float",
         "debit_m3_j": "float"
+      },
+      "write": false
+    },
+    {
+      "id": "eaux_kpi_energie",
+      "domaine": "energie",
+      "description": "KPI énergétiques d'une STEP : kWh/m3 traité, kWh/kg DCO éliminée (bilan entrée-sortie ou saisie directe), part d'énergie renouvelable (%), position vs plages de référence embarquées selon la taille (EH), évolution vs EnB (enb_kwh_m3).",
+      "confiance": 3,
+      "confiance_dynamique": false,
+      "meta_outil": false,
+      "cas_usage": [],
+      "params": {
+        "debit_m3_j": "float",
+        "kwh_j": "float",
+        "kwh_renouvelable_j": "float",
+        "dco_entree_mg_l": "float",
+        "dco_sortie_mg_l": "float",
+        "dco_eliminee_kg_j": "float",
+        "enb_kwh_m3": "float",
+        "jours": "int"
+      },
+      "write": false
+    },
+    {
+      "id": "eaux_membrane_normalisation",
+      "domaine": "membranes",
+      "description": "Normalisation des performances membrane à 25 °C (ASTM D4195) : débit/flux normalisés via TCF (exp(K(1/T−1/298,15)), K=2640), ΔP normalisée (NDP, correction viscosité + débit), passage de sels normalisé (%), Lp normalisée (LMH/bar) et seuils de lavage 10-15 %",
+      "confiance": 3,
+      "confiance_dynamique": false,
+      "meta_outil": false,
+      "cas_usage": [],
+      "params": {
+        "debit_permeat_m3_h": "float",
+        "temperature_c": "float",
+        "flux_lmh": "float",
+        "ptm_bar": "float",
+        "dp_bar": "float",
+        "c_feed_mg_l": "float",
+        "c_permeat_mg_l": "float",
+        "debit_ref_m3_h": "float",
+        "pi_osm_bar": "float"
       },
       "write": false
     },
@@ -917,6 +1589,25 @@
         "alcalinite_mg_l": "float",
         "reactif": "str",
         "use_phreeqc": "str"
+      },
+      "write": false
+    },
+    {
+      "id": "eaux_neutralite_deru2",
+      "domaine": "energie",
+      "description": "Trajectoire de neutralité énergétique d'une STEP selon DERU 2 art. 11 (directive (UE) 2024/3019) : périmètre (>= 10 000 EH), couverture ENR actuelle (% kWh renouvelable / kWh total), écart à combler, paliers linéaires jusqu'au 31/12/2045 (100 %), prochaines échéances d'audits énergétiques (tous les 4 ans : 2028 si >= 100 000 EH, 2032 sinon). Aide à la planification, obligation évaluée au niveau national.",
+      "confiance": 3,
+      "confiance_dynamique": false,
+      "meta_outil": false,
+      "cas_usage": [],
+      "params": {
+        "kwh_j": "float",
+        "kwh_renouvelable_j": "float",
+        "dco_charge_kg_j": "float",
+        "debit_m3_j": "float",
+        "dco_entree_mg_l": "float",
+        "debut": "int",
+        "echeance": "str"
       },
       "write": false
     },
@@ -975,6 +1666,25 @@
       "write": false
     },
     {
+      "id": "eaux_ot_suivi",
+      "domaine": "contrats",
+      "description": "Suivi des ordres de travail (liste JSON conforme au schéma GMAO maintenance) : statistiques par statut/type, taux de clôture, MTBF/MTTR/disponibilité des correctifs (réutilise maintenance.mtbf_mttr), respect des délais, OT en retard ou expirés, échéancier préventif (maintenance.plan_preventif)",
+      "confiance": 1,
+      "confiance_dynamique": false,
+      "meta_outil": false,
+      "cas_usage": [],
+      "params": {
+        "ots_json": "str",
+        "date_reference": "str",
+        "periode_h": "float",
+        "delai_intervention_max_h": "float",
+        "delai_resolution_max_h": "float",
+        "age_max_ot_ouvert_j": "float",
+        "plan_json": "str"
+      },
+      "write": false
+    },
+    {
       "id": "eaux_oxygene_opex",
       "domaine": "dimensionnement",
       "description": "AOR->SOR, débit air surpresseurs, OPEX €/m3",
@@ -987,6 +1697,25 @@
         "debit_m3_j": "float",
         "kwh_j": "float",
         "reactifs_eur_j": "float"
+      },
+      "write": false
+    },
+    {
+      "id": "eaux_ozonation_dim",
+      "domaine": "quaternaire",
+      "description": "Pré-dimensionnement d'une ozonation quaternaire (DERU 2) : production d'ozone (kg/j), consommation électrique (kWh/j, kWh/m3), volume du contacteur, nombre de générateurs (redondance N+1), CAPEX (EUR) et OPEX (EUR/m3) indicatifs",
+      "confiance": 3,
+      "confiance_dynamique": false,
+      "meta_outil": false,
+      "cas_usage": [],
+      "params": {
+        "debit_m3_j": "float",
+        "dose_o3_g_m3": "float",
+        "conso_kwh_m3": "float",
+        "temps_contact_min": "float",
+        "prod_unitaire_kg_h": "float",
+        "capex_eur_m3_j": "float",
+        "opex_eur_m3": "float"
       },
       "write": false
     },
@@ -1052,6 +1781,74 @@
         "conc_mg_l": "float",
         "ksp": "float",
         "debit_m3_j": "float"
+      },
+      "write": false
+    },
+    {
+      "id": "eaux_prelevements_bilan",
+      "domaine": "esg",
+      "description": "Bilan annuel des prélèvements d'eau par source ESRS E3-5 (eau de surface, souterraine, de mer, produite, réseau tiers) et des rejets par destination, avec consommation nette (E3-4 = prélèvements − rejets) et part recyclée — volumes en m3/an",
+      "confiance": 1,
+      "confiance_dynamique": false,
+      "meta_outil": false,
+      "cas_usage": [],
+      "params": {
+        "eau_surface_m3": "float",
+        "eau_souterraine_m3": "float",
+        "eau_mer_m3": "float",
+        "eau_produite_m3": "float",
+        "reseau_tiers_m3": "float",
+        "rejet_eau_surface_m3": "float",
+        "rejet_eau_souterraine_m3": "float",
+        "rejet_eau_mer_m3": "float",
+        "rejet_reseau_tiers_m3": "float",
+        "recyclage_m3": "float",
+        "part_zone_stress_pct": "float"
+      },
+      "write": false
+    },
+    {
+      "id": "eaux_pyswmm_modele",
+      "domaine": "assainissement",
+      "description": "Charge un réseau d'assainissement (fichier INP SWMM) avec PySWMM (import différé) et lance la simulation : volumes rejetés aux exutoires (m³), ruissellement total (m³), débordements aux nœuds (m³, top 10) et débits max des conduits (m³/s). Si pluie_mm_h > 0, une averse rectangulaire de projet est injectée dans un INP dérivé. Sans PySWMM : erreur explicite (skill indisponible, `pip install pyswmm`)",
+      "confiance": 4,
+      "confiance_dynamique": false,
+      "meta_outil": false,
+      "cas_usage": [],
+      "params": {
+        "chemin_fichier": "str",
+        "pluie_mm_h": "float",
+        "duree_h": "float"
+      },
+      "write": false
+    },
+    {
+      "id": "eaux_quaternaire_rendement",
+      "domaine": "quaternaire",
+      "description": "Rendement d'un traitement quaternaire selon la DERU 2 (directive (UE) 2024/3019, annexe I partie B tableau 3) : taux de réduction par substance et moyenne sur les 12 substances cibles (µg/L ou kg/j), conformité au seuil réglementaire de 80 %",
+      "confiance": 3,
+      "confiance_dynamique": false,
+      "meta_outil": false,
+      "cas_usage": [],
+      "params": {
+        "debit_m3_j": "float",
+        "concentrations": "str",
+        "seuil_pct": "float"
+      },
+      "write": false
+    },
+    {
+      "id": "eaux_rapport_annuel",
+      "domaine": "reglementaire",
+      "description": "Rapport annuel du délégataire (RAD assainissement) assemblé localement : bilans réalisés vs requis, taux de conformité des rejets (via eaux_conforme), rendements et flux annuels moyens, RSDE, boues, incidents, travaux",
+      "confiance": 2,
+      "confiance_dynamique": false,
+      "meta_outil": false,
+      "cas_usage": [],
+      "params": {
+        "valeurs": "str",
+        "id_site": "str",
+        "point_mesure": "str"
       },
       "write": false
     },
@@ -1127,6 +1924,135 @@
       "write": false
     },
     {
+      "id": "eaux_resistivite",
+      "domaine": "ultrapure",
+      "description": "Résistivité de l'eau ultrapure : conversion exacte ρ (MΩ·cm) = 1/κ (µS/cm), correction à la température de référence (α ≈ 2 %/°C), limite théorique de l'eau pure (≈ 18,24 MΩ·cm à 25 °C via Kw) et conformité vs une spec (semi_f63, astm_type1, astm_type2, iso_grade1, usp_pw)",
+      "confiance": 3,
+      "confiance_dynamique": false,
+      "meta_outil": false,
+      "cas_usage": [],
+      "params": {
+        "conductivite_us_cm": "float",
+        "resistivite_mohm_cm": "float",
+        "temperature_mesure_c": "float",
+        "temperature_reference_c": "float",
+        "alpha_par_c": "float",
+        "spec": "str"
+      },
+      "write": false
+    },
+    {
+      "id": "eaux_reut_barrieres",
+      "domaine": "reut",
+      "description": "Barrières sanitaires pour un usage REUT et une classe d'eau fournie : conformité, barrières physiques (signalétique, disconnection AEP, distances), traitements complémentaires si classe insuffisante, exigences d'exploitation (analyses, carnet sanitaire, plan de gestion des risques)",
+      "confiance": 2,
+      "confiance_dynamique": false,
+      "meta_outil": false,
+      "cas_usage": [],
+      "params": {
+        "usage": "str",
+        "classe": "str"
+      },
+      "write": false
+    },
+    {
+      "id": "eaux_reut_bilan",
+      "domaine": "reut",
+      "description": "Bilan de reuse d'eau industrielle : appariement par classe de qualité entre sources (débit m3/j + classe A-D) et demandes par usage, eau neuve, rejets, taux de reuse ; complète eaux_pinch (cascade par concentration DCO si limite_reuse_mg_l > 0 et dco_mg_l fournis sur les sources)",
+      "confiance": 3,
+      "confiance_dynamique": false,
+      "meta_outil": false,
+      "cas_usage": [],
+      "params": {
+        "demandes_json": "str",
+        "sources_json": "str",
+        "limite_reuse_mg_l": "float"
+      },
+      "write": false
+    },
+    {
+      "id": "eaux_reut_classe_qualite",
+      "domaine": "reut",
+      "description": "Classe de qualité REUT atteinte par une eau (A > B > C > D, H = hors classe) selon les seuils embarqués (règlement UE 2020/741, arrêtés du 14/18 décembre 2023) et usages compatibles ; paramètres non mesurés = None",
+      "confiance": 2,
+      "confiance_dynamique": false,
+      "meta_outil": false,
+      "cas_usage": [],
+      "params": {
+        "ecoli_ufc_100ml": "float",
+        "dbo5_mg_l": "float",
+        "mes_mg_l": "float",
+        "turbidite_ntu": "float",
+        "phages_arn_f_ufp_100ml": "float",
+        "spores_c_perfringens_ufp_100ml": "float",
+        "legionella_ufc_l": "float",
+        "nematodes_oeufs_l": "float",
+        "risque_aerosols": "bool",
+        "usage": "str"
+      },
+      "write": false
+    },
+    {
+      "id": "eaux_rpqs",
+      "domaine": "contrats",
+      "description": "Indicateurs RPQS annuels d'un réseau d'eau potable (données JSON : volumes m³, longueur km, linéaire renouvelé m) : ILP (m³/j/km), pertes (m³/j), ILV (%), rendement (%), taux de renouvellement (%/an) et classes indicatives",
+      "confiance": 1,
+      "confiance_dynamique": false,
+      "meta_outil": false,
+      "cas_usage": [],
+      "params": {
+        "donnees_json": "str",
+        "annee": "int"
+      },
+      "write": false
+    },
+    {
+      "id": "eaux_rsde",
+      "domaine": "reglementaire",
+      "description": "Recherche de substances dangereuses dans le rejet (RSDE, arrêté 31/01/2008 révisé + note technique 12/08/2016) : substances quantifiées/non (< LQ), flux g/j et kg/an, comparaison aux seuils de déclaration GEREP et 5 x NQE-CMA, liste des substances retenues en surveillance pérenne",
+      "confiance": 2,
+      "confiance_dynamique": false,
+      "meta_outil": false,
+      "cas_usage": [],
+      "params": {
+        "valeurs": "str",
+        "chemin_fichier": "str",
+        "debit_m3_j": "float",
+        "id_site": "str",
+        "point_mesure": "str"
+      },
+      "write": false
+    },
+    {
+      "id": "eaux_schema_directeur",
+      "domaine": "reseaux",
+      "description": "Schéma directeur synthétique d'un réseau (AEP EPANET ou assainissement SWMM, détecté depuis le fichier INP) : inventaire, indicateurs clés (longueur, DN dominant, demande / surface, imperméabilité, conduits) et actions recommandées (simulation, sectorisation DMA, pluie de projet). Stdlib uniquement, toujours disponible",
+      "confiance": 3,
+      "confiance_dynamique": false,
+      "meta_outil": false,
+      "cas_usage": [],
+      "params": {
+        "chemin_fichier": "str"
+      },
+      "write": false
+    },
+    {
+      "id": "eaux_sectorisation_dma",
+      "domaine": "reseaux",
+      "description": "Sectorisation en DMA (District Metered Areas) : indicateurs par secteur (rendement, ILP/ILV, part des pertes), contrôle de cohérence somme vs global, secteurs concentrant 80 % des pertes (Pareto)",
+      "confiance": 2,
+      "confiance_dynamique": false,
+      "meta_outil": false,
+      "cas_usage": [],
+      "params": {
+        "secteurs": "str",
+        "volume_total_m3_j": "float",
+        "periode_jours": "float",
+        "type_reseau": "str"
+      },
+      "write": false
+    },
+    {
       "id": "eaux_selectionner_domaine",
       "domaine": "routage",
       "description": "Méta-outil de découverte (routage LLM 2 temps) : signatures des skills d'un domaine/cas d'usage",
@@ -1161,6 +2087,56 @@
       "write": false
     },
     {
+      "id": "eaux_seuil_reappro",
+      "domaine": "reactifs",
+      "description": "Seuils de réapprovisionnement et stock mini (kg) par réactif à partir des consommations (kg/j, ex 'FeCl3=30'), du délai fournisseur et d'une marge de sécurité ; commande à déclencher, quantité à commander arrondie au conditionnement, suggestion d'achat groupé si plusieurs réactifs sont sous le seuil",
+      "confiance": 2,
+      "confiance_dynamique": false,
+      "meta_outil": false,
+      "cas_usage": [],
+      "params": {
+        "consos_kg_j": "str",
+        "delai_livraison_j": "float",
+        "securite_j": "float",
+        "couverture_j": "float",
+        "stock_actuel_kg": "str"
+      },
+      "write": false
+    },
+    {
+      "id": "eaux_sla_indicateurs",
+      "domaine": "contrats",
+      "description": "SLA d'un contrat d'exploitation : conformité par indicateur (disponibilité %, délais moyen d'intervention/résolution h, retards) et pénalités contractuelles en EUR (par point de disponibilité sous la garantie, par retard, avec plafond)",
+      "confiance": 2,
+      "confiance_dynamique": false,
+      "meta_outil": false,
+      "cas_usage": [],
+      "params": {
+        "contrat_json": "str",
+        "mesures_json": "str"
+      },
+      "write": false
+    },
+    {
+      "id": "eaux_spanc_controle",
+      "domaine": "anc",
+      "description": "Obligations et fréquences de contrôle SPANC d'une installation ANC ≤ 20 EH : contrôle de conception avant travaux, contrôle périodique ≤ 10 ans (échéance calculée), diagnostic vente < 3 ans, vidange de fosse au seuil de 50 % du volume utile, redevance",
+      "confiance": 3,
+      "confiance_dynamique": false,
+      "meta_outil": false,
+      "cas_usage": [],
+      "params": {
+        "eh": "int",
+        "date_dernier_controle": "str",
+        "age_installation_ans": "int",
+        "vente_prevue": "bool",
+        "niveau_boue_pct": "float",
+        "travaux_prevus": "bool",
+        "periodicite_max_ans": "int"
+      },
+      "write": false
+    },
+    {
       "id": "eaux_speciation",
       "domaine": "thermo",
       "description": "Spéciation d'une espèce selon le pH via PHREEQC (phreeqpython requis)",
@@ -1173,6 +2149,38 @@
         "espece": "str",
         "conc_tot_mg_l": "float",
         "temperature_c": "float"
+      },
+      "write": false
+    },
+    {
+      "id": "eaux_stock_prevision",
+      "domaine": "reactifs",
+      "description": "Prévision de consommation de réactifs (kg/j et kg/horizon, matière active incluse) depuis un débit (m3/j) et des doses (mg/L, ex 'FeCl3=30,NaOCl=5'), avec autonomie du stock actuel (kg) et alerte de rupture avant l'horizon",
+      "confiance": 2,
+      "confiance_dynamique": false,
+      "meta_outil": false,
+      "cas_usage": [],
+      "params": {
+        "debit_m3_j": "float",
+        "doses_mg_l": "str",
+        "horizon_j": "float",
+        "stock_actuel_kg": "str"
+      },
+      "write": false
+    },
+    {
+      "id": "eaux_stockage_dangereux",
+      "domaine": "hse",
+      "description": "Stockage de produits dangereux : classement SEVESO (règle de cumul seuils bas/haut), rétention réglementaire (100 % plus grand réservoir / 50 % total), séparations des incompatibles et prescriptions de stockage",
+      "confiance": 2,
+      "confiance_dynamique": false,
+      "meta_outil": false,
+      "cas_usage": [],
+      "params": {
+        "produits": "str",
+        "capacites_reservoirs_m3": "str",
+        "retention_existante_m3": "float",
+        "surface_batiment_m2": "float"
       },
       "write": false
     },
@@ -1213,6 +2221,100 @@
         "debit_m3_j": "float",
         "titre_peroxyde_pct": "float",
         "titre_nitrate_pct": "float"
+      },
+      "write": false
+    },
+    {
+      "id": "eaux_tableau_bord_site",
+      "domaine": "supervision",
+      "description": "Tableau de bord d'un site supervisé : état global (ok/info/alerte/critique), résumé par point, séries d'indicateurs, alarmes actives/acquittées et consignes exportables vers l'automate (complète eaux_consignes_automate)",
+      "confiance": 1,
+      "confiance_dynamique": false,
+      "meta_outil": false,
+      "cas_usage": [],
+      "params": {
+        "id_site": "str",
+        "telemesures_json": "str",
+        "seuils_json": "str",
+        "fenetre_h": "float",
+        "delai_alerte_absence_h": "float",
+        "acquitter": "str"
+      },
+      "write": false
+    },
+    {
+      "id": "eaux_tamisage",
+      "domaine": "pretraitement",
+      "description": "Dimensionne un dégrilleur/tamis fixe : surface utile (Q / (v_max x taux de vide)), nombre de barreaux, hauteur d'eau et perte de charge de Kirschmer",
+      "confiance": 3,
+      "confiance_dynamique": false,
+      "meta_outil": false,
+      "cas_usage": [],
+      "params": {
+        "debit_m3_h": "float",
+        "ouverture_m": "float",
+        "epaisseur_barreau_m": "float",
+        "vitesse_max_m_s": "float",
+        "largeur_m": "float"
+      },
+      "write": false
+    },
+    {
+      "id": "eaux_tar_biocide",
+      "domaine": "tar",
+      "description": "Stratégie de traitement d'une TAR (ICPE 2921) : oxydant adapté au pH (HOCl/HOBr), alternance non-oxydant, anti-tartre/anti-corrosion (TP 11 BPR, AMM ANSES) et consommations (kg/j) calculées depuis le bilan eau (appoint = évaporation + purge, cycles)",
+      "confiance": 3,
+      "confiance_dynamique": false,
+      "meta_outil": false,
+      "cas_usage": [],
+      "params": {
+        "ph": "float",
+        "temperature_c": "float",
+        "cycles": "float",
+        "debit_circulation_m3_h": "float",
+        "delta_t": "float",
+        "pertes_evap_pct": "float",
+        "conductivite_us_cm": "float",
+        "durete_th": "float",
+        "traitement": "str",
+        "reactif": "str"
+      },
+      "write": false
+    },
+    {
+      "id": "eaux_tar_carnet_sanitaire",
+      "domaine": "tar",
+      "description": "Carnet de suivi sanitaire d'une TAR (arrêté du 14/12/2013) : entrées d'analyses Legionella avec bande réglementaire, tableau des dérives (3 consécutives -> information de l'inspection), échéance du prochain prélèvement (mensuelle E / bimestrielle DC), validité 48 h après choc biocide et actions en cours",
+      "confiance": 2,
+      "confiance_dynamique": false,
+      "meta_outil": false,
+      "cas_usage": [],
+      "params": {
+        "resultats_ufc_l": "str",
+        "puissance_kw": "float",
+        "delai_prelevement_j": "float",
+        "dernier_choc_j": "float",
+        "n_echantillons": "int",
+        "n_non_conformes": "int",
+        "id_site": "str",
+        "point_mesure": "str"
+      },
+      "write": false
+    },
+    {
+      "id": "eaux_tar_legionelle",
+      "domaine": "tar",
+      "description": "Évalue une concentration Legionella (UFC/L, NF T90-431) d'une TAR (ICPE 2921) selon les seuils de l'arrêté du 14/12/2013 (< 1 000 UFC/L conforme ; [1 000 ; 100 000[ actions curatives + re-analyse 48 h–1 sem ; >= 100 000 UFC/L arrêt immédiat de la dispersion + information urgente inspection/préfet) et retourne les actions réglementaires requises",
+      "confiance": 2,
+      "confiance_dynamique": false,
+      "meta_outil": false,
+      "cas_usage": [],
+      "params": {
+        "legionelles_ufc_l": "float",
+        "espece": "str",
+        "puissance_kw": "float",
+        "id_site": "str",
+        "point_mesure": "str"
       },
       "write": false
     },
