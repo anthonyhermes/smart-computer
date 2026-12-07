@@ -58,3 +58,6 @@ watertap>=0.5
 
 # Tests (développement)
 pytest>=8.0.0
+
+# PYSEC-2026-3075 : plancher explicite sur la transitive stanza (correctif 1.12.2)
+stanza>=1.12.2

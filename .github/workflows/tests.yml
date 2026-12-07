@@ -32,6 +32,11 @@ jobs:
 
   pytest:
     runs-on: ubuntu-latest
+    env:
+      # isole l'etat disque des workers xdist (evite les flakes)
+      BASE_DIR: /tmp/hermes-ci-base
+      HERMES_BASE_DIR: /tmp/hermes-ci-base
+      CACHE_DIR: /tmp/hermes-ci-cache
     steps:
       - uses: actions/checkout@v4
       - name: Set up Python 3.12
@@ -45,11 +50,15 @@ jobs:
           python -m pip install --upgrade pip
           pip install pytest pytest-xdist requests cryptography
       - name: Run unit tests (parallèle, boucle rapide)
-        run: python -m pytest tests/ -q -n auto -m "not slow"
+        run: python -m pytest tests/ -q -n auto --dist loadscope -m "not slow"
 
   # Job "full" (C15) : tous les extras, suite complète sans filtre
   pytest-full:
     runs-on: ubuntu-latest
+    env:
+      BASE_DIR: /tmp/hermes-ci-base
+      HERMES_BASE_DIR: /tmp/hermes-ci-base
+      CACHE_DIR: /tmp/hermes-ci-cache
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -61,25 +70,37 @@ jobs:
           pip install -e .[rag,ocr,trad,dev]
           pip install requests cryptography
       - name: Run full test suite
-        run: python -m pytest tests/ -q -n auto
+        run: python -m pytest tests/ -q -n auto --dist loadscope
 
   # Job sécurité (C15/C17) : audit des dépendances + scan de secrets
   security:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read  # requis par gitleaks-action pour scanner une PR
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # gitleaks a besoin de l'historique complet
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: pip-audit (échec sur vulnérabilité)
+      - name: pip-audit (résolution distante, échec sur vulnérabilité)
         run: |
           python -m pip install --upgrade pip pip-audit
-          pip install -r requirements.txt
-          pip-audit -r requirements.txt
+          # chromadb 1.5.9 = derniere version publiee, aucun correctif pour ces 4 PYSEC
+          # sentencepiece PYSEC-2026-1909 : epingle a 0.1.99/0.2.0 par argostranslate (pas de version compatible)
+          # (usage : stockage vectoriel LOCAL uniquement, jamais expose au reseau) -> ignores documentes.
+          # Toute NOUVELLE vulnerabilite fera echouer le job.
+          pip-audit -r requirements.txt --skip-editable \
+            --ignore-vuln PYSEC-2026-311 --ignore-vuln PYSEC-2026-3813 \
+            --ignore-vuln PYSEC-2026-3814 --ignore-vuln PYSEC-2026-3815 \
+            --ignore-vuln PYSEC-2026-1909
       - name: gitleaks (scan de secrets)
         uses: gitleaks/gitleaks-action@v2
-        with:
-          config-path: .github/gitleaks.toml
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        # .github/gitleaks.toml est charge automatiquement par gitleaks
 
   # Test fumée UI Streamlit (AppTest sans serveur) — extra [ui]
   ui-smoke:
