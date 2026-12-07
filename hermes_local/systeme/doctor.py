@@ -96,6 +96,27 @@ def _check_audit() -> Dict[str, Any]:
     }
 
 
+def _check_suppressions() -> Dict[str, Any]:
+    """Lot 8d (C6 finition) : journal des preuves de suppression
+    (Config.LOGS_DIR/suppressions.jsonl) — nombre de preuves, dernière preuve,
+    vérification des hash."""
+    from hermes_local.systeme.suppression import stats_suppressions
+    try:
+        res = stats_suppressions()
+    except Exception as e:
+        return {"ok": False, "erreur": str(e)}
+    verification = res.get("verification") or {}
+    return {
+        "fichier": res.get("fichier"),
+        "nombre": res.get("nombre", 0),
+        "derniere": res.get("derniere"),
+        "hash_ok": bool(verification.get("ok", True)),
+        "rompue_a": verification.get("rompue_a"),
+        "ok": bool(verification.get("ok", True)),
+        "note": "aucune preuve de suppression" if res.get("nombre", 0) == 0 else None,
+    }
+
+
 def run_doctor() -> Dict[str, Any]:
     """Lance tous les diagnostics. Retourne un dict avec `ok` global et `alertes`."""
     from hermes_local.core.ia_local import IAConfig
@@ -123,6 +144,7 @@ def run_doctor() -> Dict[str, Any]:
                     "level": getattr(Config, "SANDBOX_LEVEL", "(C4 non fusionné)"), "ok": True},
         "api_externe_jour": api_jour,
         "audit": _check_audit(),
+        "suppressions": _check_suppressions(),
     }
     # cle maitre : existe + lisible + permissions
     kf = Config.MASTER_KEY_FILE
@@ -157,6 +179,16 @@ def format_texte(res: Dict[str, Any]) -> str:
         if audit.get("rompue_a"):
             detail += f", chaine rompue a la ligne {audit['rompue_a']}"
         lignes.append(f"  audit: {detail}")
+    sup = res["checks"].get("suppressions")
+    if sup is not None:
+        detail = f"preuves={sup.get('nombre', 0)}"
+        der = sup.get("derniere")
+        if der:
+            detail += (f", derniere ts={der.get('ts')} "
+                       f"hash={str(der.get('hash_preuve'))[:12]}")
+        if not sup.get("hash_ok", True):
+            detail += f", HASH INVALIDE (ligne {sup.get('rompue_a')})"
+        lignes.append(f"  suppressions: {detail}")
     for a in res["alertes"]:
         lignes.append(f"  ⚠ {a}")
     return "\n".join(lignes) + "\n"
