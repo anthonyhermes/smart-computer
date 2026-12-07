@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "hermes-eaux"
+version = "0.1.0"
+description = "Atelier traitement des eaux de Hermes Local (calculs 100 % déterministes) — ré-exports depuis hermes-local."
+readme = "README.md"
+requires-python = ">=3.12"
+license = { text = "MIT" }
+dependencies = ["hermes-local>=0.6"]
+
+[project.optional-dependencies]
+# Modèles WaterTAP 0D (solveur IPOPT requis) — import paresseux, non requis pour le reste.
+watertap = ["watertap>=0.5", "pyomo>=6.7"]
+
+[project.scripts]
+hermes-eaux = "eaux.cli:main"
+
+[tool.setuptools]
+packages = ["eaux"]
