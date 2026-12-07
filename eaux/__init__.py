@@ -62,6 +62,7 @@ from hermes_local.espaces.eaux_dim import (
 )
 from hermes_local.espaces.eaux_exploitation import (
     EauxExploitError,
+    calage,
     consignes_automate,
     debitmetrie,
     denitrification,
@@ -206,6 +207,7 @@ __all__ = [
     "sensibilite",
     "reconciliation",
     "consignes_automate",
+    "calage",
     "neutralisation",
     "precipitation_metaux",
     "speciation",
