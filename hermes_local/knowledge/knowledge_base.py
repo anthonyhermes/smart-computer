@@ -29,6 +29,7 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from hermes_local.core.config import Config
 from hermes_local.core.ia_local import ia_manager
+from hermes_local.knowledge.recherche import rerank_local
 
 logger = logging.getLogger(__name__)
 
@@ -369,14 +370,14 @@ class SQLiteVectorStore:
         } for r in rows]
 
     def list_chunks_with_text(self) -> List[Dict[str, Any]]:
-        """C14 : tous les chunks avec texte + métadonnées (pour BM25 hybride)."""
+        """C14 : tous les chunks avec texte + métadonnées (pour BM25 hybride + rerank)."""
         with sqlite3.connect(self.db_path) as conn:
             cur = conn.execute(
-                "SELECT c.text, c.chunk_index, d.source, d.doc_id FROM chunks c "
+                "SELECT c.chunk_id, c.text, c.chunk_index, d.source, d.doc_id FROM chunks c "
                 "JOIN documents d ON d.doc_id = c.doc_id ORDER BY d.doc_id, c.chunk_index"
             )
-            return [{"text": r[0], "chunk_index": r[1],
-                     "metadata": {"source": r[2], "doc_id": r[3]}} for r in cur.fetchall()]
+            return [{"chunk_id": r[0], "text": r[1], "chunk_index": r[2],
+                     "metadata": {"source": r[3], "doc_id": r[4]}} for r in cur.fetchall()]
 
     def count_chunks(self) -> int:
         with sqlite3.connect(self.db_path) as conn:
@@ -466,9 +467,14 @@ class KnowledgeBase:
 
     def add_text(self, text: str, source: str = "inline",
                  metadata: Optional[Dict[str, Any]] = None,
-                 sensitive: bool = False, chunking: str = "fixe") -> Dict[str, Any]:
-        """Ajoute un texte brut à la base. chunking: "fixe" (800 car.) ou "semantique" (C14)."""
-        doc_id = uuid.uuid4().hex[:12]
+                 sensitive: bool = False, chunking: str = "fixe",
+                 doc_id: Optional[str] = None) -> Dict[str, Any]:
+        """Ajoute un texte brut à la base. chunking: "fixe" (800 car.) ou "semantique" (C14).
+
+        doc_id : identifiant de document explicite (optionnel) — utile pour un
+        ré-ingestion déterministe (ex. jeu d'évaluation fixe) ; sinon uuid aléatoire.
+        """
+        doc_id = doc_id or uuid.uuid4().hex[:12]
         chunks = chunk_text_semantique(text) if chunking == "semantique" else chunk_text(text)
         if not chunks:
             return {"doc_id": doc_id, "chunks": 0, "source": source}
@@ -507,13 +513,27 @@ class KnowledgeBase:
         else:
             self._store.add_document(doc_id, source, chunks, embeddings, metadata)
 
-    def search(self, query: str, top_k: int = 5) -> List[Dict[str, Any]]:
-        """Recherche sémantique. Retourne les chunks les plus pertinents."""
+    def search(self, query: str, top_k: int = 5, rerank: bool = True) -> List[Dict[str, Any]]:
+        """Recherche sémantique avec reranking local (lot8b / C14).
+
+        Le pool de candidats est d'abord élargi (max(3*top_k, 10)), puis reranké
+        par rerank_local (score vectoriel normalisé + score lexical de mots-clés)
+        AVANT la troncature au top_k final — c'est le chemin utilisé par ask() /
+        ask_avec_sources(). rerank=False restaure le comportement historique
+        (pur vectoriel, troncature directe au top_k).
+
+        Les résultats sont triés par "score_rerank" décroissant ; "score" reste
+        le score vectoriel brut, "score_lexical" est le score de mots-clés.
+        """
         query_embedding = self._embed(query)
+        pool_k = max(top_k * 3, 10) if rerank else top_k
         if self.backend == "chromadb":
+            count = self._chroma_collection.count()
+            if count == 0:
+                return []
             res = self._chroma_collection.query(
                 query_embeddings=[query_embedding],
-                n_results=top_k,
+                n_results=min(pool_k, count),
                 include=["documents", "metadatas", "distances"]
             )
             results = []
@@ -526,8 +546,11 @@ class KnowledgeBase:
                     "source": res["metadatas"][0][i].get("source", ""),
                     "metadata": res["metadatas"][0][i]
                 })
-            return results
-        return self._store.search(query_embedding, top_k)
+        else:
+            results = self._store.search(query_embedding, pool_k)
+        if not rerank:
+            return results[:top_k]
+        return rerank_local(query, results, top_k=top_k)
 
     def ask(self, query: str, top_k: int = 3,
             temperature: float = 0.3, sensitive: Optional[bool] = None) -> Tuple[Optional[str], str]:
@@ -555,38 +578,48 @@ class KnowledgeBase:
         return ia_manager.generate(prompt, system=system, temperature=temperature, sensitive=sensitive)
 
     def _tous_chunks(self) -> List[Dict[str, Any]]:
-        """Tous les chunks avec leur texte (pour BM25)."""
+        """Tous les chunks avec texte, chunk_id et métadonnées (pour BM25 hybride + rerank)."""
         if self.backend == "chromadb":
             res = self._chroma_collection.get(include=["documents", "metadatas"])
-            return [{"text": d, "metadata": m} for d, m in zip(res["documents"], res["metadatas"])]
+            return [{"chunk_id": cid, "text": d,
+                     "chunk_index": (m or {}).get("chunk_index", 0),
+                     "metadata": m}
+                    for cid, d, m in zip(res["ids"], res["documents"], res["metadatas"])]
         return self._store.list_chunks_with_text()
 
     def search_hybride(self, query: str, top_k: int = 5, alpha: float = 0.5) -> List[Dict[str, Any]]:
-        """C14 : recherche hybride BM25 (lexical) + vectorielle, fusion par rang.
+        """C14 + lot8b : recherche hybride BM25 (lexical) + vectorielle.
 
-        alpha = poids du score vectoriel (1-alpha = poids BM25 normalise).
+        Fusion BM25 normalisé + score vectoriel (poids alpha / 1-alpha) sur tous
+        les chunks, puis reranking local (rerank_local : vectoriel + lexical)
+        appliqué au pool élargi AVANT la troncature au top_k final.
+
+        alpha = poids du score vectoriel dans la fusion (1-alpha = poids BM25 normalise).
         """
         chunks = self._tous_chunks()
-        vec = self.search(query, top_k=max(top_k * 3, 10))
+        if not chunks:
+            return []
+        pool_k = max(top_k * 3, 10)
+        vec = self.search(query, top_k=pool_k, rerank=False)
         bm = _BM25([c["text"] for c in chunks]).scores(query)
         bm_max = max(bm) if bm and max(bm) > 0 else 1.0
-        score_bm = {i: v / bm_max for i, v in enumerate(bm)}
+        idx_par_chunk_id = {c.get("chunk_id"): i for i, c in enumerate(chunks)}
         fusion: Dict[int, float] = {}
         for r in vec:
-            idx = r.get("chunk_index")
-            if idx is not None:
-                fusion[idx] = fusion.get(idx, 0.0) + alpha * float(r.get("score", 0.0))
-        for i, sc in score_bm.items():
-            fusion[i] = fusion.get(i, 0.0) + (1 - alpha) * sc
-        top = sorted(fusion.items(), key=lambda kv: -kv[1])[:top_k]
-        out = []
-        for idx, sc in top:
-            if 0 <= idx < len(chunks):
-                c = chunks[idx]
-                out.append({"text": c["text"], "score": round(sc, 4),
-                            "source": (c.get("metadata") or {}).get("source", ""),
-                            "chunk_index": idx})
-        return out
+            i = idx_par_chunk_id.get(r.get("chunk_id"))
+            if i is not None:
+                fusion[i] = fusion.get(i, 0.0) + alpha * float(r.get("score", 0.0))
+        for i, sc in enumerate(bm):
+            fusion[i] = fusion.get(i, 0.0) + (1 - alpha) * (sc / bm_max)
+        pool = sorted(fusion.items(), key=lambda kv: (-kv[1], kv[0]))[:pool_k]
+        candidats = [{
+            "chunk_id": chunks[i].get("chunk_id"),
+            "text": chunks[i]["text"],
+            "score": round(sc, 6),
+            "source": (chunks[i].get("metadata") or {}).get("source", ""),
+            "chunk_index": chunks[i].get("chunk_index", i),
+        } for i, sc in pool]
+        return rerank_local(query, candidats, top_k=top_k)
 
     def ask_avec_sources(self, query: str, top_k: int = 3, **kwargs):
         """C14 : comme ask() mais retourne aussi les sources citees
@@ -595,7 +628,8 @@ class KnowledgeBase:
         reponse, source = self.ask(query, top_k=top_k, **kwargs)
         sources = [
             {"source": r.get("source"), "chunk_index": r.get("chunk_index"),
-             "score": r.get("score"), "texte": (r.get("text") or "")[:200]}
+             "score": r.get("score"), "score_rerank": r.get("score_rerank"),
+             "texte": (r.get("text") or "")[:200]}
             for r in results
         ]
         return reponse, source, sources
