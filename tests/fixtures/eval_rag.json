@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "description": "Jeu d'évaluation fixe du RAG (lot8b / C14). Corpus fixture déterministe (6 documents markdown, 4 sections chacun, chunking sémantique -> 4 chunks par document) et 10 questions avec les chunk_id attendus. Aucun appel LLM : l'embedding de test est un hachage déterministe (conftest.fake_embed).",
+  "chunking": "semantique",
+  "corpus": [
+    {
+      "doc_id": "doc_bail",
+      "source": "contrat_bail.md",
+      "text": "# Durée du bail\n\nLe bail commercial est conclu pour une durée de neuf ans. La durée du bail peut être renouvelée par tacite reconduction. Le contrat précise la date de début et la date de fin du bail.\n\n# Loyer et révision\n\nLe loyer du bail commercial est fixé librement entre les parties. Le loyer peut être révisé tous les trois ans selon l'indice des loyers commerciaux. Une clause d'indexation du loyer est prévue au contrat de bail.\n\n# Dépôt de garantie\n\nLe dépôt de garantie correspond à un trimestre de loyer. Il est restitué en fin de bail si le locataire respecte ses obligations. Le contrat de bail décrit les modalités du dépôt de garantie.\n\n# Résiliation et litiges\n\nLa résiliation du bail commercial suit des règles strictes avec un préavis de six mois. Les litiges entre bailleur et locataire relèvent du tribunal judiciaire. Le contrat de bail prévoit une clause de résiliation."
+    },
+    {
+      "doc_id": "doc_recette",
+      "source": "recette_tarte.md",
+      "text": "# Pâte brisée\n\nPour la pâte de la tarte aux pommes, mélanger la farine, le beurre, le sel et un peu d'eau. La pâte brisée doit reposer trente minutes au réfrigérateur avant d'être utilisée pour la tarte.\n\n# Garniture aux pommes\n\nLa garniture de la tarte se compose de pommes épluchées et coupées en lamelles. Ajouter du sucre, de la cannelle et un peu de beurre sur les pommes de la tarte.\n\n# Cuisson au four\n\nLa tarte aux pommes cuit au four à 180 degrés pendant quarante minutes. Surveiller la cuisson pour que la pâte de la tarte soit bien dorée.\n\n# Service et conservation\n\nServir la tarte tiède ou froide, saupoudrée de sucre glace. La tarte aux pommes se conserve deux jours au réfrigérateur, bien emballée."
+    },
+    {
+      "doc_id": "doc_securite",
+      "source": "guide_securite.md",
+      "text": "# Mots de passe\n\nUn bon mot de passe contient au moins douze caractères mélangés. Ne réutilisez jamais le même mot de passe sur deux services différents. Changez vos mots de passe régulièrement.\n\n# Gestionnaire de mots de passe\n\nLe gestionnaire de mots de passe génère et mémorise des mots de passe forts. Il chiffre le coffre-fort numérique avec un unique mot de passe maître.\n\n# Phishing et arnaques\n\nLe phishing imite un email officiel pour voler vos identifiants. Ne cliquez jamais sur un lien reçu par email sans vérifier l'expéditeur. Les arnaques au faux support technique sont fréquentes.\n\n# Double authentification\n\nActivez la double authentification (2FA) sur tous vos comptes sensibles. Un code temporaire est envoyé sur votre téléphone en plus du mot de passe."
+    },
+    {
+      "doc_id": "doc_assurance",
+      "source": "assurance_auto.md",
+      "text": "# Contrat d'assurance auto\n\nLe contrat d'assurance auto couvre les dommages causés aux tiers. La garantie responsabilité civile est obligatoire. Le contrat précise les franchises et les exclusions de garantie.\n\n# Franchise\n\nDans l'assurance auto, la franchise est le montant qui reste à votre charge après un sinistre automobile. Une franchise élevée réduit la prime d'assurance auto mais augmente votre reste à charge.\n\n# Bonus malus\n\nLe bonus malus de l'assurance auto récompense les bons conducteurs : chaque année sans sinistre fait baisser votre coefficient. Un accident responsable augmente le malus de vingt-cinq pour cent.\n\n# Garanties optionnelles\n\nLes garanties optionnelles de l'assurance auto couvrent le vol, l'incendie, le bris de glace et les dommages tous accidents. Le bris de glace est souvent pris en charge sans franchise."
+    },
+    {
+      "doc_id": "doc_voyage",
+      "source": "voyage_barcelone.md",
+      "text": "# Billets d'avion\n\nRéservez vos billets d'avion pour Barcelone plusieurs semaines à l'avance. Comparez les compagnies low cost et les vols directs. L'aéroport de Barcelone El Prat est à vingt minutes du centre-ville.\n\n# Sagrada Familia\n\nLa Sagrada Familia est la basilique inachevée de Gaudí à Barcelone. Réservez vos billets d'entrée en ligne pour éviter la file. La visite des tours offre une vue sur toute la ville de Barcelone.\n\n# Quartier gothique\n\nLe quartier gothique de Barcelone concentre ruelles médiévales et cathédrale. Flânez dans les petites rues autour de la plaza del Rey, au cœur du Barri Gòtic.\n\n# Tapas et restaurants\n\nÀ Barcelone, dégustez des tapas dans les bars du marché de la Boqueria. Les patatas bravas et les calamars sont des spécialités catalanes incontournables."
+    },
+    {
+      "doc_id": "doc_planning",
+      "source": "planning_projet.md",
+      "text": "# Jalons du projet\n\nLe planning du projet est découpé en jalons avec des dates butoirs. Chaque jalon valide une livraison du projet. Le comité de pilotage suit l'avancement des jalons.\n\n# Sprints\n\nLe projet avance par sprints de deux semaines. Chaque sprint démarre par une planification et se termine par une revue de sprint. Le backlog est priorisé avant chaque sprint.\n\n# Rétrospective\n\nLa rétrospective de fin de sprint identifie ce qui a bien fonctionné et les axes d'amélioration. L'équipe note des actions concrètes pour le prochain sprint.\n\n# Budget prévisionnel\n\nLe budget prévisionnel du projet suit les dépenses par jalon. Un écart de plus de dix pour cent déclenche une alerte au comité de pilotage. Le suivi budgétaire est hebdomadaire."
+    }
+  ],
+  "questions": [
+    {"id": "q01", "query": "contrat de bail commercial : durée, loyer, dépôt de garantie et résiliation", "doc_id_attendu": "doc_bail", "source_attendue": "contrat_bail.md", "chunks_attendus": ["doc_bail:0", "doc_bail:1", "doc_bail:2", "doc_bail:3"]},
+    {"id": "q02", "query": "comment résilier un bail commercial et quels litiges avec le bailleur ?", "doc_id_attendu": "doc_bail", "source_attendue": "contrat_bail.md", "chunks_attendus": ["doc_bail:0", "doc_bail:1", "doc_bail:2", "doc_bail:3"]},
+    {"id": "q03", "query": "recette de la tarte aux pommes : pâte, garniture et cuisson au four", "doc_id_attendu": "doc_recette", "source_attendue": "recette_tarte.md", "chunks_attendus": ["doc_recette:0", "doc_recette:1", "doc_recette:2", "doc_recette:3"]},
+    {"id": "q04", "query": "à quelle température et combien de temps cuit la tarte aux pommes au four ?", "doc_id_attendu": "doc_recette", "source_attendue": "recette_tarte.md", "chunks_attendus": ["doc_recette:0", "doc_recette:1", "doc_recette:2", "doc_recette:3"]},
+    {"id": "q05", "query": "mots de passe sécurisés et gestionnaire de mots de passe", "doc_id_attendu": "doc_securite", "source_attendue": "guide_securite.md", "chunks_attendus": ["doc_securite:0", "doc_securite:1", "doc_securite:2", "doc_securite:3"]},
+    {"id": "q06", "query": "sécurité en ligne : phishing, arnaques, mots de passe et double authentification", "doc_id_attendu": "doc_securite", "source_attendue": "guide_securite.md", "chunks_attendus": ["doc_securite:0", "doc_securite:1", "doc_securite:2", "doc_securite:3"]},
+    {"id": "q07", "query": "assurance auto : franchise, bonus malus et garanties du contrat", "doc_id_attendu": "doc_assurance", "source_attendue": "assurance_auto.md", "chunks_attendus": ["doc_assurance:0", "doc_assurance:1", "doc_assurance:2", "doc_assurance:3"]},
+    {"id": "q08", "query": "assurance auto : franchise, bonus malus, bris de glace et dommages tous accidents", "doc_id_attendu": "doc_assurance", "source_attendue": "assurance_auto.md", "chunks_attendus": ["doc_assurance:0", "doc_assurance:1", "doc_assurance:2", "doc_assurance:3"]},
+    {"id": "q09", "query": "voyage à Barcelone : avion, Sagrada Familia, quartier gothique et tapas", "doc_id_attendu": "doc_voyage", "source_attendue": "voyage_barcelone.md", "chunks_attendus": ["doc_voyage:0", "doc_voyage:1", "doc_voyage:2", "doc_voyage:3"]},
+    {"id": "q10", "query": "planning du projet : jalons, sprints, rétrospective et budget prévisionnel", "doc_id_attendu": "doc_planning", "source_attendue": "planning_projet.md", "chunks_attendus": ["doc_planning:0", "doc_planning:1", "doc_planning:2", "doc_planning:3"]}
+  ]
+}

@@ -39,6 +39,51 @@ def score_mots_cles(query: str, texte: str) -> float:
     return len(q & t) / len(q)
 
 
+# Poids par défaut du reranking local (lot8b) :
+# score combiné = alpha * score vectoriel normalisé + beta * score lexical.
+RERANK_ALPHA = 0.6
+RERANK_BETA = 0.4
+
+
+def rerank_local(query: str, candidats: List[Dict[str, Any]], top_k: int = 5,
+                 alpha: float = RERANK_ALPHA, beta: float = RERANK_BETA) -> List[Dict[str, Any]]:
+    """Reranking local, déterministe et hors-ligne d'un pool de candidats (lot8b / C14).
+
+    Pour chaque candidat, score combiné :
+        score_rerank = alpha * (score / max(scores du pool)) + beta * score_mots_cles(query, texte)
+
+    Le score d'entrée (vectoriel, ou fusion hybride) est normalisé par le maximum
+    du pool, les scores négatifs étant ramenés à 0 ; le score lexical
+    (score_mots_cles) est déjà borné dans [0, 1]. Si alpha + beta != 1, les poids
+    sont renormalisés. Aucune dépendance externe : pas de cross-encoder, pas de
+    réseau, pas de modèle.
+
+    Tri stable par score_rerank décroissant (à égalité, l'ordre d'entrée est
+    conservé), puis troncature à top_k. Les dictionnaires d'entrée ne sont pas
+    modifiés : la fonction retourne des copies enrichies de "score_rerank"
+    (combiné) et "score_lexical" ; "score" reste le score brut d'entrée.
+    """
+    if top_k <= 0 or not candidats:
+        return []
+    total = float(alpha) + float(beta)
+    if total <= 0:
+        alpha, beta, total = RERANK_ALPHA, RERANK_BETA, RERANK_ALPHA + RERANK_BETA
+    a, b = float(alpha) / total, float(beta) / total
+    bruts = [max(0.0, float(c.get("score", 0.0) or 0.0)) for c in candidats]
+    vmax = max(bruts) if bruts else 0.0
+    classes = []
+    for i, c in enumerate(candidats):
+        v = bruts[i] / vmax if vmax > 0 else 0.0
+        lex = score_mots_cles(query, str(c.get("text", "")))
+        combine = a * v + b * lex
+        r = dict(c)
+        r["score_lexical"] = round(lex, 6)
+        r["score_rerank"] = round(combine, 6)
+        classes.append((combine, i, r))
+    classes.sort(key=lambda t: (-t[0], t[1]))
+    return [r for _, _, r in classes[:top_k]]
+
+
 class RechercheUnifiee:
     """Recherche transversale sur toutes les sources locales."""
 

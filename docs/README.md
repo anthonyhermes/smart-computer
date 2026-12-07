@@ -13,6 +13,7 @@ Principe directeur : **Hermes (NOUS) comme interface**, tout le travail récurre
 - [07 — Complément Office](07-addin-office.md) : volet « Hermes » dans Word/Excel/PowerPoint 2019 (Office.js, sideload du manifeste, consigne sur la sélection du document, 100 % local via `hermes_local/interfaces/server.py` loopback)
 - [Plan de développement](plan-developpement.md) : chantiers, priorisation, dépendances, risques et critères de validation issus de la compilation des 5 audits
 - [Spec C1 — cache et données sensibles](spec-C1-cache-donnees-sensibles.md) : spécification technique du premier chantier (Lot 1)
+- [Évaluation du RAG](rag-evaluation.md) : reranking local du top-k et jeu d'évaluation fixe (précision@k / rappel@k, déterministe, hors-ligne)
 
 ## Règle de vérité
 
