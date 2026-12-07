@@ -13,9 +13,53 @@ Compatibilité : Python 3.12+
 
 import logging
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional
 
 logger = logging.getLogger(__name__)
+
+
+CHAMPS_MANIFESTE_REQUIS = ("nom", "version", "entrypoint", "permissions", "entrees", "sorties")
+
+
+def validate_manifest(manifest: Dict[str, Any]) -> List[str]:
+    """C10 : valide un manifeste de skill (contrat stable). Retourne la liste des erreurs."""
+    erreurs = []
+    if not isinstance(manifest, dict):
+        return ["manifeste non objet"]
+    for champ in CHAMPS_MANIFESTE_REQUIS:
+        if champ not in manifest:
+            erreurs.append(f"champ requis absent: {champ}")
+    if "permissions" in manifest and not isinstance(manifest["permissions"], list):
+        erreurs.append("permissions doit etre une liste")
+    if "version" in manifest and not isinstance(manifest["version"], str):
+        erreurs.append("version doit etre une chaine")
+    return erreurs
+
+
+def verifier_registre(chemin: Optional[Path] = None) -> Dict[str, Any]:
+    """C10 : verifie le registre de skills (contrat : id, description, params, write, confiance)."""
+    import json as _json
+    chemin = Path(chemin or (Path(__file__).parent / "skills_registry.json"))
+    if not chemin.exists():
+        return {"ok": False, "erreurs": [f"registre introuvable: {chemin}"], "skills": 0}
+    data = _json.loads(chemin.read_text(encoding="utf-8"))
+    entrees = data.get("skills", [])
+    erreurs = {}
+    for e in entrees:
+        errs = []
+        for champ in ("id", "description", "params", "write", "confiance"):
+            if champ not in e:
+                errs.append(f"champ requis absent: {champ}")
+        if "params" in e and not isinstance(e["params"], dict):
+            errs.append("params doit etre un objet")
+        if "write" in e and not isinstance(e["write"], bool):
+            errs.append("write doit etre un booleen")
+        if "confiance" in e and not (isinstance(e["confiance"], int) and 0 <= e["confiance"] <= 4):
+            errs.append("confiance doit etre un entier 0..4 (0 = meta-outil)")
+        if errs:
+            erreurs[e.get("id", "?")] = errs
+    return {"ok": not erreurs, "skills": len(entrees), "erreurs": erreurs}
 
 
 @dataclass
