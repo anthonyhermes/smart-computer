@@ -628,6 +628,11 @@ def _skill_eaux_consignes_automate(**kw) -> Dict[str, Any]:
     return consignes_automate(**kw)
 
 
+def _skill_eaux_calage(**kw) -> Dict[str, Any]:
+    from hermes_local.espaces.eaux_exploitation import calage
+    return calage(**kw)
+
+
 def _skill_eaux_neutralisation(**kw) -> Dict[str, Any]:
     from hermes_local.espaces.eaux_exploitation import neutralisation
     if "use_phreeqc" in kw:
@@ -915,6 +920,10 @@ BUILTIN_SKILLS: Dict[str, Skill] = {
               False, _skill_eaux_reconciliation),
         Skill("eaux_consignes_automate", "Extrait d'une fiche les seuils/consignes exportables vers la supervision",
               {"fiche_json": "str"}, False, _skill_eaux_consignes_automate),
+        Skill("eaux_calage", "Calage borné déterministe (Nelder-Mead pur Python) d'un modèle cinétique asm1_light sur mesures SRT/S-NH4 : RMSE, R² et résidus dans la fiche",
+              {"modele": "str", "srt_j": "str", "s_nh4_mes_mg_l": "str", "no3_mes_mg_l": "str",
+               "s_nh4_in_mg_l": "float", "max_iter": "int"},
+              False, _skill_eaux_calage),
         Skill("eaux_neutralisation", "Dose acide/base pour atteindre un pH cible (fallback stœchio pur, ou titrage PHREEQC)",
               {"debit_m3_j": "float", "ph_in": "float", "ph_cible": "float",
                "alcalinite_mg_l": "float", "reactif": "str", "use_phreeqc": "str"},
@@ -1024,6 +1033,7 @@ CONFIANCE_PAR_SKILL: Dict[str, int] = {
     "eaux_zld": 3, "eaux_bio_avance": 3, "eaux_gac": 3, "eaux_coagulation": 3,
     "eaux_tour": 3, "eaux_chaudiere": 3, "eaux_dtg": 3, "eaux_fractionnement": 3,
     "eaux_stripping": 3, "eaux_jar_test": 3, "eaux_sensibilite": 3, "eaux_consignes_automate": 3,
+    "eaux_calage": 3,
     "eaux_dynamique": 3, "eaux_colmatage": 3, "eaux_incertitude": 3, "eaux_pinch": 3,
     "eaux_acv": 3, "eaux_reseau_simple": 3, "eaux_report": 3, "eaux_crosscheck": 4,
     "eaux_balayage": 1, "eaux_rejeu_site": 1,  # orchestrateur : confiance héritée via confiance_fn
