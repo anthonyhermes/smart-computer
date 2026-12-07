@@ -75,6 +75,9 @@ jobs:
   # Job sécurité (C15/C17) : audit des dépendances + scan de secrets
   security:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read  # requis par gitleaks-action pour scanner une PR
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
