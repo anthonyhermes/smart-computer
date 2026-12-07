@@ -20,7 +20,28 @@ logger = logging.getLogger(__name__)
 PERMISSIONS_REQUISES = {
     "fichiers": "fichiers:lire",
     "calendrier": "calendrier:lire",
+    "email": "email:lire",
+    "navigateur": "navigateur:lire",
 }
+
+# Liste publique des connecteurs lecture seule disponibles (C20 P3, ADR-0006).
+CONNECTEURS_DISPONIBLES = ["fichiers", "calendrier", "email", "navigateur"]
+
+
+def connecteurs_disponibles() -> List[str]:
+    """Retourne la liste publique des connecteurs lecture seule disponibles."""
+    return list(CONNECTEURS_DISPONIBLES)
+
+
+def __getattr__(name: str):
+    """Re-export paresseux des connecteurs mail/navigateur (évite l'import circulaire)."""
+    if name in ("lister_emails", "lire_email"):
+        from hermes_local.connecteurs import email as _email
+        return _email.lister if name == "lister_emails" else _email.lire
+    if name == "historique_navigateur":
+        from hermes_local.connecteurs import navigateur as _nav
+        return _nav.historique
+    raise AttributeError(f"module {__name__!r} sans attribut {name!r}")
 
 
 def _audit(connecteur: str, action: str, cible: str, autorise: bool, profil: str = "default") -> None:
