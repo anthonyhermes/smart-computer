@@ -96,6 +96,8 @@ jobs:
             --ignore-vuln PYSEC-2026-1909
       - name: gitleaks (scan de secrets)
         uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
           config-path: .github/gitleaks.toml
 
