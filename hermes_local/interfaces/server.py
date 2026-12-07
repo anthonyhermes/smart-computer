@@ -263,6 +263,26 @@ class HermesRequestHandler(BaseHTTPRequestHandler):
             body = self._read_body()
             if body is None:
                 return
+            if path == "/metrics":
+                from hermes_local.systeme.doctor import run_doctor
+                from hermes_local.core.ia_local import api_calls_stats
+                d = run_doctor()
+                stats = api_calls_stats(jours=1)
+                lignes = [
+                    "# HELP hermes_doctor_ok 1 si tous les diagnostics passent",
+                    "# TYPE hermes_doctor_ok gauge",
+                    f"hermes_doctor_ok {1 if d['ok'] else 0}",
+                    "# HELP hermes_api_calls_jour Appels API externes aujourd'hui",
+                    "# TYPE hermes_api_calls_jour gauge",
+                    f"hermes_api_calls_jour {stats['total']}",
+                ]
+                body = ("\n".join(lignes) + "\n").encode("utf-8")
+                self.send_response(200)
+                self.send_header("Content-Type", "text/plain; version=0.0.4")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+                return
             if path == "/api/chat":
                 self._handle_chat(body)
                 return
@@ -351,6 +371,9 @@ class HermesRequestHandler(BaseHTTPRequestHandler):
     def _handle_chat(self, body: Dict[str, Any]) -> None:
         from hermes_local.core.ia_local import ia_manager
         from hermes_local.espaces.memoire import MemoireManager
+        from hermes_local.systeme.observabilite import log_event
+        trace_id = log_event(commande="api/chat", espace=body.get("espace", "pro"),
+                             taille_contexte=len(str(body.get("message", ""))))
         from hermes_local.espaces.sessions import SessionManager, SessionError
 
         messages = body.get("messages")
