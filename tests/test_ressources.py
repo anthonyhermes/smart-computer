@@ -205,10 +205,13 @@ def test_scheduler_surveillance_notifie_une_fois_par_episode(tmp_path, monkeypat
     assert len(notifs) == 1
 
 
-def test_scheduler_frequence_horaire(tmp_path):
+def test_scheduler_frequence_horaire(tmp_path, monkeypatch):
     from datetime import datetime, timedelta
 
     from hermes_local.espaces.scheduler import Scheduler
+    # isole du load machine (flake sous xdist) : jamais de saturation pendant le test
+    monkeypatch.setattr("hermes_local.systeme.ressources.saturation_persistante",
+                        lambda *a, **k: {"sature": False})
 
     sched = Scheduler(jobs_file=tmp_path / "jobs.json")
     job = sched.add_recurrent("horaire", "surveillance_ressources", {})
