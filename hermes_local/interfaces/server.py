@@ -179,9 +179,16 @@ class HermesRequestHandler(BaseHTTPRequestHandler):
             return None
         return data
 
-    def _require_write(self) -> bool:
+    def _require_write(self, body: Optional[Dict[str, Any]] = None, action: str = "fichier/ecrire") -> bool:
         if not self.allow_write:
             self._send_json(403, {"error": "écriture désactivée (LOCAL_API_ALLOW_WRITE=False)"})
+            return False
+        # C3 : aucune action d'écriture sans confirmation humaine explicite (confirmed=true)
+        from hermes_local.securite.autorisation import policy, AutorisationError
+        try:
+            policy.check(action, confirmed=bool((body or {}).get("confirmed", False)), source="api")
+        except AutorisationError as e:
+            self._send_json(403, {"error": str(e)})
             return False
         return True
 
@@ -273,7 +280,8 @@ class HermesRequestHandler(BaseHTTPRequestHandler):
             if path == "/api/kb/ask":
                 from hermes_local.knowledge.knowledge_base import KnowledgeBase
                 reponse, source = KnowledgeBase().ask(body.get("question", ""), top_k=int(body.get("top_k", 3)))
-                self._send_json(200, {"reponse": reponse, "source": source})
+                from hermes_local.securite.privacy import redact_sensitive
+                self._send_json(200, {"reponse": redact_sensitive(reponse), "source": source})
                 return
             if path == "/api/kb/search":
                 from hermes_local.knowledge.knowledge_base import KnowledgeBase
@@ -309,17 +317,22 @@ class HermesRequestHandler(BaseHTTPRequestHandler):
                 if reponse is None:
                     self._send_json(503, {"error": "aucun service disponible"})
                     return
-                self._send_json(200, {"reponse": reponse, "source": source})
+                from hermes_local.securite.privacy import redact_sensitive
+                self._send_json(200, {"reponse": redact_sensitive(reponse), "source": source})
                 return
             if path == "/api/taches/done":
-                if not self._require_write():
+                if not self._require_write(body, action="taches/done"):
                     return
                 from hermes_local.espaces.taches import TaskManager
                 t = TaskManager().complete(body.get("id", ""))
                 self._send_json(200 if t else 404, {"ok": bool(t)})
                 return
             if path == "/api/skills/run":
-                if not self.allow_write:
+                if self.allow_write:
+                    # C3 : confirmation humaine explicite requise pour tout skill en mode ecriture
+                    if not self._require_write(body, action="skills/run"):
+                        return
+                else:
                     body = dict(body)
                 from hermes_local.espaces.skills import run_skill, SkillsError
                 try:
