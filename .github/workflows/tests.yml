@@ -98,8 +98,7 @@ jobs:
         uses: gitleaks/gitleaks-action@v2
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        with:
-          config-path: .github/gitleaks.toml
+        # .github/gitleaks.toml est charge automatiquement par gitleaks
 
   # Test fumée UI Streamlit (AppTest sans serveur) — extra [ui]
   ui-smoke:
