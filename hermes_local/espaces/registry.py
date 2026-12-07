@@ -21,7 +21,8 @@ DOMAINES: Dict[str, list] = {
     "metrologie": ["eaux_coherence_analyse", "eaux_conforme", "eaux_nutriments",
                    "eaux_debitmetrie", "eaux_reconciliation"],
     "exploitation": ["eaux_nitrification", "eaux_denitrification", "eaux_sulfures",
-                     "eaux_stripping", "eaux_jar_test", "eaux_sensibilite", "eaux_consignes_automate"],
+                     "eaux_stripping", "eaux_jar_test", "eaux_sensibilite", "eaux_consignes_automate",
+                     "eaux_calage"],
     "restitution": ["eaux_note_calcul", "eaux_report"],
     "dynamique": ["eaux_dynamique", "eaux_colmatage"],
     "incertitude": ["eaux_incertitude"],
@@ -90,7 +91,7 @@ CAS_USAGE_AUDIT = {"eaux_ingerer_labo", "eaux_coherence_analyse", "eaux_conforme
                    "eaux_debitmetrie", "eaux_nutriments", "eaux_nitrification",
                    "eaux_denitrification", "eaux_sulfures", "eaux_jar_test",
                    "eaux_sensibilite", "eaux_incertitude", "eaux_consignes_automate",
-                   "eaux_bilan", "eaux_depassement", "eaux_dose", "eaux_boues"}
+                   "eaux_calage", "eaux_bilan", "eaux_depassement", "eaux_dose", "eaux_boues"}
 
 DOMAINES_FUTURS: Dict[str, str] = {
     # lot9x C28 : "reseau_avance" (WNTR/EPANET) et "assainissement" (PySWMM)
@@ -169,7 +170,7 @@ import re
 
 _REGLES_REQUETE = [
     (re.compile(r"autosurveillance|<\s*lq|bilan|rejet|step-|conformit|lq|campagne", re.I), "audit"),
-    (re.compile(r"nitrif|sulfure|jar.?test|automate|d[ée]rive|consigne|exploitation|nutriment", re.I), "exploitation"),
+    (re.compile(r"nitrif|sulfure|jar.?test|automate|d[ée]rive|consigne|exploitation|nutriment|calage|calib|ajust", re.I), "exploitation"),
     (re.compile(r"phreeqc|pr[ée]cipitat|chaux|pH|sp[ée]ciation|thermo|lsi", re.I), "thermo"),
     (re.compile(r"osmose|membrane|asm|adsm|ad1|watertap|digesteur|a[ée]ration", re.I), "procede_watertap"),
     (re.compile(r"dimension|d[ée]canteur|daf|uf|uv|zld|pompage|filtre", re.I), "dimensionnement"),

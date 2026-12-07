@@ -513,6 +513,27 @@
       "write": false
     },
     {
+      "id": "eaux_calage",
+      "domaine": "exploitation",
+      "description": "Calage borné déterministe (Nelder-Mead pur Python) d'un modèle cinétique asm1_light sur mesures SRT/S-NH4 : RMSE, R² et résidus dans la fiche",
+      "confiance": 3,
+      "confiance_dynamique": false,
+      "meta_outil": false,
+      "cas_usage": [
+        "audit",
+        "exploitation"
+      ],
+      "params": {
+        "modele": "str",
+        "srt_j": "str",
+        "s_nh4_mes_mg_l": "str",
+        "no3_mes_mg_l": "str",
+        "s_nh4_in_mg_l": "float",
+        "max_iter": "int"
+      },
+      "write": false
+    },
+    {
       "id": "eaux_calendrier_autosurveillance",
       "domaine": "reglementaire",
       "description": "Calendrier d'autosurveillance réglementaire (arrêté 21/07/2015 modifié, annexe II) : classe de capacité (charge DBO5 kg/j), type de prélèvement (bilan 24 h vs mesure ponctuelle), fréquences/an par polluant, dates suggérées, débit continu requis, RSDE si >= 10 000 EH",

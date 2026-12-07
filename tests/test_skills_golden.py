@@ -137,6 +137,8 @@ GOLDEN_PARAMS = {
     "eaux_pinch": {"demandes_m3_j": "100,80,60", "concentrations_mg_l": "50,200,40", "limite_reuse_mg_l": 100.0},
     "eaux_concevoir": {"dco_entree_mg_l": 450.0, "dco_limite_mg_l": 90.0, "debit_m3_j": 1000.0, "filieres": "biologique, physico-chimique, membranaire"},
     "eaux_reseau_simple": {"longueur_m": 1000.0, "diametre_m": 0.3, "debit_m3_h": 100.0, "rugosite": 0.0001, "nb_coudes": 4.0},
+    "eaux_calage": {"modele": "asm1_light", "srt_j": "5,10,15,20", "s_nh4_mes_mg_l": "1.08,0.58,0.45,0.39",
+                    "s_nh4_in_mg_l": 40.0, "max_iter": 200},
 }
 
 
