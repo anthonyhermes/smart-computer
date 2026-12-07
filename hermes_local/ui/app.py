@@ -63,7 +63,7 @@ def main() -> None:
     st.caption("Couche lecture seule : aucune logique métier côté UI, base SQLite en mode=ro.")
 
     registre = _charger_registre()
-    onglet = st.sidebar.radio("Vue", ["Audit Site", "Balayages", "Suivi longitudinal", "Registre skills"])
+    onglet = st.sidebar.radio("Vue", ["Audit Site", "Balayages", "Suivi longitudinal", "Registre skills", "Supervision"])
 
     if onglet == "Registre skills":
         st.header(f"Registre v{registre['version']} — {len(registre['skills'])} skills")
@@ -119,6 +119,27 @@ def main() -> None:
             st.line_chart({l["valeur"]: l["metrique_cible"] for l in tableau if l["metrique_cible"] is not None})
         else:
             st.bar_chart({str(l["valeur"]): l["metrique_cible"] for l in tableau if l["metrique_cible"] is not None})
+
+    elif onglet == "Supervision":
+        # C18 : tableau de bord sante + validations en attente (lecture seule)
+        try:
+            from hermes_local.espaces.dashboard import metrics
+            m = metrics()
+            st.write("Appels API externes aujourd'hui :", m.get("api_externe_jour", {}).get("total", 0))
+            st.write("Cache :", m.get("cache"))
+            st.write("Taches :", m.get("taches"))
+        except Exception as e:
+            st.info(f"Metriques indisponibles: {e}")
+        try:
+            from hermes_local.core.config import Config
+            attente = Config.TRI_ATTENTE_DIR
+            if attente.exists():
+                docs = [f for f in attente.rglob("*") if f.is_file()]
+                st.write(f"{len(docs)} document(s) en attente de validation (sas tri/attente/validation/)")
+            else:
+                st.info("Aucun document en attente de validation.")
+        except Exception as e:
+            st.info(f"Sas indisponible: {e}")
 
     elif onglet == "Suivi longitudinal":
         c1, c2 = st.columns(2)
