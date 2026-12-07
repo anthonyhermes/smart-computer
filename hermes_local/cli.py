@@ -477,7 +477,8 @@ def cmd_chat(args) -> int:
         sm = SessionManager()
         sm.append(session_id, "user", args.message)
         sm.append(session_id, "assistant", response)
-    print(response)
+    from hermes_local.securite.privacy import redact_sensitive
+    print(redact_sensitive(response))
     if args.verbose:
         print(f"\n[source: {source}, session: {session_id or 'sensible (non persistée)'}]", file=sys.stderr)
     return 0

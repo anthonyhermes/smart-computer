@@ -68,6 +68,24 @@ def redact_pii(text: str) -> str:
     return text
 
 
+def redact_sensitive(text: str) -> str:
+    """Politique de sortie (C3) : masque secrets et chemins systeme dans une reponse.
+
+    Masque la valeur de HERMES_MASTER_KEY / MISTRAL_API_KEY si presente, les tokens
+    Fernet (gAAAAA...) et les chemins absolus de .hermes_local. Les PII sont aussi masinees.
+    """
+    import os
+    text = redact_pii(text)
+    for env in ("HERMES_MASTER_KEY", "MISTRAL_API_KEY"):
+        val = os.environ.get(env)
+        if val and len(val) >= 8 and val in text:
+            text = text.replace(val, _mask(val))
+    text = re.sub(r"gAAAAA[A-Za-z0-9_\-]+=*", lambda m: _mask(m.group(0)), text)
+    text = re.sub(r"[A-Za-z]:[\\][^\s\"']*\.hermes_local[^\s\"']*", "<chemin-local>", text)
+    text = re.sub(r"/[^\s\"']*\.hermes_local[^\s\"']*", "<chemin-local>", text)
+    return text
+
+
 def is_confidential(path: Union[str, Path]) -> bool:
     """Heuristique de confidentialité basée sur le nom/chemin du fichier."""
     p = Path(path)
