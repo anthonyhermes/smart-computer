@@ -56,6 +56,24 @@ def cmd_doctor(args) -> int:
     return 0 if res["ok"] else 1
 
 
+def cmd_mission(args) -> int:
+    """C12 : exécute une mission via l'orchestrateur (dry-run par défaut)."""
+    from hermes_local.core.orchestrateur import Orchestrateur, NIVEAU_AUTONOME
+    orch = Orchestrateur()
+    rapport = orch.executer(args.demande, niveau_max=args.niveau,
+                            dry_run=not args.apply, confirmed=args.apply)
+    _print_json(rapport.to_dict())
+    return 0 if rapport.ok else 1
+
+
+def cmd_parcours_eaux(args) -> int:
+    """C19 : parcours automatisé d'analyse de rejet industriel (dry-run par défaut)."""
+    from hermes_local.espaces.eaux_parcours import executer_parcours
+    _print_json(executer_parcours(args.fichier, dry_run=not args.apply,
+                                  niveau_max=args.niveau))
+    return 0
+
+
 def cmd_status(args) -> int:
     from hermes_local.systeme.ressources import recommandations
     statut = ia_manager.get_status()
@@ -2492,6 +2510,17 @@ def build_parser() -> argparse.ArgumentParser:
 
     p = sub.add_parser("status", help="État des services (Ollama, Argos, Mistral, cache, machine)")
     p.set_defaults(func=cmd_status)
+    p = sub.add_parser("mission", help="C12 : mission complète via l'orchestrateur (dry-run par défaut)")
+    p.add_argument("demande")
+    p.add_argument("--niveau", type=int, default=1, choices=[1, 2, 3],
+                   help="Niveau d'autonomie max (1 autonome, 2 supervisé, 3 validation)")
+    p.add_argument("--apply", action="store_true", help="Exécuter (sinon dry-run)")
+    p.set_defaults(func=cmd_mission)
+    p = sub.add_parser("parcours-eaux", help="C19 : parcours analyse de rejet industriel (dry-run par défaut)")
+    p.add_argument("fichier", help="CSV de mesures")
+    p.add_argument("--niveau", type=int, default=1, choices=[1, 2, 3])
+    p.add_argument("--apply", action="store_true")
+    p.set_defaults(func=cmd_parcours_eaux)
     p = sub.add_parser("doctor", help="C16 : diagnostic de sante complet (Ollama, clés, backup, disque, cache, API externe)")
     p.add_argument("--json", action="store_true", help="Sortie JSON structuree")
     p.set_defaults(func=cmd_doctor)
