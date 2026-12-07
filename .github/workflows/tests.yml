@@ -50,7 +50,7 @@ jobs:
           python -m pip install --upgrade pip
           pip install pytest pytest-xdist requests cryptography
       - name: Run unit tests (parallèle, boucle rapide)
-        run: python -m pytest tests/ -q -n auto -m "not slow"
+        run: python -m pytest tests/ -q -n auto --dist loadscope -m "not slow"
 
   # Job "full" (C15) : tous les extras, suite complète sans filtre
   pytest-full:
@@ -70,7 +70,7 @@ jobs:
           pip install -e .[rag,ocr,trad,dev]
           pip install requests cryptography
       - name: Run full test suite
-        run: python -m pytest tests/ -q -n auto
+        run: python -m pytest tests/ -q -n auto --dist loadscope
 
   # Job sécurité (C15/C17) : audit des dépendances + scan de secrets
   security:
@@ -83,7 +83,12 @@ jobs:
       - name: pip-audit (résolution distante, échec sur vulnérabilité)
         run: |
           python -m pip install --upgrade pip pip-audit
-          pip-audit -r requirements.txt --skip-editable
+          # chromadb 1.5.9 = derniere version publiee, aucun correctif pour ces 4 PYSEC
+          # (usage : stockage vectoriel LOCAL uniquement, jamais expose au reseau) -> ignores documentes.
+          # Toute NOUVELLE vulnerabilite fera echouer le job.
+          pip-audit -r requirements.txt --skip-editable \
+            --ignore-vuln PYSEC-2026-311 --ignore-vuln PYSEC-2026-3813 \
+            --ignore-vuln PYSEC-2026-3814 --ignore-vuln PYSEC-2026-3815
       - name: gitleaks (scan de secrets)
         uses: gitleaks/gitleaks-action@v2
         with:
