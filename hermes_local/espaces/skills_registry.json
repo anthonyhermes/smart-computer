@@ -21,6 +21,146 @@
   },
   "skills": [
     {
+      "id": "automatisme_capteur_4_20ma",
+      "domaine": "automatisme",
+      "description": "Conversion boucle de courant 4-20 mA <-> valeur physique (linéaire, exacte)",
+      "confiance": 1,
+      "confiance_dynamique": false,
+      "meta_outil": false,
+      "cas_usage": [],
+      "params": {
+        "valeur_brute_ma": "float",
+        "etendue_min": "float",
+        "etendue_max": "float",
+        "inverse": "str"
+      },
+      "write": false
+    },
+    {
+      "id": "automatisme_grafcet",
+      "domaine": "automatisme",
+      "description": "Équations logiques textuelles d'un Grafcet simple + vérification de déterminisme",
+      "confiance": 2,
+      "confiance_dynamique": false,
+      "meta_outil": false,
+      "cas_usage": [],
+      "params": {
+        "etapes": "str"
+      },
+      "write": false
+    },
+    {
+      "id": "automatisme_modbus_convertir",
+      "domaine": "automatisme",
+      "description": "Conversion de registre big-endian (int16/uint16/float32) dans les deux sens",
+      "confiance": 1,
+      "confiance_dynamique": false,
+      "meta_outil": false,
+      "cas_usage": [],
+      "params": {
+        "octets_hex": "str",
+        "type_registre": "str",
+        "inverse": "str",
+        "valeur": "float"
+      },
+      "write": false
+    },
+    {
+      "id": "automatisme_modbus_crc16",
+      "domaine": "automatisme",
+      "description": "CRC16 Modbus (0xA001, init 0xFFFF) d'une trame hex + octets d'émission RTU",
+      "confiance": 1,
+      "confiance_dynamique": false,
+      "meta_outil": false,
+      "cas_usage": [],
+      "params": {
+        "trame_hex": "str"
+      },
+      "write": false
+    },
+    {
+      "id": "automatisme_modbus_registres",
+      "domaine": "automatisme",
+      "description": "Mapping d'une table de correspondance de registres d'un esclave Modbus (4xxxx)",
+      "confiance": 2,
+      "confiance_dynamique": false,
+      "meta_outil": false,
+      "cas_usage": [],
+      "params": {
+        "adresse_esclave": "int",
+        "table": "str"
+      },
+      "write": false
+    },
+    {
+      "id": "automatisme_pid_simuler",
+      "domaine": "automatisme",
+      "description": "Simulation pas à pas d'un asservissement PID (procédé 1er/2nd ordre) — indicatif (niveau 3)",
+      "confiance": 3,
+      "confiance_dynamique": false,
+      "meta_outil": false,
+      "cas_usage": [],
+      "params": {
+        "consigne": "float",
+        "mesure": "float",
+        "kp": "float",
+        "ki": "float",
+        "kd": "float",
+        "dt": "float",
+        "t_max": "float",
+        "modele": "str",
+        "gain": "float",
+        "tau": "float",
+        "tau1": "float",
+        "tau2": "float"
+      },
+      "write": false
+    },
+    {
+      "id": "automatisme_pid_ziegler_nichols",
+      "domaine": "automatisme",
+      "description": "Réglage PID de Ziegler-Nichols (boucle ouverte) : Kp, Ki, Kd, Ti, Td — indicatif (niveau 3)",
+      "confiance": 3,
+      "confiance_dynamique": false,
+      "meta_outil": false,
+      "cas_usage": [],
+      "params": {
+        "ku": "float",
+        "tu": "float"
+      },
+      "write": false
+    },
+    {
+      "id": "automatisme_schema",
+      "domaine": "automatisme",
+      "description": "Lecture simplifiée d'un schéma à relais textuel (auto-maintien, ET/OU/NON)",
+      "confiance": 2,
+      "confiance_dynamique": false,
+      "meta_outil": false,
+      "cas_usage": [],
+      "params": {
+        "description": "str"
+      },
+      "write": false
+    },
+    {
+      "id": "automatisme_variateur",
+      "domaine": "automatisme",
+      "description": "Asservissement de vitesse : tr/min moteur, fréquence variateur (Hz), fréquence codeur (Hz)",
+      "confiance": 2,
+      "confiance_dynamique": false,
+      "meta_outil": false,
+      "cas_usage": [],
+      "params": {
+        "vitesse_consigne_tr_min": "float",
+        "codeur_ppr": "int",
+        "rapport_reducteur": "float",
+        "vitesse_nominale_tr_min": "float",
+        "frequence_nominale_hz": "float"
+      },
+      "write": false
+    },
+    {
       "id": "chimie_equilibrer",
       "domaine": "chimie",
       "description": "Équilibre une équation chimique 'A + B -> C' (ChemPy)",
@@ -1083,6 +1223,449 @@
         "eau_m3_j": "float",
         "evaporee_m3_j": "float",
         "tds_mg_l": "float"
+      },
+      "write": false
+    },
+    {
+      "id": "electricite_batterie",
+      "domaine": "electricite",
+      "description": "Capacité (Ah) d'un banc de batteries pour une autonomie et une puissance secourue données (tension du banc, rendement, profondeur de décharge).",
+      "confiance": 3,
+      "confiance_dynamique": false,
+      "meta_outil": false,
+      "cas_usage": [],
+      "params": {
+        "autonomie_h": "float",
+        "puissance_w": "float",
+        "rendement": "float",
+        "dod": "float",
+        "tension_v": "float"
+      },
+      "write": false
+    },
+    {
+      "id": "electricite_chute",
+      "domaine": "electricite",
+      "description": "Chute de tension (V et %) d'un câble : section, longueur, intensité, mono 230 V ou triphasé 400 V, cosφ. Calcul déterministe (confiance 3).",
+      "confiance": 3,
+      "confiance_dynamique": false,
+      "meta_outil": false,
+      "cas_usage": [],
+      "params": {
+        "section_mm2": "float",
+        "longueur_m": "float",
+        "intensite_a": "float",
+        "cuivre": "bool",
+        "triphase": "bool",
+        "cosphi": "float"
+      },
+      "write": false
+    },
+    {
+      "id": "electricite_disjoncteur",
+      "domaine": "electricite",
+      "description": "Calibre (A), courbe (B/C/D) et pouvoir de coupure mini Icu (kA) d'un disjoncteur selon le courant d'emploi, le type de récepteur (moteur/chauffage/éclairage) et le courant de court-circuit Icc.",
+      "confiance": 3,
+      "confiance_dynamique": false,
+      "meta_outil": false,
+      "cas_usage": [],
+      "params": {
+        "courant_emploi_a": "float",
+        "type_recepteur": "str",
+        "icc_ka": "float"
+      },
+      "write": false
+    },
+    {
+      "id": "electricite_icc",
+      "domaine": "electricite",
+      "description": "Courant de court-circuit simplifié Icc = U / Z (A et kA) à partir de la tension au point de défaut et de l'impédance amont de la boucle.",
+      "confiance": 3,
+      "confiance_dynamique": false,
+      "meta_outil": false,
+      "cas_usage": [],
+      "params": {
+        "tension_v": "float",
+        "impedance_amont_ohm": "float"
+      },
+      "write": false
+    },
+    {
+      "id": "electricite_ip",
+      "domaine": "electricite",
+      "description": "Indices IP et IK minimaux du matériel selon le type de local (sec, humide, extérieur, poussiéreux, atelier).",
+      "confiance": 3,
+      "confiance_dynamique": false,
+      "meta_outil": false,
+      "cas_usage": [],
+      "params": {
+        "local": "str"
+      },
+      "write": false
+    },
+    {
+      "id": "electricite_moteur",
+      "domaine": "electricite",
+      "description": "Courant nominal (A) et courant de démarrage direct (5-7 × In) d'un moteur asynchrone triphasé : puissance mécanique, tension, rendement, cosφ ; indique si le démarrage étoile-triangle est possible.",
+      "confiance": 3,
+      "confiance_dynamique": false,
+      "meta_outil": false,
+      "cas_usage": [],
+      "params": {
+        "puissance_meca_kw": "float",
+        "tension_v": "float",
+        "rendement": "float",
+        "cosphi": "float",
+        "triphase": "bool"
+      },
+      "write": false
+    },
+    {
+      "id": "electricite_neutre",
+      "domaine": "electricite",
+      "description": "Description d'un régime de neutre (TT, TN-S, TN-C, TN-C-S, IT) et de la protection différentielle associée (DDR 30 mA, CPI...).",
+      "confiance": 3,
+      "confiance_dynamique": false,
+      "meta_outil": false,
+      "cas_usage": [],
+      "params": {
+        "choix": "str"
+      },
+      "write": false
+    },
+    {
+      "id": "electricite_section",
+      "domaine": "electricite",
+      "description": "Section de câble standard minimale (mm2) pour une charge : courant d'emploi, chute de tension max et intensité admissible selon le mode de pose. Dimensionnement préliminaire (confiance 3), à valider NFC 15-100.",
+      "confiance": 3,
+      "confiance_dynamique": false,
+      "meta_outil": false,
+      "cas_usage": [],
+      "params": {
+        "puissance_w": "float",
+        "tension_v": "float",
+        "longueur_m": "float",
+        "cosphi": "float",
+        "chute_max_pct": "float",
+        "triphase": "bool",
+        "mode_pose": "str",
+        "cuivre": "bool"
+      },
+      "write": false
+    },
+    {
+      "id": "electromec_accouplement",
+      "domaine": "electromecanique",
+      "description": "Accouplement : couple transmissible = C_moteur × facteur de service ; désalignement max (radial/angulaire) selon le diamètre d'arbre",
+      "confiance": 3,
+      "confiance_dynamique": false,
+      "meta_outil": false,
+      "cas_usage": [],
+      "params": {
+        "couple_moteur_nm": "float",
+        "facteur_service": "float",
+        "diametre_arbre_mm": "float",
+        "type_desalignement": "str"
+      },
+      "write": false
+    },
+    {
+      "id": "electromec_moteur",
+      "domaine": "electromecanique",
+      "description": "Moteur asynchrone triphasé : courant nominal I_n = P/(√3 U η cosφ), plage de démarrage direct 5-7×I_n, mode direct/étoile-triangle selon limite réseau",
+      "confiance": 3,
+      "confiance_dynamique": false,
+      "meta_outil": false,
+      "cas_usage": [],
+      "params": {
+        "puissance_kw": "float",
+        "tension_v": "float",
+        "rendement": "float",
+        "cos_phi": "float",
+        "limite_demarrage_a": "float"
+      },
+      "write": false
+    },
+    {
+      "id": "electromec_npsh",
+      "domaine": "electromecanique",
+      "description": "NPSH disponible (mCE) en aspiration et marge de sécurité anti-cavitation vs NPSH requis",
+      "confiance": 1,
+      "confiance_dynamique": false,
+      "meta_outil": false,
+      "cas_usage": [],
+      "params": {
+        "patm_m": "float",
+        "hauteur_aspiration_m": "float",
+        "pertes_charge_m": "float",
+        "pvapeur_m": "float",
+        "npsh_requis_m": "float",
+        "marge_securite_m": "float"
+      },
+      "write": false
+    },
+    {
+      "id": "electromec_point_fonctionnement",
+      "domaine": "electromecanique",
+      "description": "Point de fonctionnement : intersection courbe pompe 'Q:H,...' et courbe réseau H0 + k Q^2 (choix de courbe à valider)",
+      "confiance": 3,
+      "confiance_dynamique": false,
+      "meta_outil": false,
+      "cas_usage": [],
+      "params": {
+        "courbe_pompe": "str",
+        "h0_m": "float",
+        "k_reseau": "float"
+      },
+      "write": false
+    },
+    {
+      "id": "electromec_pompe_puissance",
+      "domaine": "electromecanique",
+      "description": "Puissances hydraulique (kW), à l'arbre et moteur normalisé (gamme IEC) d'une pompe centrifuge",
+      "confiance": 1,
+      "confiance_dynamique": false,
+      "meta_outil": false,
+      "cas_usage": [],
+      "params": {
+        "debit_m3_h": "float",
+        "hmt_m": "float",
+        "rho_kg_m3": "float",
+        "rendement_pompe": "float",
+        "marge_pct": "float"
+      },
+      "write": false
+    },
+    {
+      "id": "electromec_reducteur",
+      "domaine": "electromecanique",
+      "description": "Réducteur : rapport i = N_in/N_out et couple de sortie C_in * i * eta",
+      "confiance": 1,
+      "confiance_dynamique": false,
+      "meta_outil": false,
+      "cas_usage": [],
+      "params": {
+        "vitesse_entree_tr_min": "float",
+        "vitesse_sortie_tr_min": "float",
+        "couple_entree_nm": "float",
+        "rendement": "float"
+      },
+      "write": false
+    },
+    {
+      "id": "electromec_similitude",
+      "domaine": "electromecanique",
+      "description": "Lois de similitude centrifuges : Q∝N, H∝N^2, P∝N^3 (vitesse) ou ∝D, ∝D^2, ∝D^3 (diamètre roue)",
+      "confiance": 1,
+      "confiance_dynamique": false,
+      "meta_outil": false,
+      "cas_usage": [],
+      "params": {
+        "q1_m3_h": "float",
+        "h1_m": "float",
+        "p1_kw": "float",
+        "n1_tr_min": "float",
+        "n2_tr_min": "float",
+        "d1_mm": "float",
+        "d2_mm": "float"
+      },
+      "write": false
+    },
+    {
+      "id": "electromec_ventilateur",
+      "domaine": "electromecanique",
+      "description": "Puissance à l'arbre (kW) d'un ventilateur centrifuge : P = Q·Δp/η/3.6e6",
+      "confiance": 1,
+      "confiance_dynamique": false,
+      "meta_outil": false,
+      "cas_usage": [],
+      "params": {
+        "debit_m3_h": "float",
+        "pression_totale_pa": "float",
+        "rendement_ventilateur": "float"
+      },
+      "write": false
+    },
+    {
+      "id": "maintenance_lubrification",
+      "domaine": "maintenance",
+      "description": "Relubrification d'un roulement : quantité de graisse (g, Q = D x B x 0.005) et intervalle (h)",
+      "confiance": 1,
+      "confiance_dynamique": false,
+      "meta_outil": false,
+      "cas_usage": [],
+      "params": {
+        "diametre_alésage_mm": "float",
+        "largeur_mm": "float",
+        "vitesse_tr_min": "float",
+        "graisse": "str"
+      },
+      "write": false
+    },
+    {
+      "id": "maintenance_mtbf",
+      "domaine": "maintenance",
+      "description": "MTBF (h), MTTR (h) et disponibilité (%) à partir d'un historique de pannes",
+      "confiance": 1,
+      "confiance_dynamique": false,
+      "meta_outil": false,
+      "cas_usage": [],
+      "params": {
+        "temps_fonctionnement_h": "float",
+        "nb_pannes": "int",
+        "temps_reparation_total_h": "float"
+      },
+      "write": false
+    },
+    {
+      "id": "maintenance_plan_preventif",
+      "domaine": "maintenance",
+      "description": "Échéances de maintenance préventive d'un équipement, triées, + prochaine échéance",
+      "confiance": 1,
+      "confiance_dynamique": false,
+      "meta_outil": false,
+      "cas_usage": [],
+      "params": {
+        "equipement": "str",
+        "composants": "list[dict]"
+      },
+      "write": false
+    },
+    {
+      "id": "maintenance_preventif_optimal",
+      "domaine": "maintenance",
+      "description": "Âge optimal de remplacement préventif (h) et coût moyen (EUR/h) — modèle de renouvellement, Weibull",
+      "confiance": 3,
+      "confiance_dynamique": false,
+      "meta_outil": false,
+      "cas_usage": [],
+      "params": {
+        "cout_panne_eur": "float",
+        "cout_preventif_eur": "float",
+        "beta": "float",
+        "eta_h": "float",
+        "horizon_h": "float"
+      },
+      "write": false
+    },
+    {
+      "id": "maintenance_structure_gmao",
+      "domaine": "maintenance",
+      "description": "Structure des champs d'un ordre de travail (OT) GMAO : équipement, type, symptômes, causes, remèdes, pièces, temps, coût",
+      "confiance": 1,
+      "confiance_dynamique": false,
+      "meta_outil": false,
+      "cas_usage": [],
+      "params": {
+        "equipement_id": "str"
+      },
+      "write": false
+    },
+    {
+      "id": "maintenance_vibration",
+      "domaine": "maintenance",
+      "description": "Zone vibratoire A/B/C/D (ISO 10816-1, classes I-IV) et conduite à tenir",
+      "confiance": 2,
+      "confiance_dynamique": false,
+      "meta_outil": false,
+      "cas_usage": [],
+      "params": {
+        "classe_machine": "str",
+        "vitesse_mm_s_rms": "float"
+      },
+      "write": false
+    },
+    {
+      "id": "maintenance_weibull",
+      "domaine": "maintenance",
+      "description": "Loi de Weibull à 2 paramètres : densité f(t) (1/h), proba de panne F(t), survie R(t), MTTF (h)",
+      "confiance": 2,
+      "confiance_dynamique": false,
+      "meta_outil": false,
+      "cas_usage": [],
+      "params": {
+        "beta": "float",
+        "eta_h": "float",
+        "t_h": "float"
+      },
+      "write": false
+    },
+    {
+      "id": "materiaux_choix_materiau_filiere",
+      "domaine": "materiaux",
+      "description": "Choix du matériau optimal pour une filière multi-produits (meilleure note de compatibilité minimale respectant les limites T/P) avec justification et rejets",
+      "confiance": 2,
+      "confiance_dynamique": false,
+      "meta_outil": false,
+      "cas_usage": [],
+      "params": {
+        "produits": "str",
+        "pression_bar": "float"
+      },
+      "write": false
+    },
+    {
+      "id": "materiaux_compatibilite_chimique",
+      "domaine": "materiaux",
+      "description": "Compatibilité matériau x produit chimique (note A=excellent à D=à proscrire) selon la table embarquée, avec ajustements déterministes de concentration et température",
+      "confiance": 1,
+      "confiance_dynamique": false,
+      "meta_outil": false,
+      "cas_usage": [],
+      "params": {
+        "materiau": "str",
+        "produit": "str",
+        "concentration_pct": "float",
+        "temperature_c": "float"
+      },
+      "write": false
+    },
+    {
+      "id": "materiaux_epaisseur_tuyauterie",
+      "domaine": "materiaux",
+      "description": "Épaisseur minimale d'un tuyau (Barlow simplifié e = P*De/(2*(Rm/CS+P))), schedule usuel (SCH10S/40/80) et PN recommandés",
+      "confiance": 3,
+      "confiance_dynamique": false,
+      "meta_outil": false,
+      "cas_usage": [],
+      "params": {
+        "pn_bar": "float",
+        "dn": "str",
+        "materiau": "str",
+        "fluide": "str",
+        "coef_securite": "float"
+      },
+      "write": false
+    },
+    {
+      "id": "materiaux_limites_materiau",
+      "domaine": "materiaux",
+      "description": "Limites d'un matériau : T_max (°C), P_max à 20 °C (bar), Rm (MPa), masse volumique (kg/m3)",
+      "confiance": 1,
+      "confiance_dynamique": false,
+      "meta_outil": false,
+      "cas_usage": [],
+      "params": {
+        "materiau": "str"
+      },
+      "write": false
+    },
+    {
+      "id": "materiaux_poids_materiaux",
+      "domaine": "materiaux",
+      "description": "Poids (kg) d'un tuyau, d'une tôle ou d'un profilé IPE/HEA/UPN (densités embarquées)",
+      "confiance": 1,
+      "confiance_dynamique": false,
+      "meta_outil": false,
+      "cas_usage": [],
+      "params": {
+        "materiau": "str",
+        "forme": "str",
+        "longueur_m": "float",
+        "diametre_exterieur_mm": "float",
+        "epaisseur_mm": "float",
+        "largeur_m": "float",
+        "profil": "str"
       },
       "write": false
     }

@@ -32,6 +32,24 @@ DOMAINES: Dict[str, list] = {
     "validation_croisee": ["eaux_crosscheck"],
     "routage": ["eaux_selectionner_domaine"],
     "ingestion": ["eaux_ingerer_labo"],
+    # lot9 — domaines industriels
+    "materiaux": ["materiaux_compatibilite_chimique", "materiaux_limites_materiau",
+                  "materiaux_poids_materiaux", "materiaux_epaisseur_tuyauterie",
+                  "materiaux_choix_materiau_filiere"],
+    "electricite": ["electricite_section", "electricite_chute", "electricite_disjoncteur",
+                    "electricite_moteur", "electricite_icc", "electricite_neutre",
+                    "electricite_ip", "electricite_batterie"],
+    "automatisme": ["automatisme_capteur_4_20ma", "automatisme_modbus_crc16",
+                    "automatisme_modbus_convertir", "automatisme_modbus_registres",
+                    "automatisme_variateur", "automatisme_grafcet", "automatisme_schema",
+                    "automatisme_pid_ziegler_nichols", "automatisme_pid_simuler"],
+    "maintenance": ["maintenance_mtbf", "maintenance_weibull", "maintenance_preventif_optimal",
+                    "maintenance_vibration", "maintenance_lubrification",
+                    "maintenance_plan_preventif", "maintenance_structure_gmao"],
+    "electromecanique": ["electromec_pompe_puissance", "electromec_npsh",
+                         "electromec_point_fonctionnement", "electromec_similitude",
+                         "electromec_reducteur", "electromec_moteur",
+                         "electromec_ventilateur", "electromec_accouplement"],
 }
 
 # Skills exposés en priorité au routage LLM (méta-outils)

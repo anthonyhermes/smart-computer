@@ -216,7 +216,8 @@ def test_cli_export_local_avec_cle_env(tmp_path):
     r = _run_export("--cible", str(cible),
                     env_extra={"HERMES_SKILLS_PRIVATE_KEY": paire["privee_hex"]}, tmp_path=tmp_path)
     assert r.returncode == 0, r.stderr
-    assert "62" in r.stdout and paire["publique_hex"] in r.stdout
+    nb_skills = len(_registre_source()["skills"])  # compté depuis le registre (évolue avec les lots)
+    assert f"{nb_skills} skill(s)" in r.stdout and paire["publique_hex"] in r.stdout
     assert "pas de push" in r.stdout
     assert paire["privee_hex"] not in r.stdout + r.stderr  # clé privée jamais affichée si env
     reg = json.loads((cible / "registre.json").read_text(encoding="utf-8"))
@@ -277,7 +278,7 @@ def test_cli_push_vers_hermes_skills_repo_local(tmp_path):
                               check=True).stdout
     fichiers = git("ls-tree", "-r", "--name-only", "main").splitlines()
     assert "registre.json" in fichiers and "SHA256SUMS" in fichiers and "README.md" in fichiers
-    assert len([f for f in fichiers if f.startswith("skills/")]) == 62
+    assert len([f for f in fichiers if f.startswith("skills/")]) == len(_registre_source()["skills"])
     log = git("log", "--oneline", "main")
     assert "export du registre signé" in log
     # le registre poussé vérifie en strict avec la clé publique publiée
