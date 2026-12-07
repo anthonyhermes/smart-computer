@@ -5,7 +5,7 @@ Diagnostic de sante de Hermes Local (chantier C16) : `cli.py doctor [--json]`.
 Verifications : Ollama + modeles requis, dependances optionnelles (ChromaDB,
 Argos, OCR), cle maitre (lisibilite + permissions), token API, port loopback,
 espace disque, integrite du dernier backup, politique de cache, appels API
-externes du jour, sandbox.
+externes du jour, sandbox, integrite de la chaine d'audit du journal (C16).
 
 Compatibilite : Python 3.12+
 """
@@ -80,6 +80,22 @@ def _check_backup() -> Dict[str, Any]:
         return {"dernier": dernier, "ok": False, "erreurs": [str(e)]}
 
 
+def _check_audit() -> Dict[str, Any]:
+    """C16 : integrite de la chaine d'audit du journal events.jsonl (prev/hash)."""
+    from hermes_local.systeme.observabilite import verifier_chaine
+    chemin = Config.LOGS_DIR / "events.jsonl"
+    if not chemin.exists():
+        return {"fichier": str(chemin), "lignes": 0, "rompue_a": None,
+                "ok": True, "note": "aucun journal d'evenements"}
+    res = verifier_chaine(chemin)
+    return {
+        "fichier": str(chemin),
+        "lignes": res["lignes"],
+        "rompue_a": res["rompue_a"],
+        "ok": res["ok"],
+    }
+
+
 def run_doctor() -> Dict[str, Any]:
     """Lance tous les diagnostics. Retourne un dict avec `ok` global et `alertes`."""
     from hermes_local.core.ia_local import IAConfig
@@ -106,6 +122,7 @@ def run_doctor() -> Dict[str, Any]:
         "sandbox": {"enabled": Config.SANDBOX_ENABLED,
                     "level": getattr(Config, "SANDBOX_LEVEL", "(C4 non fusionné)"), "ok": True},
         "api_externe_jour": api_jour,
+        "audit": _check_audit(),
     }
     # cle maitre : existe + lisible + permissions
     kf = Config.MASTER_KEY_FILE
@@ -134,6 +151,12 @@ def format_texte(res: Dict[str, Any]) -> str:
     for nom, c in res["checks"].items():
         etat = "OK" if c.get("ok", True) else "KO"
         lignes.append(f"- {nom}: {etat}")
+    audit = res["checks"].get("audit")
+    if audit is not None:
+        detail = f"lignes={audit.get('lignes', 0)}"
+        if audit.get("rompue_a"):
+            detail += f", chaine rompue a la ligne {audit['rompue_a']}"
+        lignes.append(f"  audit: {detail}")
     for a in res["alertes"]:
         lignes.append(f"  ⚠ {a}")
     return "\n".join(lignes) + "\n"
