@@ -45,6 +45,17 @@ def _print_json(data) -> None:
     print(json.dumps(data, indent=2, ensure_ascii=False))
 
 
+def cmd_doctor(args) -> int:
+    """C16 : diagnostic de sante complet (texte ou --json)."""
+    from hermes_local.systeme.doctor import run_doctor, format_texte
+    res = run_doctor()
+    if getattr(args, "json", False):
+        _print_json(res)
+    else:
+        print(format_texte(res), end="")
+    return 0 if res["ok"] else 1
+
+
 def cmd_status(args) -> int:
     from hermes_local.systeme.ressources import recommandations
     statut = ia_manager.get_status()
@@ -2416,6 +2427,9 @@ def build_parser() -> argparse.ArgumentParser:
 
     p = sub.add_parser("status", help="État des services (Ollama, Argos, Mistral, cache, machine)")
     p.set_defaults(func=cmd_status)
+    p = sub.add_parser("doctor", help="C16 : diagnostic de sante complet (Ollama, clés, backup, disque, cache, API externe)")
+    p.add_argument("--json", action="store_true", help="Sortie JSON structuree")
+    p.set_defaults(func=cmd_doctor)
 
     p = sub.add_parser("ressources", help="Ressources machine (CPU, RAM, disque) et recommandations d'utilisation")
     p.add_argument("--json", action="store_true")

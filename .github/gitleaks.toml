@@ -1,0 +1,8 @@
+title = "gitleaks config Hermes Local"
+[allowlist]
+  description = "Faux positifs acceptes (pas de secrets reels dans le depot)"
+  paths = [
+    '''tests/''',
+    '''docs/''',
+    '''examples/''',
+  ]
