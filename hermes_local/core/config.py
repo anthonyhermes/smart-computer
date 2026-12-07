@@ -68,6 +68,11 @@ class Config:
     SANDBOX_ENABLED = True
     SANDBOX_TIMEOUT = 10  # secondes
     SANDBOX_ALLOW_NETWORK = False
+    # C4 (niveau P0) : limites de ressources du sous-processus sandbox
+    SANDBOX_MAX_RAM_MO = int(os.environ.get("HERMES_SANDBOX_MAX_RAM_MO", "512"))
+    SANDBOX_MAX_CPU_S = int(os.environ.get("HERMES_SANDBOX_MAX_CPU_S", "5"))
+    # "basic" (P0 : rlimits + filtre AST) / "strict" (P2 : confinement OS en plus)
+    SANDBOX_LEVEL = os.environ.get("HERMES_SANDBOX_LEVEL", "basic")
 
     # ========================================================================
     # NOUVEAUX STOCKAGES LOCAUX
