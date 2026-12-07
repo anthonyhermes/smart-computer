@@ -47,12 +47,13 @@ def metrics() -> Dict[str, Any]:
     from hermes_local.espaces.taches import TaskManager
     from hermes_local.espaces.memoire import MemoireManager
     from hermes_local.espaces.sessions import SessionManager
-    from hermes_local.core.ia_local import ia_manager
+    from hermes_local.core.ia_local import ia_manager, api_calls_stats
 
     mois_courant = date.today().strftime("%Y-%m")
     return {
         "date": datetime.now().isoformat(timespec="seconds"),
         "services": _safe(lambda: ia_manager.get_status(), {}),
+        "api_externe_jour": _safe(lambda: api_calls_stats(jours=1), {"total": 0}),
         "cache": _cache_stats(),
         "sessions": _safe(lambda: SessionManager().stats(), {}),
         "taches": _safe(lambda: TaskManager().stats(), {}),
@@ -76,6 +77,8 @@ def rapport_hebdo(sortie: Optional[Path] = None) -> str:
         f"- Ollama : {'disponible' if m['services'].get('ollama', {}).get('available') else 'indisponible'}",
         f"- Argos Translate : {'disponible' if m['services'].get('argos', {}).get('available') else 'indisponible'}",
         f"- API Mistral : {'disponible' if m['services'].get('mistral', {}).get('available') else 'non configurée'}",
+        f"- Appels API externes aujourd'hui : {m.get('api_externe_jour', {}).get('total', 0)}"
+        + ("  ⚠ journalisés dans espace_prive/veille/api_calls.jsonl" if m.get('api_externe_jour', {}).get('total', 0) else ""),
         "",
         "## Utilisation",
         f"- Cache : {m['cache'].get('textes', 0)} réponses, {m['cache'].get('embeddings', 0)} embeddings",

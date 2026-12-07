@@ -465,8 +465,13 @@ class KnowledgeBase:
         return self._store.search(query_embedding, top_k)
 
     def ask(self, query: str, top_k: int = 3,
-            temperature: float = 0.3) -> Tuple[Optional[str], str]:
-        """Répond à une question en s'appuyant sur la base (RAG)."""
+            temperature: float = 0.3, sensitive: Optional[bool] = None) -> Tuple[Optional[str], str]:
+        """Répond à une question en s'appuyant sur la base (RAG).
+
+        Par défaut, une collection privée (kb_prive) interdit tout fallback API externe.
+        """
+        if sensitive is None:
+            sensitive = "prive" in self.collection
         results = self.search(query, top_k=top_k)
         if not results:
             return None, "no_context"
@@ -479,7 +484,7 @@ class KnowledgeBase:
             "Si le contexte ne permet pas de répondre, dis-le clairement."
         )
         prompt = f"Contexte :\n{context}\n\nQuestion : {query}"
-        return ia_manager.generate(prompt, system=system, temperature=temperature)
+        return ia_manager.generate(prompt, system=system, temperature=temperature, sensitive=sensitive)
 
     def stats(self) -> Dict[str, Any]:
         docs = self.list_documents()

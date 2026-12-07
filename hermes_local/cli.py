@@ -459,11 +459,16 @@ def cmd_chat(args) -> int:
             pass
         print(f"[modèle auto : {args.model}]", file=sys.stderr)
 
+    if getattr(args, "allow_api", False):
+        # Double opt-in : ce flag CLI ne suffit pas, HERMES_ALLOW_API_FALLBACK=1 est aussi requis.
+        from hermes_local.core.ia_local import IAConfig
+        IAConfig.ALLOW_API_FALLBACK = True
     response, source = ia_manager.chat(
         messages,
         model=args.model,
         temperature=args.temperature,
-        use_cache=not args.no_cache and not sensible
+        use_cache=not args.no_cache and not sensible,
+        sensitive=sensible
     )
     if response is None:
         print("Échec : aucun service disponible (Ollama arrêté, pas de clé API).", file=sys.stderr)
@@ -513,11 +518,15 @@ def cmd_translate(args) -> int:
         progress = None
         if args.verbose:
             progress = lambda i, n, _c: print(f"Traduction du chunk {i}/{n}...", file=sys.stderr)
+        if getattr(args, "allow_api", False):
+            from hermes_local.core.ia_local import IAConfig
+            IAConfig.ALLOW_API_FALLBACK = True
         traduction, sources = ia_manager.translate_document(
             texte, from_lang, to_lang,
             chunk_size=Config.TRANSLATION_CHUNK_SIZE,
             use_cache=use_cache,
             progress=progress,
+            sensitive=sensible or args.local_only,
         )
         source = ",".join(sources) if sources else "unavailable"
         if sources and all(s == "unavailable" for s in sources):
@@ -2516,6 +2525,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--memoire", action="store_true", help="Injecte les mémoires pertinentes dans le contexte")
     p.add_argument("--sensible", action="store_true",
                    help="Sujet sensible (fiscal/bancaire/médical) : local-only, sans cache, session non persistée")
+    p.add_argument("--allow-api", action="store_true",
+                   help="Autorise le fallback API Mistral pour CETTE commande (double opt-in : HERMES_ALLOW_API_FALLBACK=1 requis aussi ; jamais en mode --sensible)")
     p.set_defaults(func=cmd_chat)
 
     p = sub.add_parser("translate", help="Traduire un texte")
@@ -2529,6 +2540,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--dry-run", action="store_true", help="Affiche le plan sans aucun appel backend ni écriture")
     p.add_argument("--simulate", action="store_true", help="Traduction simulée : aucun backend, aucune écriture dans le cache")
     p.add_argument("--no-cache", action="store_true")
+    p.add_argument("--allow-api", action="store_true",
+                   help="Autorise le fallback API Mistral pour CETTE commande (double opt-in : HERMES_ALLOW_API_FALLBACK=1 requis aussi ; jamais en mode --sensible/--local-only)")
     p.add_argument("--verbose", "-v", action="store_true")
     p.set_defaults(func=cmd_translate)
 
