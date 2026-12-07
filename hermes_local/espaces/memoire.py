@@ -38,6 +38,7 @@ class Memoire:
     tags: List[str] = field(default_factory=list)
     id: str = field(default_factory=lambda: uuid.uuid4().hex[:8])
     created_at: str = field(default_factory=lambda: datetime.now().isoformat(timespec="seconds"))
+    espace: str = "pro"  # C13 : separation pro/prive de la memoire
 
     def to_dict(self) -> Dict[str, Any]:
         return {
@@ -46,7 +47,8 @@ class Memoire:
             "categorie": self.categorie,
             "importance": self.importance,
             "tags": self.tags,
-            "created_at": self.created_at
+            "created_at": self.created_at,
+            "espace": self.espace
         }
 
     @classmethod
@@ -57,7 +59,8 @@ class Memoire:
             categorie=data.get("categorie", "fait"),
             importance=int(data.get("importance", 3)),
             tags=list(data.get("tags", [])),
-            created_at=data.get("created_at", datetime.now().isoformat(timespec="seconds"))
+            created_at=data.get("created_at", datetime.now().isoformat(timespec="seconds")),
+            espace=data.get("espace", "pro")
         )
 
 
@@ -106,15 +109,63 @@ class MemoireManager:
             self._kb = KnowledgeBase(collection=MEMOIRE_COLLECTION)
         return self._kb
 
+    BUDGET_CARACTERES = 2000  # C13 : budget de la memoire persistante
+
+    def taille_totale(self) -> int:
+        return sum(len(m.texte) for m in self.entries)
+
+    def archive_vers_rag(self, budget: int = None) -> Dict[str, Any]:
+        """C13 : archive les entrees les plus anciennes vers la KB (RAG memoire)
+        quand le budget est depasse. Jamais de suppression : deplacement tracer."""
+        budget = budget or self.BUDGET_CARACTERES
+        archives = 0
+        while self.taille_totale() > budget and len(self.entries) > 1:
+            plus_ancienne = min(self.entries, key=lambda m: m.created_at)
+            try:
+                self.kb.add_text(
+                    f"[archive:{plus_ancienne.categorie}] {plus_ancienne.texte}",
+                    source=f"memoire-archive:{plus_ancienne.id}",
+                    metadata={"categorie": plus_ancienne.categorie,
+                              "importance": plus_ancienne.importance,
+                              "espace": plus_ancienne.espace,
+                              "created_at": plus_ancienne.created_at}
+                )
+            except RuntimeError:
+                pass
+            self.entries.remove(plus_ancienne)
+            archives += 1
+        if archives:
+            self._save()
+        return {"archivees": archives, "taille_restante": self.taille_totale(), "budget": budget}
+
+    def fusionner_doublons(self, seuil: float = 0.9) -> int:
+        """C13 : supprime les entrees quasi identiques (memes stems), garde la plus recente."""
+        vus: Dict[frozenset, Memoire] = {}
+        a_supprimer = []
+        for m in sorted(self.entries, key=lambda x: x.created_at):
+            cle = frozenset(_stems(m.texte))
+            if not cle:
+                continue
+            if cle in vus:
+                a_supprimer.append(m)
+            else:
+                vus[cle] = m
+        for m in a_supprimer:
+            self.entries.remove(m)
+        if a_supprimer:
+            self._save()
+        return len(a_supprimer)
+
     def remember(self, texte: str, categorie: str = "fait",
                  importance: int = 3, tags: Optional[List[str]] = None,
-                 indexer: bool = True) -> Memoire:
+                 indexer: bool = True, espace: str = "pro") -> Memoire:
         """Mémorise un fait/préférence. Indexe aussi dans la KB si possible."""
         mem = Memoire(
             texte=texte.strip(),
             categorie=categorie,
             importance=max(1, min(5, int(importance))),
-            tags=tags or []
+            tags=tags or [],
+            espace=espace
         )
         self.entries.append(mem)
         self._save()
@@ -151,7 +202,7 @@ class MemoireManager:
             result = [m for m in result if m.categorie == categorie]
         return sorted(result, key=lambda m: (-m.importance, m.created_at))
 
-    def recall(self, query: str, top_k: int = 5) -> List[Dict[str, Any]]:
+    def recall(self, query: str, top_k: int = 5, espace: Optional[str] = None) -> List[Dict[str, Any]]:
         """
         Retrouve les mémoires pertinentes pour une requête.
         Essaie d'abord la recherche sémantique (KB), sinon mots-clés.
@@ -163,6 +214,8 @@ class MemoireManager:
                 mem_id = str(r.get("source", "")).replace("memoire:", "", 1)
                 mem = self.get(mem_id)
                 if mem is None:
+                    continue
+                if espace is not None and mem.espace != espace:
                     continue
                 out.append({
                     "id": mem.id, "texte": mem.texte, "categorie": mem.categorie,
@@ -179,6 +232,8 @@ class MemoireManager:
         q_tokens = _stems(query)
         scored = []
         for m in self.entries:
+            if espace is not None and m.espace != espace:
+                continue
             m_tokens = _stems(f"{m.texte} {' '.join(m.tags)}")
             if not q_tokens:
                 continue

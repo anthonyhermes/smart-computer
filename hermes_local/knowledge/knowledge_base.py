@@ -38,6 +38,61 @@ CHUNK_OVERLAP = 100
 SIGNATURE_BUCKETS = 64
 
 
+def chunk_text_semantique(text: str, chunk_size: int = CHUNK_SIZE) -> List[str]:
+    """C14 : decoupage par sections (titres Markdown #) en conservant la structure,
+    avec repli sur chunk_text si une section depasse chunk_size."""
+    sections, courante = [], ""
+    for ligne in text.splitlines():
+        if ligne.lstrip().startswith("#"):
+            if courante.strip():
+                sections.append(courante.strip())
+            courante = ligne + "\n"
+        else:
+            courante += ligne + "\n"
+    if courante.strip():
+        sections.append(courante.strip())
+    if not sections:
+        return chunk_text(text, chunk_size)
+    out: List[str] = []
+    for sec in sections:
+        if len(sec) <= chunk_size:
+            out.append(sec)
+        else:
+            out.extend(chunk_text(sec, chunk_size))
+    return out
+
+
+class _BM25:
+    """C14 : BM25 minimal local pour la recherche hybride."""
+
+    def __init__(self, corpus: List[str], k1: float = 1.5, b: float = 0.75):
+        self.k1, self.b = k1, b
+        self.docs = [d.lower().split() for d in corpus]
+        self.n = len(self.docs)
+        self.avgdl = (sum(len(d) for d in self.docs) / self.n) if self.n else 1.0
+        self.df: Dict[str, int] = {}
+        for d in self.docs:
+            for t in set(d):
+                self.df[t] = self.df.get(t, 0) + 1
+
+    def idf(self, t: str) -> float:
+        import math
+        return math.log(1 + (self.n - self.df.get(t, 0) + 0.5) / (self.df.get(t, 0) + 0.5))
+
+    def scores(self, query: str) -> List[float]:
+        qt = query.lower().split()
+        out = []
+        for d in self.docs:
+            dl = len(d)
+            sc = 0.0
+            for t in qt:
+                tf = d.count(t)
+                if tf:
+                    sc += self.idf(t) * tf * (self.k1 + 1) / (tf + self.k1 * (1 - self.b + self.b * dl / self.avgdl))
+            out.append(sc)
+        return out
+
+
 def chunk_text(text: str, chunk_size: int = CHUNK_SIZE,
                overlap: int = CHUNK_OVERLAP) -> List[str]:
     """Découpe un texte en chunks en respectant les paragraphes."""
@@ -313,6 +368,16 @@ class SQLiteVectorStore:
             "added_at": r[3], "chunks": r[4]
         } for r in rows]
 
+    def list_chunks_with_text(self) -> List[Dict[str, Any]]:
+        """C14 : tous les chunks avec texte + métadonnées (pour BM25 hybride)."""
+        with sqlite3.connect(self.db_path) as conn:
+            cur = conn.execute(
+                "SELECT c.text, c.chunk_index, d.source, d.doc_id FROM chunks c "
+                "JOIN documents d ON d.doc_id = c.doc_id ORDER BY d.doc_id, c.chunk_index"
+            )
+            return [{"text": r[0], "chunk_index": r[1],
+                     "metadata": {"source": r[2], "doc_id": r[3]}} for r in cur.fetchall()]
+
     def count_chunks(self) -> int:
         with sqlite3.connect(self.db_path) as conn:
             return conn.execute("SELECT COUNT(*) FROM chunks").fetchone()[0]
@@ -401,10 +466,10 @@ class KnowledgeBase:
 
     def add_text(self, text: str, source: str = "inline",
                  metadata: Optional[Dict[str, Any]] = None,
-                 sensitive: bool = False) -> Dict[str, Any]:
-        """Ajoute un texte brut à la base."""
+                 sensitive: bool = False, chunking: str = "fixe") -> Dict[str, Any]:
+        """Ajoute un texte brut à la base. chunking: "fixe" (800 car.) ou "semantique" (C14)."""
         doc_id = uuid.uuid4().hex[:12]
-        chunks = chunk_text(text)
+        chunks = chunk_text_semantique(text) if chunking == "semantique" else chunk_text(text)
         if not chunks:
             return {"doc_id": doc_id, "chunks": 0, "source": source}
         embeddings = [self._embed(c, sensitive=sensitive) for c in chunks]
@@ -488,6 +553,52 @@ class KnowledgeBase:
         )
         prompt = f"Contexte :\n{context}\n\nQuestion : {query}"
         return ia_manager.generate(prompt, system=system, temperature=temperature, sensitive=sensitive)
+
+    def _tous_chunks(self) -> List[Dict[str, Any]]:
+        """Tous les chunks avec leur texte (pour BM25)."""
+        if self.backend == "chromadb":
+            res = self._chroma_collection.get(include=["documents", "metadatas"])
+            return [{"text": d, "metadata": m} for d, m in zip(res["documents"], res["metadatas"])]
+        return self._store.list_chunks_with_text()
+
+    def search_hybride(self, query: str, top_k: int = 5, alpha: float = 0.5) -> List[Dict[str, Any]]:
+        """C14 : recherche hybride BM25 (lexical) + vectorielle, fusion par rang.
+
+        alpha = poids du score vectoriel (1-alpha = poids BM25 normalise).
+        """
+        chunks = self._tous_chunks()
+        vec = self.search(query, top_k=max(top_k * 3, 10))
+        bm = _BM25([c["text"] for c in chunks]).scores(query)
+        bm_max = max(bm) if bm and max(bm) > 0 else 1.0
+        score_bm = {i: v / bm_max for i, v in enumerate(bm)}
+        fusion: Dict[int, float] = {}
+        for r in vec:
+            idx = r.get("chunk_index")
+            if idx is not None:
+                fusion[idx] = fusion.get(idx, 0.0) + alpha * float(r.get("score", 0.0))
+        for i, sc in score_bm.items():
+            fusion[i] = fusion.get(i, 0.0) + (1 - alpha) * sc
+        top = sorted(fusion.items(), key=lambda kv: -kv[1])[:top_k]
+        out = []
+        for idx, sc in top:
+            if 0 <= idx < len(chunks):
+                c = chunks[idx]
+                out.append({"text": c["text"], "score": round(sc, 4),
+                            "source": (c.get("metadata") or {}).get("source", ""),
+                            "chunk_index": idx})
+        return out
+
+    def ask_avec_sources(self, query: str, top_k: int = 3, **kwargs):
+        """C14 : comme ask() mais retourne aussi les sources citees
+        (document, chunk, score, date d'ingestion si connue)."""
+        results = self.search(query, top_k=top_k)
+        reponse, source = self.ask(query, top_k=top_k, **kwargs)
+        sources = [
+            {"source": r.get("source"), "chunk_index": r.get("chunk_index"),
+             "score": r.get("score"), "texte": (r.get("text") or "")[:200]}
+            for r in results
+        ]
+        return reponse, source, sources
 
     def stats(self) -> Dict[str, Any]:
         docs = self.list_documents()
