@@ -170,8 +170,9 @@ def test_scan_deja_indexe_kb(tmp_path, monkeypatch):
     f = tree / "rapport_annuel.md"
     f.write_text("rapport annuel, bilan et kpi", encoding="utf-8")
 
+    # backend="auto" : meme backend que _sources_kb (sqlite en job minimal, chromadb en job full)
     kb = KnowledgeBase(collection="hermes_kb_pro", persist_dir=base / "kb" / "vector_db",
-                       embedding_fn=fake_embed, backend="sqlite")
+                       embedding_fn=fake_embed, backend="auto")
     kb.add_file(f, metadata={"espace": "pro"})
 
     res = scan.scanner(racines=[tree], verifier_kb=True)
