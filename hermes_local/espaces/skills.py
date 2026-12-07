@@ -11,6 +11,7 @@ Extension : ajouter une entrée dans BUILTIN_SKILLS (handler Python local).
 Compatibilité : Python 3.12+
 """
 
+import json
 import logging
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -37,15 +38,135 @@ def validate_manifest(manifest: Dict[str, Any]) -> List[str]:
     return erreurs
 
 
-def verifier_registre(chemin: Optional[Path] = None) -> Dict[str, Any]:
-    """C10 : verifie le registre de skills (contrat : id, description, params, write, confiance)."""
-    import json as _json
-    chemin = Path(chemin or (Path(__file__).parent / "skills_registry.json"))
-    if not chemin.exists():
-        return {"ok": False, "erreurs": [f"registre introuvable: {chemin}"], "skills": 0}
-    data = _json.loads(chemin.read_text(encoding="utf-8"))
+# ---------------------------------------------------------------------------
+# C10 P3 : signature Ed25519 des manifests et du registre de skills
+# ---------------------------------------------------------------------------
+#
+# Le contenu signé d'un manifest est son JSON canonique (sort_keys=True) SANS
+# le champ "signature". La clé publique Ed25519 (hex, 32 octets) est publiée
+# au niveau du registre ("cle_publique") ; chaque entrée peut porter un champ
+# optionnel "signature" (hex, 64 octets).
+
+
+def _manifest_canonique(manifest: Dict[str, Any]) -> bytes:
+    """JSON canonique signé d'un manifest : clés triées, champ "signature" exclu."""
+    payload = {k: v for k, v in manifest.items() if k != "signature"}
+    return json.dumps(payload, sort_keys=True, ensure_ascii=False).encode("utf-8")
+
+
+def _cle_privee_ed25519(private_key: Any):
+    """Normalise une clé privée Ed25519 (objet cryptography, bytes ou hex str)."""
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+    if isinstance(private_key, Ed25519PrivateKey):
+        return private_key
+    if isinstance(private_key, str):
+        private_key = bytes.fromhex(private_key)
+    return Ed25519PrivateKey.from_private_bytes(bytes(private_key))
+
+
+def generer_paire_cles() -> Dict[str, str]:
+    """Génère une paire de clés Ed25519 : {"privee_hex": ..., "publique_hex": ...}."""
+    from cryptography.hazmat.primitives import serialization
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+    private_key = Ed25519PrivateKey.generate()
+    return {
+        "privee_hex": private_key.private_bytes(
+            encoding=serialization.Encoding.Raw,
+            format=serialization.PrivateFormat.Raw,
+            encryption_algorithm=serialization.NoEncryption(),
+        ).hex(),
+        "publique_hex": cle_publique_hex(private_key),
+    }
+
+
+def cle_publique_hex(private_key: Any) -> str:
+    """Déduit la clé publique Ed25519 (hex) d'une clé privée (objet, bytes ou hex)."""
+    from cryptography.hazmat.primitives import serialization
+    pub = _cle_privee_ed25519(private_key).public_key()
+    return pub.public_bytes(
+        encoding=serialization.Encoding.Raw, format=serialization.PublicFormat.Raw
+    ).hex()
+
+
+def signer_manifest(manifest: Dict[str, Any], private_key: Any) -> str:
+    """Signe un manifest (Ed25519) et retourne la signature en hex.
+
+    Le champ "signature" du manifest est exclu du contenu signé.
+    `private_key` : objet Ed25519PrivateKey, bytes (32 octets) ou hex (64 caractères).
+    """
+    return _cle_privee_ed25519(private_key).sign(_manifest_canonique(manifest)).hex()
+
+
+def verifier_signature(manifest: Dict[str, Any], signature_hex: str, public_key_hex: str) -> bool:
+    """Vérifie la signature Ed25519 d'un manifest. False si signature ou clé invalide."""
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
+    try:
+        pub = Ed25519PublicKey.from_public_bytes(bytes.fromhex(public_key_hex))
+        pub.verify(bytes.fromhex(signature_hex), _manifest_canonique(manifest))
+        return True
+    except Exception:
+        return False
+
+
+def signer_registre_data(data: Dict[str, Any], private_key: Any) -> Dict[str, Any]:
+    """Signe chaque entrée d'un registre (copie) et pose "cle_publique".
+
+    Chaque entrée reçoit un champ "signature" portant sur son JSON canonique
+    sans ce champ ; le registre signé reste vérifiable par verifier_registre.
+    """
+    import copy
+    data = copy.deepcopy(data)
+    for e in data.get("skills", []):
+        e.pop("signature", None)
+        e["signature"] = signer_manifest(e, private_key)
+    data["cle_publique"] = cle_publique_hex(private_key)
+    return data
+
+
+FORMAT_PACK = "hermes-skills-pack"
+
+
+def fabriquer_pack(registre: Dict[str, Any], private_key: Any) -> Dict[str, Any]:
+    """Fabrique un pack de skills signé (préparation du dépôt externe hermes-skills).
+
+    Le pack embarque le registre signé, la clé publique et une signature globale
+    Ed25519 sur le JSON canonique du pack sans son champ "signature".
+    """
+    registre_signe = signer_registre_data(registre, private_key)
+    pack: Dict[str, Any] = {
+        "format": FORMAT_PACK,
+        "version": 1,
+        "cle_publique": registre_signe.get("cle_publique"),
+        "registre": registre_signe,
+    }
+    pack["signature"] = signer_manifest(pack, private_key)
+    return pack
+
+
+def verifier_pack(pack: Dict[str, Any]) -> Dict[str, Any]:
+    """Vérifie un pack signé : signature globale, puis registre embarqué en mode strict."""
+    if not isinstance(pack, dict) or pack.get("format") != FORMAT_PACK:
+        return {"ok": False, "skills": 0, "pack": False,
+                "erreurs": {"pack": [f"format inconnu (attendu {FORMAT_PACK!r})"]}}
+    cle = pack.get("cle_publique")
+    sig = pack.get("signature")
+    if not cle or not sig or not verifier_signature(pack, sig, cle):
+        return {"ok": False, "skills": 0, "pack": True,
+                "erreurs": {"pack": ["signature globale Ed25519 du pack invalide"]}}
+    res = _verifier_registre_data(pack.get("registre", {}), strict=True)
+    res["pack"] = True
+    return res
+
+
+def _verifier_registre_data(data: Dict[str, Any], strict: bool = False) -> Dict[str, Any]:
+    """Vérifie un registre déjà parsé (contrat + signatures Ed25519 optionnelles).
+
+    Mode legacy (strict=False) : les entrées non signées sont tolérées et marquées
+    "non_signe": True. Mode strict : toute entrée non signée est une erreur.
+    Une signature présente mais invalide est une erreur dans les deux modes.
+    """
     entrees = data.get("skills", [])
-    erreurs = {}
+    erreurs: Dict[str, List[str]] = {}
     for e in entrees:
         errs = []
         for champ in ("id", "description", "params", "write", "confiance"):
@@ -59,7 +180,49 @@ def verifier_registre(chemin: Optional[Path] = None) -> Dict[str, Any]:
             errs.append("confiance doit etre un entier 0..4 (0 = meta-outil)")
         if errs:
             erreurs[e.get("id", "?")] = errs
-    return {"ok": not erreurs, "skills": len(entrees), "erreurs": erreurs}
+    cle_publique = data.get("cle_publique")
+    signatures: Dict[str, Dict[str, Any]] = {}
+    non_signe: List[str] = []
+    for e in entrees:
+        sid = e.get("id", "?")
+        sig = e.get("signature")
+        if sig and cle_publique:
+            valide = verifier_signature(e, sig, cle_publique)
+            if valide:
+                signatures[sid] = {"signee": True, "valide": True, "non_signe": False}
+            else:
+                signatures[sid] = {"signee": True, "valide": False, "non_signe": False,
+                                   "invalide": True}
+                erreurs.setdefault(sid, []).append("signature Ed25519 invalide")
+        elif sig:
+            signatures[sid] = {"signee": True, "valide": False, "non_signe": False,
+                               "invalide": True}
+            erreurs.setdefault(sid, []).append(
+                "signature présente mais cle_publique absente du registre")
+        else:
+            non_signe.append(sid)
+            signatures[sid] = {"signee": False, "valide": False, "non_signe": True}
+            if strict:
+                erreurs.setdefault(sid, []).append("entrée non signée (mode strict)")
+    return {"ok": not erreurs, "skills": len(entrees), "erreurs": erreurs,
+            "strict": strict, "cle_publique": cle_publique,
+            "signatures": signatures, "non_signe": non_signe}
+
+
+def verifier_registre(chemin: Optional[Path] = None, strict: bool = False) -> Dict[str, Any]:
+    """C10 : verifie le registre de skills (contrat : id, description, params, write, confiance).
+
+    C10 P3 : vérifie aussi les signatures Ed25519 quand le registre porte une
+    "cle_publique" et des "signature" par entrée. Mode legacy (strict=False) :
+    les entrées non signées sont tolérées (marquées non_signe=True) ; mode strict :
+    elles sont rejetées. Une signature invalide est rejetée dans les deux modes.
+    """
+    chemin = Path(chemin or (Path(__file__).parent / "skills_registry.json"))
+    if not chemin.exists():
+        return {"ok": False, "erreurs": [f"registre introuvable: {chemin}"], "skills": 0,
+                "strict": strict, "cle_publique": None, "signatures": {}, "non_signe": []}
+    data = json.loads(chemin.read_text(encoding="utf-8"))
+    return _verifier_registre_data(data, strict=strict)
 
 
 @dataclass
