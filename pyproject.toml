@@ -28,3 +28,18 @@ hermes_local = ["core/fiche_calcul.schema.json", "espaces/skills_registry.json"]
 [tool.cibuildwheel]
 build = "cp312-* cp313-*"
 skip = "*-musllinux_*"
+
+# Mutation testing (lot 7b, job "mutation" de nightly.yml) : mutmut v3 cible
+# les 4 fichiers sécurité du périmètre (chiffrement, sandbox, serveur
+# loopback, moteur de tri). Le rapport est publie en artifact, non bloquant.
+[tool.mutmut]
+paths_to_mutate = [
+  "hermes_local/securite/crypto.py",
+  "hermes_local/securite/sandbox.py",
+  "hermes_local/interfaces/server.py",
+  "hermes_local/knowledge/tri.py",
+]
+tests_dir = "tests"
+# runner cible uniquement les tests des 4 fichiers (rapide, pertinent pour
+# la mutation) ; la suite complete reste geree par le job "full".
+runner = "python -m pytest tests/test_crypto.py tests/test_sandbox_p0.py tests/test_server.py tests/test_tri.py tests/test_couverture_securite.py -q"
