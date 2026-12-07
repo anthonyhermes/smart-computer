@@ -1,0 +1,145 @@
+name: release-signee
+
+# C17 — Release signée : sur chaque tag v*, ce workflow génère le manifeste
+# SHA256SUMS des assets de la release, le signe avec cosign (OIDC keyless,
+# fallback GPG si un secret GPG_PRIVATE_KEY est configuré), produit une
+# attestation d'intégrité, et publie le tout sur la release du tag.
+# Vérification locale d'une release : scripts/verify_release.sh SHA256SUMS
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:  # rejouable manuellement (test)
+
+permissions:
+  contents: write   # attacher SHA256SUMS + signature + attestation à la release
+  id-token: write   # requis par cosign pour la signature keyless (OIDC Fulcio)
+
+concurrency:
+  group: release-signee-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  signer:
+    name: SHA256SUMS + signature + attestation
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # ------------------------------------------------------------------
+      # 1. Récupérer les artefacts de la release (installateurs produits par
+      #    build-installer-unix / build-installer-exe sur le même tag).
+      # ------------------------------------------------------------------
+      - name: Télécharger les assets de la release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="$GITHUB_REF_NAME"
+          # Les workflows d'installateurs tournent en parallèle du tag :
+          # attendre qu'au moins un asset soit publié (jusqu'à ~10 min).
+          for i in $(seq 1 20); do
+            n=$(gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets | length' 2>/dev/null || echo 0)
+            [ "$n" -gt 0 ] && break
+            echo "assets publiés: $n — attente des installateurs ($i/20)..."
+            sleep 30
+          done
+          mkdir -p dist
+          if gh release download "$tag" --repo "$GITHUB_REPOSITORY" --dir dist 2>/dev/null; then
+            echo "assets téléchargés dans dist/"
+          else
+            # Aucun asset (tag posé avant les installateurs) : on hash à
+            # défaut l'archive source du tag pour avoir un manifeste signé.
+            echo "::warning::aucun asset de release : hash de l'archive source du tag"
+            gh api "repos/$GITHUB_REPOSITORY/tarball/$tag" -L -o "dist/smart-computer-$tag.tar.gz"
+          fi
+          ls -la dist
+
+      # ------------------------------------------------------------------
+      # 2. Manifeste SHA256SUMS (format standard sha256sum, vérifiable
+      #    localement avec scripts/verify_release.sh).
+      # ------------------------------------------------------------------
+      - name: Générer SHA256SUMS
+        run: |
+          cd dist
+          find . -maxdepth 1 -type f ! -name 'SHA256SUMS*' -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS
+          cat SHA256SUMS
+
+      - name: Auto-vérification du manifeste (scripts/verify_release.sh)
+        run: sh scripts/verify_release.sh dist/SHA256SUMS dist
+
+      # ------------------------------------------------------------------
+      # 3. Signature : cosign OIDC keyless (préféré), fallback GPG.
+      # ------------------------------------------------------------------
+      - name: Installer cosign
+        uses: sigstore/cosign-installer@v3
+
+      - name: Signer SHA256SUMS avec cosign (keyless OIDC)
+        id: cosign
+        run: |
+          if cosign sign-blob --yes --bundle dist/SHA256SUMS.bundle dist/SHA256SUMS > dist/SHA256SUMS.sig 2> dist/cosign.err; then
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+            echo "Signature cosign keyless OK (bundle Fulcio/Rekor)"
+          else
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::cosign sign-blob a échoué, fallback GPG :"
+            cat dist/cosign.err
+          fi
+
+      - name: Fallback GPG si cosign a échoué
+        if: steps.cosign.outputs.ok != 'true'
+        env:
+          GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
+          GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
+        run: |
+          if [ -z "$GPG_PRIVATE_KEY" ]; then
+            echo "::warning::aucun secret GPG_PRIVATE_KEY configuré : SHA256SUMS publié NON signé"
+            exit 0
+          fi
+          echo "$GPG_PRIVATE_KEY" | gpg --batch --import
+          gpg --batch --yes --pinentry-mode loopback --passphrase "$GPG_PASSPHRASE" \
+              --detach-sign --armor --output dist/SHA256SUMS.asc dist/SHA256SUMS
+          gpg --batch --export --armor > dist/signing-key.asc  # clé publique (vérification)
+
+      # ------------------------------------------------------------------
+      # 4. Attestation d'intégrité (cosign attest-blob, bundle Rekor).
+      # ------------------------------------------------------------------
+      - name: Attester SHA256SUMS (cosign attest-blob)
+        if: steps.cosign.outputs.ok == 'true'
+        run: |
+          cat > dist/predicate.json <<'JSON'
+          {
+            "buildType": "https://github.com/anthonyhermes/smart-computer/release-signee/v1",
+            "invocation": {"tag": "${{ github.ref_name }}", "workflow": "release-signee"}
+          }
+          JSON
+          cosign attest-blob --yes --bundle dist/SHA256SUMS.attestation.bundle \
+            --predicate dist/predicate.json dist/SHA256SUMS
+
+      # ------------------------------------------------------------------
+      # 5. Publier manifeste + signature + attestation sur la release.
+      # ------------------------------------------------------------------
+      - name: Publier SHA256SUMS + signature + attestation sur la release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="$GITHUB_REF_NAME"
+          gh release upload "$tag" dist/SHA256SUMS --repo "$GITHUB_REPOSITORY" --clobber
+          if [ -f dist/SHA256SUMS.sig ]; then
+            gh release upload "$tag" dist/SHA256SUMS.sig dist/SHA256SUMS.bundle --repo "$GITHUB_REPOSITORY" --clobber
+          fi
+          if [ -f dist/SHA256SUMS.attestation.bundle ]; then
+            gh release upload "$tag" dist/SHA256SUMS.attestation.bundle --repo "$GITHUB_REPOSITORY" --clobber
+          fi
+          if [ -f dist/SHA256SUMS.asc ]; then
+            gh release upload "$tag" dist/SHA256SUMS.asc dist/signing-key.asc --repo "$GITHUB_REPOSITORY" --clobber
+          fi
+          echo "--- assets publiés ---"
+          gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name'
+
+      - name: Archiver les artefacts de signature (trace CI)
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-signature-${{ github.ref_name }}
+          path: dist/
+          retention-days: 90

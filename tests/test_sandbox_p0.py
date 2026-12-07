@@ -22,7 +22,9 @@ def test_code_sain_passe_et_source_user():
     assert res["ok"] and "42" in res["stdout"] and res["source"] == "user"
 
 
-def test_source_llm_taggue():
+def test_source_llm_taggue(monkeypatch):
+    # P2 (C4 strict) : hors niveau strict, le code LLM exige l'opt-in documente
+    monkeypatch.setenv("HERMES_SANDBOX_STRICT_OPTIN", "1")
     res = run_code("print('ok')", source="llm")
     assert res["ok"] and res["source"] == "llm"
 
