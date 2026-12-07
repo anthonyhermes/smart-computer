@@ -134,6 +134,25 @@ def restore(backup_dir: Union[str, Path],
     return {"cible": str(target), "restaures": restaures, "erreurs": erreurs}
 
 
+def verify_backup(backup_dir: Union[str, Path],
+                  crypto: Optional[LocalCrypto] = None) -> Dict[str, Any]:
+    """C5 : vérification par restauration à blanc dans un répertoire temporaire.
+
+    Déchiffre chaque fichier, compare le hash SHA-256 du manifeste, détruit le
+    temporaire. N'écrit jamais dans la cible réelle.
+    """
+    import tempfile
+    backup_dir = Path(backup_dir)
+    with tempfile.TemporaryDirectory(prefix="hermes_verify_") as tmp:
+        res = restore(backup_dir, target=tmp, crypto=crypto, verifier=True)
+    return {
+        "dossier": str(backup_dir),
+        "ok": not res["erreurs"],
+        "verifies": res["restaures"],
+        "erreurs": res["erreurs"],
+    }
+
+
 def supprimer_backup(backup_dir: Union[str, Path]) -> bool:
     """Supprime un dossier de sauvegarde (avec son manifest)."""
     backup_dir = Path(backup_dir)

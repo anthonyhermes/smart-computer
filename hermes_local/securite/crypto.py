@@ -23,7 +23,7 @@ import logging
 import os
 import stat
 from pathlib import Path
-from typing import Optional, Union
+from typing import Any, Dict, Optional, Union
 
 from hermes_local.core.config import Config
 
@@ -212,6 +212,47 @@ class LocalCrypto:
             except ValueError:
                 return False
         return False
+
+
+def rotate_master_key(key_file: Optional[Union[str, Path]] = None,
+                       new_key: Optional[str] = None) -> Dict[str, Any]:
+    """C5 : rotation de la clé maître.
+
+    L'ancienne clé est conservée chiffrée avec la nouvelle (`.master_key.old.enc`,
+    chmod 600) jusqu'à confirmation manuelle. Les données chiffrées (cache enc=1,
+    vault) doivent ensuite être re-chiffrées (IACache.reencrypt / Vault.rotate_key).
+    """
+    Fernet, _, _, _ = _require_cryptography()
+    key_file = Path(key_file or DEFAULT_KEY_FILE)
+    old_raw = None
+    if key_file.exists():
+        old_raw = key_file.read_text(encoding="ascii").strip()
+    new_raw = new_key or Fernet.generate_key().decode("ascii")
+    Fernet(new_raw.encode("ascii"))  # valide la nouvelle clé
+    if old_raw:
+        old_enc = Fernet(new_raw.encode("ascii")).encrypt(old_raw.encode("ascii")).decode("ascii")
+        old_file = key_file.with_name(key_file.name + ".old.enc")
+        old_file.write_text(old_enc + "\n", encoding="ascii")
+        old_file.chmod(stat.S_IRUSR | stat.S_IWUSR)
+    key_file.parent.mkdir(parents=True, exist_ok=True)
+    key_file.write_text(new_raw + "\n", encoding="ascii")
+    key_file.chmod(stat.S_IRUSR | stat.S_IWUSR)
+    logger.info("Clé maître pivotée : %s", key_file)
+    return {"key_file": str(key_file), "ancienne_conservee": bool(old_raw)}
+
+
+def check_key_permissions(key_file: Optional[Union[str, Path]] = None) -> list:
+    """C5 : alerte si la clé maêtre ou le token API local est lisible par d'autres (POSIX)."""
+    from hermes_local.core.config import Config
+    alertes = []
+    if os.name != "posix":
+        return alertes
+    for f in (Path(key_file or DEFAULT_KEY_FILE), Config.LOCAL_API_TOKEN_FILE):
+        if f.exists():
+            mode = stat.S_IMODE(f.stat().st_mode)
+            if mode & 0o077:
+                alertes.append(f"{f} : permissions {oct(mode)} (attendu 600)")
+    return alertes
 
 
 crypto = LocalCrypto()
