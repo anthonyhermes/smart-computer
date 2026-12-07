@@ -60,6 +60,7 @@ from hermes_local.cli_secops import (  # C7 : domaine securite/backup extrait
     cmd_encrypt, cmd_privacy, cmd_decrypt, cmd_grep_enc, cmd_decrypt_dir,
     cmd_encrypt_dir, cmd_backup_run, cmd_backup_list, cmd_backup_restore,
 )
+from hermes_local.cli_skills import cmd_skill_pack, cmd_skill_verify  # lot7c2 : skills signés Ed25519 (C10 P3)
 
 
 def cmd_mission(args) -> int:
@@ -3403,6 +3404,22 @@ def build_parser() -> argparse.ArgumentParser:
                                  help="seuil de confiance pour --strict (défaut: config)")
                 _sp.add_argument("--fiche", action="store_true",
                                  help="archive la fiche_calcul en JSON (dossier config)")
+
+    p = sub.add_parser("skill", help="C10 P3 : registre de skills signé Ed25519 (pack/verify)")
+    sk_sub = p.add_subparsers(dest="skill_cmd", required=True)
+    sk_ver = sk_sub.add_parser("verify", help="Vérifier le registre (contrat + signatures Ed25519)")
+    sk_ver.add_argument("--registre", default=None,
+                        help="chemin du registre JSON (ou d'un pack signé) — défaut : registre embarqué")
+    sk_ver.add_argument("--strict", action="store_true",
+                        help="rejette les entrées non signées (défaut : mode legacy tolérant)")
+    sk_ver.add_argument("--json", action="store_true", help="sortie JSON structurée")
+    sk_ver.set_defaults(func=cmd_skill_verify)
+    sk_pack = sk_sub.add_parser("pack", help="Empaqueter le registre en pack signé (dépôt externe hermes-skills)")
+    sk_pack.add_argument("--registre", default=None,
+                         help="chemin du registre JSON à empaqueter — défaut : registre embarqué")
+    sk_pack.add_argument("--sortie", default="-",
+                         help="fichier pack de sortie ('-' = stdout) ; clé privée : HERMES_SKILLS_PRIVATE_KEY")
+    sk_pack.set_defaults(func=cmd_skill_pack)
 
     return parser
 
