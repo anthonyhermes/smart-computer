@@ -33,6 +33,8 @@ DOMAINES: Dict[str, list] = {
     "validation_croisee": ["eaux_crosscheck"],
     "routage": ["eaux_selectionner_domaine"],
     "ingestion": ["eaux_ingerer_labo"],
+    "moteurs_externes": ["eaux_sobol", "eaux_acv_brightway", "eaux_bsm_oracle",
+                         "eaux_pyeql", "eaux_dwsim"],
     # lot9 — domaines industriels
     "materiaux": ["materiaux_compatibilite_chimique", "materiaux_limites_materiau",
                   "materiaux_poids_materiaux", "materiaux_epaisseur_tuyauterie",
@@ -96,11 +98,6 @@ CAS_USAGE_AUDIT = {"eaux_ingerer_labo", "eaux_coherence_analyse", "eaux_conforme
 DOMAINES_FUTURS: Dict[str, str] = {
     # lot9x C28 : "reseau_avance" (WNTR/EPANET) et "assainissement" (PySWMM)
     # sont activés -> domaines "reseaux" / "assainissement" de DOMAINES ci-dessus.
-    "procede_industriel": "DWSIM — bilans matière/énergie, ZLD",
-    "incertitude_globale": "SALib (Sobol/Morris) + pint — analyse multi-variables",
-    "acv_complete": "Brightway2 — ACV complète",
-    "validation_croisee_ext": "Bio2Py / bsm2-python — oracles benchmarks BSM1/BSM2",
-    "moteur_thermo_moderne": "pyEQL / IPhreeqcPy — alternative à phreeqpython",
     "distribution": "cibuildwheel / fspack — wheels multi-OS et installateurs natifs",
     "cli_moderne": "Typer + Rich — refonte CLI (sous-commandes typées, autocomplétion)",
     "ui_web": "Streamlit/Dash — interface web locale",

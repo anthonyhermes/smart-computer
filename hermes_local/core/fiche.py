@@ -124,6 +124,8 @@ _SANS_UNITE_AUTORISES = {
     "id_site", "point_mesure", "convention_lq", "lqs_par_parametre", "base_thermo",
     "valeurs", "archiver", "limit", "skill_nom", "confiance_max", "domaine", "cas_usage",
     "chemin_fichier", "forcer",
+    # moteurs externes (domaines futurs activés) :
+    "borne_max", "n_base", "seed", "base_donnees", "activite", "scenario",
 }
 
 
