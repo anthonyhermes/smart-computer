@@ -1006,6 +1006,40 @@ _SKILLS_LOT9: List[Skill] = [
 ]
 BUILTIN_SKILLS.update({s.nom: s for s in _SKILLS_LOT9})
 
+# --- lot9x : 18 modules eaux_* (chantiers C27-C43) ---
+# Même pattern que le lot9 : les modules eaux_*_skills n'importent que Skill
+# depuis ce module (déjà défini à ce point) — pas de cycle d'import. WNTR /
+# PySWMM restent des imports différés dans les handlers (extra `reseaux`).
+from hermes_local.espaces.eaux_reglementaire_skills import SKILLS_REGLEMENTAIRE
+from hermes_local.espaces.eaux_reseau_skills import SKILLS_RESEAU
+from hermes_local.espaces.eaux_assainissement_skills import SKILLS_ASSAINISSEMENT
+from hermes_local.espaces.eaux_reseau_bilan_skills import SKILLS_RESEAU_BILAN
+from hermes_local.espaces.eaux_supervision_skills import SKILLS_SUPERVISION
+from hermes_local.espaces.eaux_energie_skills import SKILLS_ENERGIE
+from hermes_local.espaces.eaux_reactifs_skills import SKILLS_REACTIFS
+from hermes_local.espaces.eaux_tar_skills import SKILLS_TAR
+from hermes_local.espaces.eaux_pretraitement_skills import SKILLS_PRETRAITEMENT
+from hermes_local.espaces.eaux_anc_skills import SKILLS_ANC
+from hermes_local.espaces.eaux_boues_filiere_skills import SKILLS_EAUX_BOUES_FILIERE
+from hermes_local.espaces.eaux_quaternaire_skills import SKILLS_QUATERNAIRE
+from hermes_local.espaces.eaux_hse_skills import SKILLS_HSE
+from hermes_local.espaces.eaux_reut_skills import SKILLS_REUT
+from hermes_local.espaces.eaux_contrats_skills import SKILLS_CONTRATS
+from hermes_local.espaces.eaux_esg_skills import SKILLS_ESG
+from hermes_local.espaces.eaux_membranes_skills import SKILLS_MEMBRANES
+from hermes_local.espaces.eaux_ultrapure_skills import SKILLS_ULTRAPURE
+
+_SKILLS_LOT9X: List[Skill] = [
+    s if isinstance(s, Skill) else _skill_lot9_depuis_dict(s)
+    for s in (SKILLS_REGLEMENTAIRE + SKILLS_RESEAU + SKILLS_ASSAINISSEMENT
+              + SKILLS_RESEAU_BILAN + SKILLS_SUPERVISION + SKILLS_ENERGIE
+              + SKILLS_REACTIFS + SKILLS_TAR + SKILLS_PRETRAITEMENT + SKILLS_ANC
+              + SKILLS_EAUX_BOUES_FILIERE + SKILLS_QUATERNAIRE + SKILLS_HSE
+              + SKILLS_REUT + SKILLS_CONTRATS + SKILLS_ESG + SKILLS_MEMBRANES
+              + SKILLS_ULTRAPURE)
+]
+BUILTIN_SKILLS.update({s.nom: s for s in _SKILLS_LOT9X})
+
 
 CONFIANCE_PAR_SKILL: Dict[str, int] = {
     # 1 — stœchiométrie / bilans fermés exacts
@@ -1054,11 +1088,57 @@ CONFIANCE_PAR_SKILL: Dict[str, int] = {
     "electromec_point_fonctionnement": 3, "electromec_similitude": 1,
     "electromec_reducteur": 1, "electromec_moteur": 3, "electromec_ventilateur": 1,
     "electromec_accouplement": 3,
+    # lot9x — C27 réglementaire STEP (bilans/conformité exacts / tableaux indicatifs)
+    "eaux_bilan_24h": 1, "eaux_conformite_deru": 1,
+    "eaux_rsde": 2, "eaux_calendrier_autosurveillance": 2, "eaux_rapport_annuel": 2,
+    # lot9x — C28 réseaux AEP (WNTR/EPANET non calé / synthèse déterministe INP)
+    "eaux_epanet_modele": 4, "eaux_schema_directeur": 3,
+    # lot9x — assainissement (PySWMM non calé sur site)
+    "eaux_pyswmm_modele": 4,
+    # lot9x — bilan réseau / ILP-ILV / sectorisation DMA / priorisation fuites
+    "eaux_bilan_reseau": 1, "eaux_ilp_ilv": 1, "eaux_sectorisation_dma": 2,
+    "eaux_fuites_priorisation": 3,
+    # lot9x — supervision (calculs déterministes sur télémesures)
+    "eaux_ingerer_telemesure": 1, "eaux_indicateurs_supervision": 1,
+    "eaux_alarmes": 1, "eaux_tableau_bord_site": 1,
+    # lot9x — énergie STEP / ISO 50001 (bilans déterministes, KPI préliminaires)
+    "eaux_bilan_energetique": 3, "eaux_kpi_energie": 3,
+    "eaux_iso50001_suivi": 3, "eaux_neutralite_deru2": 3,
+    # lot9x — réactifs (stocks/seuils déterministes, FDS embarquées exactes)
+    "eaux_stock_prevision": 2, "eaux_seuil_reappro": 2, "eaux_cout_reactifs": 2,
+    "eaux_fds": 1,
+    # lot9x — TAR tours de refroidissement (tableaux indicatifs / corrélations)
+    "eaux_tar_legionelle": 2, "eaux_tar_carnet_sanitaire": 2, "eaux_tar_biocide": 3,
+    # lot9x — prétraitement (caractérisation/conventions / dimensionnement préliminaire)
+    "eaux_caracteriser_effluent": 2, "eaux_convention_rejet": 2,
+    "eaux_bac_a_graisse": 3, "eaux_deshuilage": 3, "eaux_tamisage": 3,
+    # lot9x — ANC (dimensionnement préliminaire par abaques)
+    "eaux_anc_dimensionner": 3, "eaux_anc_filiere": 3, "eaux_spanc_controle": 3,
+    # lot9x — filière boues (bilans/conformité / filière préliminaire)
+    "eaux_boues_siccite": 2, "eaux_epandage_conforme": 2, "eaux_boues_pfas": 2,
+    "eaux_filiere_boues": 3,
+    # lot9x — quaternaire micropolluants (abaques/corrélations préliminaires)
+    "eaux_quaternaire_rendement": 3, "eaux_ozonation_dim": 3,
+    "eaux_cap_quaternaire": 3, "eaux_deru2_echeancier": 3,
+    # lot9x — HSE (tableaux réglementaires indicatifs)
+    "eaux_atex_zonage": 2, "eaux_icpe_rubriques": 2,
+    "eaux_stockage_dangereux": 2, "eaux_fds_resume": 2,
+    # lot9x — REUT (classes de qualité indicatives / bilan / barrières)
+    "eaux_reut_classe_qualite": 2, "eaux_reut_barrieres": 2, "eaux_reut_bilan": 3,
+    # lot9x — contrats (inventaires déterministes / indicateurs SLA)
+    "eaux_equipement_inventaire": 1, "eaux_ot_suivi": 1, "eaux_rpqs": 1,
+    "eaux_sla_indicateurs": 2,
+    # lot9x — ESG (bilans de prélèvements déterministes / intensités indicatives)
+    "eaux_prelevements_bilan": 1, "eaux_intensite_eau": 2, "eaux_esg_indicateurs": 2,
+    # lot9x — membranes (normalisation / CIP / diagnostic préliminaires)
+    "eaux_membrane_normalisation": 3, "eaux_cip_protocole": 3, "eaux_fouling_diagnostic": 3,
+    # lot9x — ultrapure (abaques préliminaires / chaîne non calée)
+    "eaux_edi": 3, "eaux_resistivite": 3, "eaux_chaine_ultrapure": 4,
 }
 
-# Cohérence lot9 : le niveau déclaré dans CONFIANCE_PAR_SKILL doit être celui du
-# <domaine>_skills.py (source de vérité livrée par le lot 9).
-for _s in _SKILLS_LOT9:
+# Cohérence lot9 + lot9x : le niveau déclaré dans CONFIANCE_PAR_SKILL doit être
+# celui du module <domaine>_skills.py (source de vérité livrée par le lot).
+for _s in _SKILLS_LOT9 + _SKILLS_LOT9X:
     assert CONFIANCE_PAR_SKILL.get(_s.nom) == _s.confiance, (
         f"confiance en dérive pour {_s.nom}: registre={CONFIANCE_PAR_SKILL.get(_s.nom)} "
         f"module={_s.confiance}")
