@@ -12,8 +12,20 @@ Copier ce fichier en config_local.py et modifier les valeurs selon vos besoins.
 """
 
 import os
+import re
 from pathlib import Path
-from typing import Dict, Any
+from typing import Dict, Any, Optional
+
+
+# C20 P3 (ADR-0006) : un nom de profil est un UNIQUE composant de chemin sûr
+# (jamais de traversée "../" ni de séparateur) : 1-64 caractères, commence par
+# une lettre ou un chiffre, puis lettres/chiffres/'.'/'_'/'-'.
+_REGEX_NOM_PROFIL = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
+
+
+def nom_profil_valide(nom) -> bool:
+    """Valide un nom de profil (composant de chemin sûr, sans traversée)."""
+    return isinstance(nom, str) and bool(_REGEX_NOM_PROFIL.match(nom))
 
 
 class Config:
@@ -27,6 +39,15 @@ class Config:
     # smart-computer (rien n'est créé hors du dépôt) ; surchargeable via
     # HERMES_BASE_DIR.
     BASE_DIR = Path(os.environ.get("HERMES_BASE_DIR") or (Path(__file__).resolve().parents[2] / ".hermes_local"))
+    
+    # C20 P3 (ADR-0006) : profils multi-utilisateurs. BASE_DIR_RACINE est la
+    # racine "hors profil" (elle ne change JAMAIS) ; quand un profil est actif,
+    # BASE_DIR pointe vers PROFILS_DIR/<nom> et tous les chemins dérivés sont
+    # recalculés (voir load_from_env). Le registre des profils (PROFILS_DIR,
+    # actif.json, profils.jsonl) vit TOUJOURS à la racine, jamais dans un profil.
+    BASE_DIR_RACINE = BASE_DIR
+    PROFILS_DIR = BASE_DIR_RACINE / "profils"
+    PROFIL_ACTIF_FILE = PROFILS_DIR / "actif.json"
     
     # Cache
     CACHE_DIR = BASE_DIR / "cache"
@@ -421,6 +442,9 @@ class Config:
             cls.MISTRAL_API_KEY = os.environ["MISTRAL_API_KEY"]
         if os.environ.get("BASE_DIR"):
             cls.BASE_DIR = Path(os.environ["BASE_DIR"])
+            cls.BASE_DIR_RACINE = cls.BASE_DIR
+            cls.PROFILS_DIR = cls.BASE_DIR_RACINE / "profils"
+            cls.PROFIL_ACTIF_FILE = cls.PROFILS_DIR / "actif.json"
             cls._update_paths()
         if os.environ.get("LOG_LEVEL"):
             cls.LOG_LEVEL = os.environ["LOG_LEVEL"]
@@ -428,6 +452,43 @@ class Config:
             cls.LOCAL_ONLY = True
         if os.environ.get("HERMES_FALLBACK_TO_API"):
             cls.FALLBACK_TO_API = os.environ["HERMES_FALLBACK_TO_API"].lower() in ("1", "true", "yes", "on")
+        # C20 P3 (ADR-0006) : profil actif -> le dossier du profil devient le
+        # BASE_DIR effectif (tous les chemins dérivés sont recalculés ci-dessous
+        # via _update_paths). HERMES_PROFIL est prioritaire sur actif.json.
+        profil = cls.profil_actif()
+        if profil:
+            if not nom_profil_valide(profil):
+                raise ValueError(f"Nom de profil actif invalide : {profil!r}")
+            dir_profil = cls.PROFILS_DIR / profil
+            if dir_profil.is_dir():
+                cls.BASE_DIR = dir_profil
+                cls._update_paths()
+            elif os.environ.get("HERMES_PROFIL"):
+                # Profil explicitement demandé (HERMES_PROFIL) mais absent :
+                # échec explicite, JAMAIS de repli silencieux vers la racine
+                # (qui contiendrait les données d'un autre profil).
+                raise FileNotFoundError(
+                    f"Profil '{profil}' introuvable ({dir_profil}) : "
+                    f"créez-le avec `python cli.py profil add {profil}`"
+                )
+            # sinon : actif.json périmé (profil supprimé à la main) -> on reste à la racine.
+    
+    @classmethod
+    def profil_actif(cls) -> Optional[str]:
+        """C20 P3 : nom du profil actif (HERMES_PROFIL > profils/actif.json), ou None.
+
+        Lu à chaque appel (l'environnement peut changer entre deux appels, ex. tests).
+        """
+        env = os.environ.get("HERMES_PROFIL", "").strip()
+        if env:
+            return env
+        try:
+            import json as _json
+            data = _json.loads(cls.PROFIL_ACTIF_FILE.read_text(encoding="utf-8"))
+            nom = data.get("profil")
+        except (OSError, ValueError):
+            return None
+        return nom if nom_profil_valide(nom) else None
     
     @classmethod
     def _update_paths(cls):
@@ -491,6 +552,8 @@ class Config:
         """Convertit la configuration en dictionnaire"""
         return {
             "base_dir": str(cls.BASE_DIR),
+            "base_dir_racine": str(cls.BASE_DIR_RACINE),
+            "profil_actif": cls.profil_actif(),
             "cache_dir": str(cls.CACHE_DIR),
             "models_dir": str(cls.MODELS_DIR),
             "kb_dir": str(cls.KB_DIR),

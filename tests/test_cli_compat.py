@@ -18,6 +18,7 @@ def _run_cli(*args, tmp_path):
     env["BASE_DIR"] = str(tmp_path / "base")
     env.pop("HERMES_MASTER_KEY", None)
     env.pop("MISTRAL_API_KEY", None)
+    env.pop("HERMES_PROFIL", None)
     return subprocess.run(
         [sys.executable, str(ROOT / "cli.py"), *args],
         capture_output=True, text=True, cwd=ROOT, env=env, timeout=120
@@ -72,5 +73,35 @@ def test_compat_kb_stats_vide(tmp_path):
 def test_compat_help_groupe_securite(tmp_path):
     r = _run_cli("--help", tmp_path=tmp_path)
     assert r.returncode == 0
-    for cmd in ("encrypt", "decrypt", "backup", "status", "taches", "kb"):
+    for cmd in ("encrypt", "decrypt", "backup", "status", "taches", "kb",
+                "chat", "sessions", "profil"):
         assert cmd in r.stdout
+
+
+def test_compat_sessions_list_vide(tmp_path):
+    # C7 : domaine sessions extrait dans cli_chat.py, interface identique
+    r = _run_cli("sessions", "list", "--dir", str(tmp_path / "sessions"), tmp_path=tmp_path)
+    assert r.returncode == 0, r.stderr
+
+
+def test_compat_kb_parser_fonctions_importees():
+    # C7 : les handlers kb sont importés dans cli.py depuis cli_kb.py
+    from hermes_local import cli
+    from hermes_local import cli_kb
+    for nom in ("cmd_kb_add", "cmd_kb_search", "cmd_kb_ask", "cmd_kb_stats",
+                "cmd_kb_list", "cmd_kb_rm", "cmd_kb_dedup", "cmd_kb_clear"):
+        assert getattr(cli, nom) is getattr(cli_kb, nom)
+    from hermes_local import cli_chat
+    for nom in ("cmd_chat", "cmd_sessions_list", "cmd_sessions_show", "cmd_sessions_rm"):
+        assert getattr(cli, nom) is getattr(cli_chat, nom)
+
+
+def test_compat_profil_add_list_use(tmp_path):
+    # C20 P3 : commande `profil` (création, listage, activation)
+    assert _run_cli("profil", "add", "alice", tmp_path=tmp_path).returncode == 0
+    r = _run_cli("profil", "list", tmp_path=tmp_path)
+    assert r.returncode == 0 and "alice" in r.stdout
+    assert _run_cli("profil", "use", "alice", tmp_path=tmp_path).returncode == 0
+    r = _run_cli("profil", "list", "--json", tmp_path=tmp_path)
+    data = json.loads(r.stdout)
+    assert data["actif"] == "alice"
