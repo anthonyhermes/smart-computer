@@ -74,6 +74,45 @@ def backup(src: Optional[Union[str, Path]] = None,
         "source": str(src),
         "fichiers": manifest
     }
+    # Lot 8d (C6 finition) : les preuves de suppression (logs/suppressions.jsonl,
+    # hash chaînés, jamais de contenu) sont incluses dans le manifeste, et les
+    # documents supprimés de la KB avec une preuve complète sont listés comme
+    # exclus du magasin vectoriel sauvegardé.
+    try:
+        from hermes_local.systeme.suppression import (
+            SUPPRESSIONS_FICHIER, lire_preuves, verifier_fichier_suppressions,
+        )
+        chemin_sup = src / "logs" / SUPPRESSIONS_FICHIER
+        if not chemin_sup.exists():
+            chemin_sup = Config.LOGS_DIR / SUPPRESSIONS_FICHIER
+        if chemin_sup.exists():
+            preuves = lire_preuves(chemin_sup)
+            try:
+                rel_sup = chemin_sup.relative_to(src).as_posix()
+            except ValueError:
+                rel_sup = str(chemin_sup)
+            docs_supprimes = sorted({
+                p.get("quoi", {}).get("doc_id")
+                for p in preuves
+                if isinstance(p.get("quoi"), dict)
+                and p["quoi"].get("type") == "kb_document"
+                and p["quoi"].get("doc_id")
+                and all(st.get("supprime") for st in p.get("stores", []))
+            })
+            meta["suppressions"] = {
+                "fichier": rel_sup,
+                "nombre": len(preuves),
+                "verification": verifier_fichier_suppressions(chemin_sup),
+                "docs_supprimes": docs_supprimes,
+                "preuves": preuves,
+            }
+        else:
+            meta["suppressions"] = {
+                "fichier": None, "nombre": 0, "docs_supprimes": [], "preuves": [],
+                "verification": {"ok": True, "lignes": 0, "rompue_a": None},
+            }
+    except Exception as e:
+        meta["suppressions"] = {"erreur": str(e)}
     (dest / MANIFEST).write_text(json.dumps(meta, indent=2, ensure_ascii=False), encoding="utf-8")
     return {"dossier": str(dest), "fichiers": len(manifest), "taille_octets": taille,
             "date": meta["date"]}

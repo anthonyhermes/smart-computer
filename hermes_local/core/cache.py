@@ -9,6 +9,29 @@ from hermes_local.core.ia_config import IAConfig
 
 logger = logging.getLogger(__name__)
 
+
+class PurgeFuzzyResult(int):
+    """Lot 8d (C6 finition) : resultat de purge_fuzzy.
+
+    Se comporte exactement comme l'ancien retour (un int = nombre d'entrees
+    supprimees : ``purge_fuzzy(...) == 3`` et la serialisation JSON restent
+    inchanges) et expose en plus le detail des entrees supprimees :
+    - `.entrees`  : liste de {"lang_pair", "source_hash", "timestamp", "supprime"}
+    - `.to_dict()`: {"supprimes": n, "entrees": [...]}
+    """
+
+    def __new__(cls, n: int, entrees: list):
+        obj = super().__new__(cls, n)
+        obj.entrees = entrees
+        return obj
+
+    def to_dict(self) -> dict:
+        return {"supprimes": int(self), "entrees": list(self.entrees)}
+
+    def __repr__(self) -> str:
+        return f"PurgeFuzzyResult({int(self)}, entrees={len(self.entrees)})"
+
+
 class IACache:
     """Gestion du cache SQLite pour éviter les appels répétitifs.
 
@@ -354,19 +377,91 @@ class IACache:
                 """, (lang_pair, lang_pair, excess))
             conn.commit()
 
-    def purge_fuzzy(self, age_jours: int = 14) -> int:
-        """C6 : supprime les entrées du cache flou de plus de `age_jours` jours. Retourne le nb supprimé."""
+    def purge_fuzzy(self, age_jours: int = 14) -> "PurgeFuzzyResult":
+        """C6 + lot 8d : supprime les entrées du cache flou de plus de `age_jours` jours.
+
+        Retourne le nombre supprimé (int, rétrocompatible) sous forme de
+        PurgeFuzzyResult : le détail des entrées supprimées est dans `.entrees`
+        (vérification d'absence réelle après DELETE), exploitable pour la
+        preuve de suppression (systeme/suppression.py).
+        """
         seuil = time.time() - max(0, age_jours) * 86400
         with sqlite3.connect(self.db_path) as conn:
+            rows = conn.execute(
+                "SELECT lang_pair, source_hash, timestamp FROM fuzzy_cache WHERE timestamp < ?",
+                (seuil,),
+            ).fetchall()
             cur = conn.execute("DELETE FROM fuzzy_cache WHERE timestamp < ?", (seuil,))
-            return cur.rowcount
+            n = cur.rowcount
+            entrees = []
+            for lang_pair, source_hash, ts in rows:
+                reste = conn.execute(
+                    "SELECT COUNT(*) FROM fuzzy_cache WHERE lang_pair = ? AND source_hash = ?",
+                    (lang_pair, source_hash),
+                ).fetchone()[0]
+                entrees.append({"lang_pair": lang_pair, "source_hash": source_hash,
+                                "timestamp": ts, "supprime": reste == 0})
+            return PurgeFuzzyResult(n, entrees)
 
-    def purge_translations(self) -> Dict[str, int]:
-        """C6 : supprime l'historique de traduction (texte + flou) SANS toucher aux embeddings bge-m3."""
+    def purge_translations(self) -> Dict[str, Any]:
+        """C6 + lot 8d : supprime l'historique de traduction (texte + flou) SANS toucher
+        aux embeddings bge-m3.
+
+        Retourne {"text_responses": n, "fuzzy_cache": n, "entrees": [...]} : les clés
+        historiques restent des int (rétrocompatible) et "entrees" détaille chaque
+        entrée supprimée (table + hash + vérification d'absence réelle, jamais de
+        contenu) pour la preuve de suppression.
+        """
         with sqlite3.connect(self.db_path) as conn:
+            rows_t = conn.execute(
+                "SELECT hash, model, timestamp FROM text_responses WHERE model = 'translation'"
+            ).fetchall()
             c1 = conn.execute("DELETE FROM text_responses WHERE model = 'translation'").rowcount
+            rows_f = conn.execute(
+                "SELECT lang_pair, source_hash, timestamp FROM fuzzy_cache"
+            ).fetchall()
             c2 = conn.execute("DELETE FROM fuzzy_cache").rowcount
-            return {"text_responses": c1, "fuzzy_cache": c2}
+            entrees: List[Dict[str, Any]] = []
+            for h, model, ts in rows_t:
+                reste = conn.execute(
+                    "SELECT COUNT(*) FROM text_responses WHERE hash = ?", (h,)
+                ).fetchone()[0]
+                entrees.append({"table": "text_responses", "hash": h, "model": model,
+                                "timestamp": ts, "supprime": reste == 0})
+            for lang_pair, source_hash, ts in rows_f:
+                reste = conn.execute(
+                    "SELECT COUNT(*) FROM fuzzy_cache WHERE lang_pair = ? AND source_hash = ?",
+                    (lang_pair, source_hash),
+                ).fetchone()[0]
+                entrees.append({"table": "fuzzy_cache", "lang_pair": lang_pair,
+                                "source_hash": source_hash, "timestamp": ts,
+                                "supprime": reste == 0})
+            return {"text_responses": c1, "fuzzy_cache": c2, "entrees": entrees}
+
+    def purge_embeddings_textes(self, textes: List[str],
+                                model: str = "bge-m3") -> Dict[str, Any]:
+        """Lot 8d : supprime du cache les embeddings des textes donnés (ex. chunks
+        d'un document supprimé de la KB). SANS toucher aux autres entrées.
+
+        Retourne {"supprimes": n, "entrees": [{"hash", "supprime"}]} avec
+        vérification d'absence réelle après suppression.
+        """
+        entrees: List[Dict[str, Any]] = []
+        n = 0
+        if self.policy == "ephemeral" or not textes:
+            return {"supprimes": 0, "entrees": entrees}
+        with sqlite3.connect(self.db_path) as conn:
+            for texte in textes:
+                if not texte:
+                    continue
+                h = self._hash_text(texte + model)
+                cur = conn.execute("DELETE FROM embeddings WHERE hash = ?", (h,))
+                n += cur.rowcount
+                reste = conn.execute(
+                    "SELECT COUNT(*) FROM embeddings WHERE hash = ?", (h,)
+                ).fetchone()[0]
+                entrees.append({"hash": h, "supprime": reste == 0})
+        return {"supprimes": n, "entrees": entrees}
 
     def reencrypt(self, old_key: str, new_key: str) -> Dict[str, Any]:
         """C5 : re-chiffre les entrées enc=1 du cache après rotation de la clé maître."""

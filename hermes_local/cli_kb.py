@@ -79,6 +79,16 @@ def cmd_kb_list(args) -> int:
 
 def cmd_kb_rm(args) -> int:
     kb = _get_kb(args)
+    # Lot 8d (C6 finition) : --preuve <chemin> supprime le document puis écrit
+    # une preuve de suppression signée couvrant chunks + embeddings + index
+    # vectoriel (vérifiée via l'API publique de knowledge_base après suppression).
+    chemin_preuve = getattr(args, "preuve", None)
+    if chemin_preuve:
+        from hermes_local.systeme.suppression import supprimer_document_avec_preuve
+        res = supprimer_document_avec_preuve(kb, args.doc_id, chemin_preuve=chemin_preuve)
+        print("Document supprimé." if res["ok"] else "Document introuvable ou suppression incomplète.")
+        _print_json({"doc_id": args.doc_id, "ok": res["ok"], "preuve": res["preuve"]})
+        return 0 if res["ok"] else 1
     ok = kb.delete_document(args.doc_id)
     print("Document supprimé." if ok else "Document introuvable.")
     return 0 if ok else 1
