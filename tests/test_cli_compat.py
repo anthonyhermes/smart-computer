@@ -3,10 +3,13 @@
 Reference des commandes et de leurs comportements : tout refactoring de cli.py
 (ou des modules extraits) doit garder ces tests verts AVANT et APRES.
 """
+import argparse
 import json
 import os
 import subprocess
 import sys
+
+import pytest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -105,3 +108,306 @@ def test_compat_profil_add_list_use(tmp_path):
     r = _run_cli("profil", "list", "--json", tmp_path=tmp_path)
     data = json.loads(r.stdout)
     assert data["actif"] == "alice"
+
+
+# ---------------------------------------------------------------------------
+# lot8a (C7) : fin du découpage de cli.py — domaines extraits en cli_*.py
+# ---------------------------------------------------------------------------
+
+MODULES_LOT8A = [
+    "cli_systeme", "cli_espaces", "cli_tri", "cli_taches", "cli_web", "cli_memoire",
+    "cli_skills_exec", "cli_agenda", "cli_projets", "cli_contacts", "cli_vision",
+    "cli_chimie_eaux", "cli_gen", "cli_mail", "cli_vault", "cli_finances",
+    "cli_habitudes", "cli_journal", "cli_veille", "cli_voix", "cli_import",
+    "cli_dashboard", "cli_ingest",
+]
+
+
+def test_compat_handlers_importes_depuis_leurs_modules():
+    """lot8a : chaque handler déplacé est importé dans cli.py (identité d'objet)."""
+    import importlib
+
+    from hermes_local import cli
+    for mod_name in MODULES_LOT8A:
+        mod = importlib.import_module("hermes_local." + mod_name)
+        assert callable(getattr(mod, "register")), mod_name
+        noms = [
+            n for n in dir(mod)
+            if not n.startswith("__")
+            and callable(getattr(mod, n))
+            and getattr(getattr(mod, n), "__module__", None) == mod.__name__
+            and n not in ("register", "_print_json")
+        ]
+        assert noms, mod_name
+        for n in noms:
+            assert getattr(cli, n) is getattr(mod, n), f"cli.{n} != {mod_name}.{n}"
+
+
+# Arbre complet des commandes (205 chemins) figé avant le découpage lot8a.
+COMMANDES_ATTENDUES = [
+    "addin",
+    "addin manifest",
+    "addin office-js",
+    "addin test",
+    "agenda",
+    "agenda add",
+    "agenda ics-export",
+    "agenda ics-import",
+    "agenda list",
+    "agenda next",
+    "agenda rm",
+    "analyse",
+    "backup",
+    "backup list",
+    "backup restore",
+    "backup run",
+    "backup verify",
+    "cache",
+    "cache purge",
+    "chat",
+    "chimie",
+    "chimie equilibrer",
+    "chimie limitant",
+    "chimie masse",
+    "chimie smiles",
+    "classer",
+    "contacts",
+    "contacts add",
+    "contacts list",
+    "contacts rm",
+    "contacts search",
+    "dashboard",
+    "dashboard hebdo",
+    "dashboard now",
+    "decrypt",
+    "decrypt-dir",
+    "diff",
+    "doctor",
+    "eaux",
+    "eaux aeration",
+    "eaux aeration-asm2d",
+    "eaux bilan",
+    "eaux boues",
+    "eaux chaudiere",
+    "eaux clarification",
+    "eaux coagulation",
+    "eaux comparer",
+    "eaux depassement",
+    "eaux digestion",
+    "eaux dim",
+    "eaux dose",
+    "eaux echange-ions",
+    "eaux gac",
+    "eaux nanofiltration",
+    "eaux osmose",
+    "eaux tour",
+    "encrypt",
+    "encrypt-dir",
+    "espaces",
+    "finances",
+    "finances add",
+    "finances budget",
+    "finances import-csv",
+    "finances list",
+    "finances stats",
+    "gen",
+    "gen list",
+    "gen pdf",
+    "gen template",
+    "grep-enc",
+    "habitudes",
+    "habitudes add",
+    "habitudes check",
+    "habitudes list",
+    "habitudes stats",
+    "habitudes streak",
+    "import",
+    "import csv",
+    "import obsidian",
+    "import todoist",
+    "ingest",
+    "init",
+    "journal",
+    "journal ecrire",
+    "journal lire",
+    "journal list",
+    "kb",
+    "kb add",
+    "kb ask",
+    "kb clear",
+    "kb dedup",
+    "kb list",
+    "kb rm",
+    "kb search",
+    "kb stats",
+    "key",
+    "key rotate",
+    "mail",
+    "mail lire",
+    "memoire",
+    "memoire add",
+    "memoire forget",
+    "memoire list",
+    "memoire recall",
+    "memoire stats",
+    "mission",
+    "ner",
+    "notes",
+    "parcours-eaux",
+    "privacy",
+    "profil",
+    "profil add",
+    "profil list",
+    "profil use",
+    "projets",
+    "projets add",
+    "projets budget",
+    "projets jalon",
+    "projets list",
+    "projets move",
+    "projets rm",
+    "projets show",
+    "projets task",
+    "purge",
+    "relecture",
+    "ressources",
+    "ressources bench",
+    "ressources catalogue",
+    "ressources modele",
+    "ressources surveiller",
+    "run-code",
+    "scan",
+    "scheduler",
+    "scheduler add-echeances",
+    "scheduler add-rappel",
+    "scheduler add-recurrent",
+    "scheduler list",
+    "scheduler notifs",
+    "scheduler rm",
+    "scheduler run",
+    "search",
+    "serve",
+    "sessions",
+    "sessions list",
+    "sessions rm",
+    "sessions show",
+    "skill",
+    "skill pack",
+    "skill verify",
+    "skills",
+    "skills list",
+    "skills run",
+    "status",
+    "taches",
+    "taches add",
+    "taches done",
+    "taches export",
+    "taches extract",
+    "taches list",
+    "taches rm",
+    "taches stats",
+    "translate",
+    "tri",
+    "tri analyser",
+    "tri attente",
+    "tri categorie",
+    "tri categorie add",
+    "tri purger",
+    "tri reclasser",
+    "tri traiter",
+    "tri valider",
+    "vault",
+    "vault add",
+    "vault gen",
+    "vault get",
+    "vault list",
+    "vault rm",
+    "vault search",
+    "veille",
+    "veille chercher",
+    "veille flux",
+    "veille kb",
+    "veille list",
+    "veille planifier",
+    "veille rm",
+    "veille run",
+    "veille signet",
+    "veille source",
+    "veille source add",
+    "veille source list",
+    "veille source rm",
+    "veille source run",
+    "veille sujet",
+    "veille sujet add",
+    "veille sujet list",
+    "veille sujet rm",
+    "vision",
+    "voix",
+    "voix dire",
+    "voix dispo",
+    "voix transcrire",
+    "web",
+    "web fetch",
+    "web resume",
+    "web search",
+]
+
+
+def _chemins_commandes(parser, prefix=()):
+    """Parcours récursif des sous-commandes enregistrées sur le parser."""
+    chemins = []
+    for action in parser._actions:
+        if isinstance(action, argparse._SubParsersAction):
+            for nom, sp in action.choices.items():
+                chemins.append(" ".join(prefix + (nom,)))
+                chemins.extend(_chemins_commandes(sp, prefix + (nom,)))
+    return chemins
+
+
+def test_compat_arbre_commandes_complet(capsys):
+    """lot8a : arbre des commandes inchangé ; chaque feuille a un handler et un --help."""
+    from hermes_local import cli
+    parser = cli.build_parser()
+    assert sorted(_chemins_commandes(parser)) == sorted(COMMANDES_ATTENDUES)
+
+    def feuilles(sp, prefix=()):
+        subs = [a for a in sp._actions if isinstance(a, argparse._SubParsersAction)]
+        if not subs:
+            return [(prefix, sp)]
+        out = []
+        for a in subs:
+            for nom, ssp in a.choices.items():
+                out.extend(feuilles(ssp, prefix + (nom,)))
+        return out
+
+    for chemin, sp in feuilles(parser):
+        assert "func" in sp._defaults, chemin
+        with pytest.raises(SystemExit) as exc:
+            parser.parse_args(list(chemin) + ["--help"])
+        assert exc.value.code == 0, chemin
+        capsys.readouterr()  # avale le --help
+
+
+def test_compat_help_smoke_commandes_deplacees(tmp_path):
+    """lot8a : smoke --help en sous-processus sur les commandes déplacées (un par module)."""
+    echantillon = [
+        ("status",), ("doctor",), ("ressources", "bench"), ("serve",),
+        ("addin", "manifest"), ("cache", "purge"), ("purge",),
+        ("init",), ("espaces",),
+        ("classer",), ("tri", "valider"),
+        ("taches", "add"), ("notes",),
+        ("search",), ("run-code",), ("web", "fetch"),
+        ("memoire", "recall"), ("scheduler", "run"),
+        ("skills", "list"),
+        ("agenda", "next"), ("projets", "task"), ("contacts", "search"),
+        ("ner",), ("vision",),
+        ("chimie", "smiles"), ("eaux", "dim"),
+        ("gen", "pdf"), ("mail", "lire"),
+        ("vault", "get"), ("key", "rotate"),
+        ("finances", "add"), ("habitudes", "check"), ("journal", "lire"),
+        ("veille", "sujet", "add"), ("voix", "dire"), ("import", "csv"),
+        ("dashboard", "now"), ("relecture",), ("ingest",), ("scan",),
+    ]
+    for chemin in echantillon:
+        r = _run_cli(*chemin, "--help", tmp_path=tmp_path)
+        assert r.returncode == 0, f"{chemin}: {r.stderr}"
