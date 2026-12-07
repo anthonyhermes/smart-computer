@@ -60,6 +60,16 @@ from hermes_local.cli_secops import (  # C7 : domaine securite/backup extrait
     cmd_encrypt, cmd_privacy, cmd_decrypt, cmd_grep_enc, cmd_decrypt_dir,
     cmd_encrypt_dir, cmd_backup_run, cmd_backup_list, cmd_backup_restore,
 )
+from hermes_local.cli_chat import (  # C7 : domaine chat/sessions extrait
+    cmd_chat, _get_sessions, cmd_sessions_list, cmd_sessions_show, cmd_sessions_rm,
+)
+from hermes_local.cli_kb import (  # C7 : domaine kb (base de connaissances) extrait
+    _get_kb, cmd_kb_add, cmd_kb_search, cmd_kb_ask, cmd_kb_stats,
+    cmd_kb_list, cmd_kb_rm, cmd_kb_dedup, cmd_kb_clear,
+)
+from hermes_local.cli_profils import (  # C20 P3 : profils multi-utilisateurs (ADR-0006)
+    cmd_profil_add, cmd_profil_list, cmd_profil_use,
+)
 from hermes_local.cli_skills import cmd_skill_pack, cmd_skill_verify  # lot7c2 : skills signés Ed25519 (C10 P3)
 
 
@@ -452,74 +462,6 @@ def cmd_tri(args) -> int:
     return 2
 
 
-def cmd_chat(args) -> int:
-    from hermes_local.espaces.memoire import MemoireManager
-    from hermes_local.espaces.sessions import SessionManager, SessionError
-
-    # Garde-fou "sujet sensible" : local-only (pas de fallback API externe),
-    # pas de cache, et la session n'est PAS persistée sur disque.
-    sensible = getattr(args, "sensible", False)
-    if sensible:
-        ia_manager.mistral.api_key = None
-        print("[mode sensible : local-only, sans cache, session non persistée]", file=sys.stderr)
-
-    messages = []
-    session_id = None if sensible else args.session
-    if not sensible:
-        if args.new_session or not session_id:
-            session = SessionManager().create(name=args.message[:40])
-            session_id = session["id"]
-            print(f"[session: {session_id}]", file=sys.stderr)
-        else:
-            try:
-                messages = SessionManager().messages(session_id, roles=["system", "user", "assistant"])
-            except SessionError:
-                print(f"Session {session_id} introuvable, nouvelle session créée.", file=sys.stderr)
-                session_id = SessionManager().create(name=args.message[:40])["id"]
-                print(f"[session: {session_id}]", file=sys.stderr)
-
-    if args.system:
-        messages.insert(0, {"role": "system", "content": args.system})
-    if args.memoire:
-        ctx = MemoireManager().context_for(args.message)
-        if ctx:
-            messages.insert(0, {"role": "system", "content": ctx})
-    messages.append({"role": "user", "content": args.message})
-
-    if args.model == "auto":
-        from hermes_local.systeme.ressources import choisir_modele, saturation_persistante
-        args.model = choisir_modele()
-        try:
-            saturation_persistante()  # mesure réelle historisée (saturation permanente)
-        except Exception:
-            pass
-        print(f"[modèle auto : {args.model}]", file=sys.stderr)
-
-    if getattr(args, "allow_api", False):
-        # Double opt-in : ce flag CLI ne suffit pas, HERMES_ALLOW_API_FALLBACK=1 est aussi requis.
-        from hermes_local.core.ia_local import IAConfig
-        IAConfig.ALLOW_API_FALLBACK = True
-    response, source = ia_manager.chat(
-        messages,
-        model=args.model,
-        temperature=args.temperature,
-        use_cache=not args.no_cache and not sensible,
-        sensitive=sensible
-    )
-    if response is None:
-        print("Échec : aucun service disponible (Ollama arrêté, pas de clé API).", file=sys.stderr)
-        return 1
-    if session_id and not sensible:
-        sm = SessionManager()
-        sm.append(session_id, "user", args.message)
-        sm.append(session_id, "assistant", response)
-    from hermes_local.securite.privacy import redact_sensitive
-    print(redact_sensitive(response))
-    if args.verbose:
-        print(f"\n[source: {source}, session: {session_id or 'sensible (non persistée)'}]", file=sys.stderr)
-    return 0
-
-
 def cmd_translate(args) -> int:
     sensible = getattr(args, "sensible", False)
     if args.local_only or sensible:
@@ -599,91 +541,6 @@ def cmd_analyse(args) -> int:
         print("Points clés :")
         for i, point in enumerate(resultats.get("points_cles", []), 1):
             print(f"  {i}. {point}")
-    return 0
-
-
-def _get_kb(args):
-    from hermes_local.knowledge.knowledge_base import KnowledgeBase
-    espace = getattr(args, "espace", None)
-    if espace:
-        from hermes_local.espaces.espaces import collection_pour_espace
-        return KnowledgeBase(collection=collection_pour_espace(espace))
-    return KnowledgeBase(collection=args.collection)
-
-
-def cmd_kb_add(args) -> int:
-    kb = _get_kb(args)
-    for fichier in args.fichiers:
-        try:
-            res = kb.add_file(fichier)
-            print(f"✓ {fichier} -> {res['chunks']} chunk(s) [doc_id={res['doc_id']}]")
-        except (FileNotFoundError, ValueError, RuntimeError) as e:
-            print(f"✗ {fichier} : {e}", file=sys.stderr)
-            return 1
-    return 0
-
-
-def cmd_kb_search(args) -> int:
-    kb = _get_kb(args)
-    results = kb.search(args.requete, top_k=args.top_k)
-    if args.json:
-        _print_json(results)
-        return 0
-    if not results:
-        print("Aucun résultat.")
-        return 0
-    for r in results:
-        print(f"[{r['score']:.3f}] {r['source']} (chunk {r['chunk_index']})")
-        print(f"  {r['text'][:300]}{'...' if len(r['text']) > 300 else ''}\n")
-    return 0
-
-
-def cmd_kb_ask(args) -> int:
-    kb = _get_kb(args)
-    if getattr(args, "sensible", False):
-        ia_manager.mistral.api_key = None
-        print("[mode sensible : pas de fallback API externe]", file=sys.stderr)
-    response, source = kb.ask(args.question, top_k=args.top_k)
-    if response is None:
-        print("Aucun contexte trouvé dans la base.", file=sys.stderr)
-        return 1
-    print(response)
-    print(f"\n[source: {source}]", file=sys.stderr)
-    return 0
-
-
-def cmd_kb_stats(args) -> int:
-    _print_json(_get_kb(args).stats())
-    return 0
-
-
-def cmd_kb_list(args) -> int:
-    docs = _get_kb(args).list_documents()
-    if args.json:
-        _print_json(docs)
-        return 0
-    for d in docs:
-        print(f"{d['doc_id']}  {d['chunks']:>4} chunk(s)  {d['source']}")
-    return 0
-
-
-def cmd_kb_rm(args) -> int:
-    kb = _get_kb(args)
-    ok = kb.delete_document(args.doc_id)
-    print("Document supprimé." if ok else "Document introuvable.")
-    return 0 if ok else 1
-
-
-def cmd_kb_dedup(args) -> int:
-    kb = _get_kb(args)
-    n = kb.deduplicate(threshold=args.threshold)
-    print(f"{n} chunk(s) en double supprimé(s).")
-    return 0
-
-
-def cmd_kb_clear(args) -> int:
-    _get_kb(args).clear()
-    print("Base vidée.")
     return 0
 
 
@@ -901,30 +758,6 @@ def cmd_memoire_forget(args) -> int:
 def cmd_memoire_stats(args) -> int:
     _print_json(_get_memoire(args).stats())
     return 0
-
-
-def _get_sessions(args):
-    from hermes_local.espaces.sessions import SessionManager
-    return SessionManager(sessions_dir=getattr(args, "dir", None))
-
-
-def cmd_sessions_list(args) -> int:
-    for s in _get_sessions(args).list():
-        print(f"[{s['id']}] {s['name'] or '-'} — {s['messages']} message(s), créé le {s['created_at']}")
-    return 0
-
-
-def cmd_sessions_show(args) -> int:
-    msgs = _get_sessions(args).messages(args.id)
-    for m in msgs:
-        print(f"{m['role']:>9}: {m['content']}")
-    return 0
-
-
-def cmd_sessions_rm(args) -> int:
-    ok = _get_sessions(args).delete(args.id)
-    print("Session supprimée." if ok else f"Session {args.id} introuvable.")
-    return 0 if ok else 1
 
 
 def _get_scheduler(args):
@@ -2936,6 +2769,18 @@ def build_parser() -> argparse.ArgumentParser:
     k_rot = k_sub.add_parser("rotate", help="Pivoter la clé maître + re-chiffrer le cache")
     k_rot.add_argument("--no-reencrypt", action="store_true", help="Ne pas re-chiffrer le cache enc=1")
     k_rot.set_defaults(func=cmd_key_rotate)
+
+    p = sub.add_parser("profil", help="C20 P3 : profils multi-utilisateurs locaux (ADR-0006) — données et clé maître isolées par profil")
+    pr_sub = p.add_subparsers(dest="profil_cmd", required=True)
+    pr_add = pr_sub.add_parser("add", help="Créer un profil (dossier 0700 + clé maître dédiée 0600)")
+    pr_add.add_argument("nom")
+    pr_add.set_defaults(func=cmd_profil_add)
+    pr_list = pr_sub.add_parser("list", help="Lister les profils (* = actif)")
+    pr_list.add_argument("--json", action="store_true")
+    pr_list.set_defaults(func=cmd_profil_list)
+    pr_use = pr_sub.add_parser("use", help="Activer un profil (écrit profils/actif.json ; HERMES_PROFIL reste prioritaire)")
+    pr_use.add_argument("nom")
+    pr_use.set_defaults(func=cmd_profil_use)
 
     p = sub.add_parser("cache", help="Gestion du cache IA (C6)")
     c_sub = p.add_subparsers(dest="cache_cmd", required=True)

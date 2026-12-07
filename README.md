@@ -390,6 +390,8 @@ smart-computer/
 
 ## 💡 Utilisation
 
+> 📘 **Premiers pas ?** Suivez le [guide utilisateur — Hermes Local en 5 minutes](docs/guide-utilisateur.md) : installation, sécurité (chiffrement, espace privé, profils multi-utilisateurs), sauvegardes (`backup verify`), dépannage (`doctor`).
+
 ### 0. CLI unifiée (recommandé)
 
 Toutes les fonctionnalités passent par `cli.py` :
