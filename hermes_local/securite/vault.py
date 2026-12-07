@@ -138,5 +138,21 @@ class Vault:
     def _public(entry: Dict[str, Any]) -> Dict[str, Any]:
         return {k: v for k, v in entry.items() if k != "secret"}
 
+    def rotate_key(self, old_key: str, new_key: str) -> Dict[str, Any]:
+        """C5 : re-chiffre tous les secrets avec une nouvelle clé maître."""
+        old_crypto = LocalCrypto(key=old_key)
+        new_crypto = LocalCrypto(key=new_key)
+        n, erreurs = 0, []
+        for e in self.entries:
+            try:
+                clair = old_crypto.decrypt_text(e["secret"])
+                e["secret"] = new_crypto.encrypt_text(clair)
+                n += 1
+            except CryptoError as ex:
+                erreurs.append(f"{e.get('nom', '?')}: {ex}")
+        self.crypto = new_crypto
+        self._save()
+        return {"rechiffrees": n, "erreurs": erreurs}
+
     def stats(self) -> Dict[str, Any]:
         return {"total": len(self.entries), "db_path": str(self.db_path)}

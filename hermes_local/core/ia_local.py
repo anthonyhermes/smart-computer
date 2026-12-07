@@ -511,6 +511,42 @@ class IACache:
                 """, (lang_pair, lang_pair, excess))
             conn.commit()
 
+    def purge_fuzzy(self, age_jours: int = 14) -> int:
+        """C6 : supprime les entrées du cache flou de plus de `age_jours` jours. Retourne le nb supprimé."""
+        seuil = time.time() - max(0, age_jours) * 86400
+        with sqlite3.connect(self.db_path) as conn:
+            cur = conn.execute("DELETE FROM fuzzy_cache WHERE timestamp < ?", (seuil,))
+            return cur.rowcount
+
+    def purge_translations(self) -> Dict[str, int]:
+        """C6 : supprime l'historique de traduction (texte + flou) SANS toucher aux embeddings bge-m3."""
+        with sqlite3.connect(self.db_path) as conn:
+            c1 = conn.execute("DELETE FROM text_responses WHERE model = 'translation'").rowcount
+            c2 = conn.execute("DELETE FROM fuzzy_cache").rowcount
+            return {"text_responses": c1, "fuzzy_cache": c2}
+
+    def reencrypt(self, old_key: str, new_key: str) -> Dict[str, Any]:
+        """C5 : re-chiffre les entrées enc=1 du cache après rotation de la clé maître."""
+        from hermes_local.securite.crypto import LocalCrypto
+        old_c, new_c = LocalCrypto(key=old_key), LocalCrypto(key=new_key)
+        n, erreurs = 0, []
+        with sqlite3.connect(self.db_path) as conn:
+            for table, cols in (("text_responses", ("prompt", "response")),
+                                ("fuzzy_cache", ("source_text", "target_text")),
+                                ("embeddings", ("text",))):
+                rows = conn.execute(f"SELECT rowid, {', '.join(cols)} FROM {table} WHERE enc = 1").fetchall()
+                for row in rows:
+                    try:
+                        vals = [self.ENC_PREFIX + new_c.encrypt_text(old_c.decrypt_text(v[len(self.ENC_PREFIX):]))
+                                if v.startswith(self.ENC_PREFIX) else v
+                                for v in row[1:]]
+                        sets = ", ".join(f"{c} = ?" for c in cols)
+                        conn.execute(f"UPDATE {table} SET {sets} WHERE rowid = ?", (*vals, row[0]))
+                        n += 1
+                    except Exception as e:
+                        erreurs.append(f"{table} rowid={row[0]}: {e}")
+        return {"rechiffrees": n, "erreurs": erreurs}
+
     @staticmethod
     def _hash_text(text: str) -> str:
         """Génère un hash SHA-256 pour du texte"""

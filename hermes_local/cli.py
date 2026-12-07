@@ -1873,6 +1873,70 @@ def cmd_vault_gen(args) -> int:
     return 0
 
 
+def cmd_key_rotate(args) -> int:
+    """C5 : rotation de la clé maître + re-chiffrement du cache enc=1."""
+    from hermes_local.securite.crypto import rotate_master_key, check_key_permissions, LocalCrypto
+    from hermes_local.core.ia_local import IACache, IAConfig
+    old_key = None
+    kf = IAConfig.CACHE_DB  # clé lue depuis le fichier avant rotation
+    from hermes_local.core.config import Config
+    if Config.MASTER_KEY_FILE.exists():
+        old_key = Config.MASTER_KEY_FILE.read_text(encoding="ascii").strip()
+    res = rotate_master_key()
+    new_key = Config.MASTER_KEY_FILE.read_text(encoding="ascii").strip()
+    out = {"rotation": res}
+    if old_key and not args.no_reencrypt:
+        out["cache_reencrypt"] = IACache(db_path=IAConfig.CACHE_DB).reencrypt(old_key, new_key)
+    out["alertes_permissions"] = check_key_permissions()
+    _print_json(out)
+    return 0
+
+
+def cmd_backup_verify(args) -> int:
+    """C5 : vérification d'une sauvegarde par restauration à blanc."""
+    from hermes_local.securite.backup import verify_backup
+    res = verify_backup(args.dossier)
+    _print_json(res)
+    return 0 if res["ok"] else 1
+
+
+def cmd_cache_purge(args) -> int:
+    """C6 : purge du cache (flou par TTL, ou historique de traduction)."""
+    from hermes_local.core.ia_local import IACache, IAConfig
+    cache = IACache(db_path=IAConfig.CACHE_DB)
+    if args.fuzzy:
+        n = cache.purge_fuzzy(age_jours=args.age)
+        _print_json({"action": "purge_fuzzy", "age_jours": args.age, "supprimes": n})
+    else:
+        _print_json({"action": "purge_translations", **cache.purge_translations()})
+    return 0
+
+
+def cmd_purge(args) -> int:
+    """C6 : purge par âge avec dry-run par défaut et preuve de suppression."""
+    import time as _time
+    from hermes_local.core.config import Config
+    espace = Path(args.espace)
+    seuil = _time.time() - args.age * 86400
+    candidats = [f for f in espace.rglob("*") if f.is_file() and f.stat().st_mtime < seuil]
+    rapport = {
+        "date": _time.time(), "espace": str(espace), "age_jours": args.age,
+        "dry_run": not args.apply, "fichiers": [str(f) for f in candidats],
+        "cache": None,
+    }
+    if args.apply:
+        for f in candidats:
+            f.unlink()
+        from hermes_local.core.ia_local import IACache, IAConfig
+        rapport["cache"] = IACache(db_path=IAConfig.CACHE_DB).purge_translations()
+        preuve = Config.LOGS_DIR / f"purge_{int(_time.time())}.json"
+        preuve.parent.mkdir(parents=True, exist_ok=True)
+        preuve.write_text(json.dumps(rapport, indent=2, ensure_ascii=False), encoding="utf-8")
+        rapport["preuve"] = str(preuve)
+    _print_json(rapport)
+    return 0
+
+
 def cmd_backup_run(args) -> int:
     from hermes_local.securite.backup import backup
     res = backup(dest=args.dest)
@@ -3011,6 +3075,28 @@ def build_parser() -> argparse.ArgumentParser:
     b_restore.add_argument("dossier")
     b_restore.add_argument("--cible", help="Destination (défaut: BASE_DIR)")
     b_restore.set_defaults(func=cmd_backup_restore)
+    b_verify = b_sub.add_parser("verify", help="C5 : vérifier une sauvegarde par restauration à blanc")
+    b_verify.add_argument("dossier")
+    b_verify.set_defaults(func=cmd_backup_verify)
+
+    p = sub.add_parser("key", help="Gestion de la clé maître (C5)")
+    k_sub = p.add_subparsers(dest="key_cmd", required=True)
+    k_rot = k_sub.add_parser("rotate", help="Pivoter la clé maître + re-chiffrer le cache")
+    k_rot.add_argument("--no-reencrypt", action="store_true", help="Ne pas re-chiffrer le cache enc=1")
+    k_rot.set_defaults(func=cmd_key_rotate)
+
+    p = sub.add_parser("cache", help="Gestion du cache IA (C6)")
+    c_sub = p.add_subparsers(dest="cache_cmd", required=True)
+    c_purge = c_sub.add_parser("purge", help="Purger le cache (flou par TTL ou traductions)")
+    c_purge.add_argument("--fuzzy", action="store_true", help="Purger le cache flou par âge")
+    c_purge.add_argument("--age", type=int, default=14, help="Âge en jours (défaut 14)")
+    c_purge.set_defaults(func=cmd_cache_purge)
+
+    p = sub.add_parser("purge", help="C6 : purger les fichiers d'un espace par âge (dry-run par défaut)")
+    p.add_argument("--age", type=int, required=True, help="Âge en jours")
+    p.add_argument("--espace", required=True, help="Chemin de l'espace (ex. espace_prive)")
+    p.add_argument("--apply", action="store_true", help="Appliquer (sinon dry-run)")
+    p.set_defaults(func=cmd_purge)
 
     p = sub.add_parser("finances", help="Finances personnelles (espace privé)")
     f_sub = p.add_subparsers(dest="finances_cmd", required=True)
