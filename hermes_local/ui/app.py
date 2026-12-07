@@ -55,6 +55,62 @@ def _fiches_filtrees(id_site: str = "", point_mesure: str = "", confiance_min: i
     return out
 
 
+def _section_consentement_api(st) -> None:
+    """Case à cocher « Autoriser le fallback API Mistral » + coût estimé (lot 8c, finition C2).
+
+    Rien n'est envoyé sans la case : l'opt-in non interactif
+    (HERMES_API_CONSENTEMENT_DONNE=1, lu par core/consentement.py) n'est posé
+    que si la case est cochée ; sinon il est retiré (refus par défaut).
+    Le coût estimé (estimer_cout) est affiché AVANT activation.
+    """
+    try:
+        from hermes_local.core.consentement import TABLE_PRIX, cout_api_stats, estimer_cout
+
+        st.sidebar.markdown("---")
+        st.sidebar.subheader("Fallback API Mistral")
+        autorise = st.sidebar.checkbox(
+            "Autoriser le fallback API Mistral",
+            value=False,
+            help="Dernier recours uniquement (Ollama/Argos indisponibles) et jamais en "
+                 "contexte sensible. Chaque décision et chaque appel payant journalisé "
+                 "(action, coût, profil) — jamais de contenu de prompt.",
+        )
+        # Coût estimé affiché avant activation, pour un exemple de requête (~500 tokens).
+        exemple = [
+            {"role": "system", "content": "Tu es un assistant concis."},
+            {"role": "user", "content": "Résume le document suivant en 10 points. " + "contexte " * 60},
+        ]
+        est = estimer_cout(exemple, "mistral-tiny")
+        st.sidebar.write(
+            f"Coût estimé (exemple ~{est['tokens_estimes']} tokens, mistral-tiny) : "
+            f"**{est['cout_eur']:.6f} €**"
+        )
+        st.sidebar.caption(
+            "Tarif indicatif mistral-tiny : "
+            f"{TABLE_PRIX['mistral-tiny']['entree']:.5f} € / 1k tokens en entrée, "
+            f"{TABLE_PRIX['mistral-tiny']['sortie']:.5f} € / 1k tokens en sortie."
+        )
+        if autorise:
+            os.environ["HERMES_API_CONSENTEMENT_DONNE"] = "1"
+            st.sidebar.warning(
+                "Consentement donné pour cette session : les appels API Mistral autorisés "
+                "seront journalisés avec leur coût dans logs/api_calls.jsonl."
+            )
+        else:
+            os.environ.pop("HERMES_API_CONSENTEMENT_DONNE", None)
+            st.sidebar.caption("Aucun envoi vers api.mistral.ai sans cette case (refus par défaut).")
+        try:
+            stats = cout_api_stats(jours=1)
+            st.sidebar.write(
+                f"Appels API aujourd'hui : {stats['total']} — coût cumulé : "
+                f"{stats['cout_eur_total']:.6f} €"
+            )
+        except Exception:
+            pass
+    except Exception as e:
+        st.sidebar.info(f"Consentement API indisponible : {e}")
+
+
 def main() -> None:
     import streamlit as st
 
@@ -64,6 +120,7 @@ def main() -> None:
 
     registre = _charger_registre()
     onglet = st.sidebar.radio("Vue", ["Audit Site", "Balayages", "Suivi longitudinal", "Registre skills", "Supervision"])
+    _section_consentement_api(st)
 
     if onglet == "Registre skills":
         st.header(f"Registre v{registre['version']} — {len(registre['skills'])} skills")
