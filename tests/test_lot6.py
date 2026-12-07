@@ -25,7 +25,8 @@ def test_lecture_fichiers_avec_grant(tmp_path, monkeypatch):
     (tmp_path / "a.txt").write_text("x")
     (tmp_path / "b.txt").write_text("y")
     out = lire_fichiers(str(tmp_path), permissions=[PERMISSIONS_REQUISES["fichiers"]])
-    assert len(out) == 2
+    assert sorted(f for f in out if f.endswith(".txt")) == sorted(
+        [str(tmp_path / "a.txt"), str(tmp_path / "b.txt")])
 
 
 def test_calendrier_lecture_seule(tmp_path, monkeypatch):
