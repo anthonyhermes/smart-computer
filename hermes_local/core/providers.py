@@ -4,6 +4,12 @@ import requests
 from typing import Optional, Dict, Any, List
 
 from hermes_local.core.ia_config import IAConfig
+from hermes_local.core.consentement import (
+    cout_depuis_usage,
+    demander_consentement,
+    estimer_cout,
+    journaliser_appel_api,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -317,7 +323,19 @@ class MistralAPIClient:
         if not self.api_key:
             logger.error("Clé API Mistral non configurée")
             return None
-        
+
+        # Lot 8c (finition C2) : consentement éclairé AVANT tout appel payant.
+        # Refus par défaut ; opt-in non interactif via HERMES_API_CONSENTEMENT_DONNE=1.
+        # Chaque décision est journalisée (action, cout, autorise, ts, profil).
+        estimation = estimer_cout(messages, model, max_tokens)
+        if not demander_consentement(
+                "chat_api_mistral",
+                estimation,
+                f"modèle={model}, max_tokens={max_tokens}, "
+                f"entrée estimée {estimation['tokens_entree']} tokens"):
+            logger.warning("Appel API Mistral REFUSÉ (pas de consentement) : aucune donnée envoyée.")
+            return None
+
         logger.warning(
             "ENVOI DE DONNEES VERS L'API EXTERNE (api.mistral.ai). "
             "Desactivez le fallback avec HERMES_ALLOW_API_FALLBACK=0 (valeur par defaut : desactive)."
@@ -345,6 +363,22 @@ class MistralAPIClient:
             
             if response.status_code == 200:
                 data = response.json()
+                # Lot 8c : journalisation du coût réel (champ `usage` de la réponse
+                # s'il est présent, sinon coût estimé) dans Config.API_CALLS_LOG,
+                # le fichier du compteur journalier api_externe_jour. Jamais de
+                # contenu : hash SHA-256 du prompt + taille uniquement.
+                usage = data.get("usage") or {}
+                cout = cout_depuis_usage(usage, model)
+                if cout is None:
+                    cout = estimation["cout_eur"]
+                journaliser_appel_api(
+                    "chat",
+                    model,
+                    json.dumps(messages, ensure_ascii=False, sort_keys=True),
+                    cout_eur=cout,
+                    tokens_entree=usage.get("prompt_tokens"),
+                    tokens_sortie=usage.get("completion_tokens"),
+                )
                 return data.get('choices', [{}])[0].get('message', {}).get('content', '').strip()
             else:
                 logger.error(f"API Mistral error {response.status_code}: {response.text}")
