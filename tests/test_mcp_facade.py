@@ -25,7 +25,7 @@ def test_lister_par_intention_borne_a_5():
 def test_lister_par_domaine_exploitation():
     r = lister_skills_candidats(domaine="exploitation")
     ids = [s["id"] for s in r["skills"]]
-    assert "eaux_calage" in ids
+    assert "eaux_nitrification" in ids
     assert all(s["domaine"] == "exploitation" for s in r["skills"])
 
 
