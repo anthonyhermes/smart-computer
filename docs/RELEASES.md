@@ -25,6 +25,18 @@ manuellement (<https://ollama.com/download/mac>).
 
 ## v0.6.1-installer
 
+- **Nouveautés depuis v0.6.0** (PR #107–#112) :
+  - rerank **cross-encoder local** (`kb search --rerank cross`, repli lexical tracé) et
+    **gestion du contexte conversationnel** (`contexte` : budget, compaction, archivage) — #107 ;
+  - **façade MCP à 8 outils** exposés à Hermes (skills Patron A + KB, mémoire, recherche
+    globale, contexte) et **synchro mémoire Hermes ↔ local** (`memoire sync`) — #108 ;
+  - **daemon local autonome** (`daemon start|stop|status`, jobs dus du scheduler,
+    verrou pidfile, état persisté, reprise après crash) — #109 ;
+  - **domaine photos** : scan EXIF/pHash, doublons, plan `<ANNEE>/<Lieu>` (dry-run,
+    aucune suppression), `photos verifier` (cohérence rapport ↔ fichiers réels),
+    **reconnaissance faciale 100 % locale** (`photos visages`, extra `visages`, MIT) — #110/#112 ;
+  - **rescan photos planifié** par le daemon (`photos planifier-rescan`, action
+    récurrente `rescan_photos`) — #111.
 - **Contention totale dans le dossier local smart-computer** : plus aucun
   fichier n'est créé hors du dossier `<smart-computer>`. Tout y vit désormais :
   - agent Hermes (config, `.env`, skills, sessions) → `<smart-computer>/.hermes`
