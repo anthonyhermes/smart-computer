@@ -736,10 +736,32 @@ step_models() {
 step_venv() {
     step "Environnement virtuel projet (Python 3.12, isolé de l'interpréteur Hermes)"
     if [ "$SKIP_VENV" -eq 1 ]; then say "Création du venv ignorée (--skip-venv)."; return 0; fi
-    run uv venv "$VENV_DIR" --python 3.12 || { err "Échec de la création du venv $VENV_DIR"; FAILED=1; return 1; }
-    ui_sub venv 1 2
-    run env VIRTUAL_ENV="$VENV_DIR" uv pip install -r "$REPO_DIR/requirements.txt" || { err "Échec de l'installation des dépendances"; FAILED=1; }
-    ui_sub venv 2 2
+    if [ "$IS_WINDOWS" -eq 1 ]; then VENV_PY="$VENV_DIR/Scripts/python.exe"; else VENV_PY="$VENV_DIR/bin/python"; fi
+    REPO_FOR_PY="$REPO_DIR"
+    if [ "$IS_WINDOWS" -eq 1 ] && command -v cygpath >/dev/null 2>&1; then REPO_FOR_PY=$(cygpath -w "$REPO_DIR"); fi
+    if [ "$DRY_RUN" -eq 0 ] && [ -x "$VENV_PY" ] && "$VENV_PY" -c "import sys; sys.path.insert(0, r'$REPO_FOR_PY'); import hermes_local.core.config" 2>/dev/null; then
+        ok "venv déjà présent et fonctionnel — conservé (réinstallation sans perte de dépendances)"
+        # Windows : les scripts (verify.sh...) appellent `python3` ; un venv Windows
+        # ne fournit que python.exe -> fournir aussi python3.exe
+        if [ "$IS_WINDOWS" -eq 1 ] && [ ! -e "$VENV_DIR/Scripts/python3.exe" ]; then
+            cp "$VENV_DIR/Scripts/python.exe" "$VENV_DIR/Scripts/python3.exe" \
+                && ok "python3.exe ajouté dans le venv (alias de python.exe)" \
+                || warn "impossible de créer python3.exe dans le venv"
+        fi
+    else
+        run uv venv "$VENV_DIR" --python 3.12 || { err "Échec de la création du venv $VENV_DIR"; FAILED=1; return 1; }
+        ui_sub venv 1 2
+        # Windows : argostranslate 1.9.2 épingle sentencepiece==0.1.99, qui n'a pas de
+        # wheel cp312 win_amd64 (build from source échoue sans compilateur) -> override 0.2.3
+        OVR_ARGS=""
+        if [ "$IS_WINDOWS" -eq 1 ]; then
+            OVR_FILE="$VENV_DIR/.sentencepiece-override.txt"
+            printf 'sentencepiece==0.2.3\n' > "$OVR_FILE"
+            OVR_ARGS="--override $OVR_FILE"
+        fi
+        run env VIRTUAL_ENV="$VENV_DIR" uv pip install -r "$REPO_DIR/requirements.txt" $OVR_ARGS || { err "Échec de l'installation des dépendances"; FAILED=1; }
+        ui_sub venv 2 2
+    fi
     if [ "$DRY_RUN" -eq 0 ]; then
         if [ "$IS_WINDOWS" -eq 1 ]; then VENV_PY="$VENV_DIR/Scripts/python.exe"; else VENV_PY="$VENV_DIR/bin/python"; fi
         REPO_FOR_PY="$REPO_DIR"
