@@ -23,6 +23,17 @@ Ollama + modèles adaptés à la machine, clés API). Connexion Internet requise
 au moment de l'installation. Sur macOS sans Homebrew, Ollama s'installe
 manuellement (<https://ollama.com/download/mac>).
 
+## v0.6.4-installer
+
+- **Réinstallation vraiment sans perte** (PR #122, trouvé en testant la v0.6.3 sur
+  Windows) : `setup_hermes.sh` ne recrée plus un `.venv` déjà fonctionnel
+  (il était vidé à chaque réinstallation, puis l'installation des dépendances
+  échouait sur `sentencepiece==0.1.99`, sans wheel cp312 win_amd64) :
+  - venv existant + importable -> **conservé tel quel**
+  - création du venv sous Windows : `--override sentencepiece==0.2.3` (wheel OK)
+  - `python3.exe` ajouté dans le venv Windows (alias de `python.exe`, attendu par
+    `scripts/verify.sh`)
+
 ## v0.6.3-installer
 
 - **Réinstallation sans perte de données** : le lanceur `setup_hermes.exe` écrase
