@@ -65,6 +65,26 @@ def cmd_memoire_consolider(args) -> int:
     return 0
 
 
+def cmd_memoire_sync(args) -> int:
+    """Synchronisation mémoire Hermes (NOUS) <-> mémoire locale (export/import JSON)."""
+    mm = _get_memoire(args)
+    res = {}
+    if getattr(args, "import_hermes", None):
+        res["import"] = mm.importer_depuis_hermes(args.import_hermes, espace=args.espace,
+                                                   indexer=not args.no_index)
+    if getattr(args, "export_local", None):
+        res["export"] = mm.exporter_pour_hermes(args.export_local)
+    if not res:
+        print("Préciser --import-hermes FICHIER et/ou --export-local FICHIER", file=sys.stderr)
+        return 1
+    if args.json:
+        _print_json(res)
+    else:
+        for k, v in res.items():
+            print(f"{k} : {v}")
+    return 0
+
+
 def _get_scheduler(args):
     from hermes_local.espaces.scheduler import Scheduler
     return Scheduler(jobs_file=getattr(args, "db", None))
@@ -158,6 +178,14 @@ def register(sub) -> None:
     m_co.add_argument("--json", action="store_true")
     m_co.add_argument("--db")
     m_co.set_defaults(func=cmd_memoire_consolider)
+    m_sync = m_sub.add_parser("sync", help="Synchroniser la mémoire avec Hermes (NOUS) : export/import JSON avec anti-doublon")
+    m_sync.add_argument("--import-hermes", metavar="FICHIER", help="Importer un export mémoire de Hermes")
+    m_sync.add_argument("--export-local", metavar="FICHIER", help="Exporter la mémoire locale pour Hermes")
+    m_sync.add_argument("--espace", default="pro", choices=["pro", "prive"])
+    m_sync.add_argument("--no-index", action="store_true", help="Ne pas indexer les imports dans la KB")
+    m_sync.add_argument("--json", action="store_true")
+    m_sync.add_argument("--db")
+    m_sync.set_defaults(func=cmd_memoire_sync)
 
     p = sub.add_parser("scheduler", help="Planificateur local (rappels, récurrences, échéances)")
     sc_sub = p.add_subparsers(dest="scheduler_cmd", required=True)

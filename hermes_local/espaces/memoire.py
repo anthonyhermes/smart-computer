@@ -289,3 +289,62 @@ class MemoireManager:
             },
             "db_path": str(self.db_path)
         }
+
+    def exporter_pour_hermes(self, path) -> Dict[str, Any]:
+        """Exporte la mémoire locale vers un fichier JSON consommable par Hermes (NOUS).
+
+        Format simple et ouvert : {"source": "hermes-local", "exporte_le": ts,
+        "memoires": [{id, texte, categorie, importance, tags, created_at, espace}]}.
+        Aucun contenu chiffré : la mémoire locale reste en clair dans BASE_DIR (déjà
+        protégé par les permissions), l'export hérite des mêmes droits.
+        """
+        path = Path(path)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        payload = {
+            "source": "hermes-local",
+            "exporte_le": datetime.now().isoformat(timespec="seconds"),
+            "memoires": [m.to_dict() for m in self.entries],
+        }
+        path.write_text(json.dumps(payload, indent=2, ensure_ascii=False), encoding="utf-8")
+        return {"exportes": len(self.entries), "fichier": str(path)}
+
+    def importer_depuis_hermes(self, path, espace: str = "pro", indexer: bool = True,
+                               seuil: float = 0.9) -> Dict[str, Any]:
+        """Importe un export mémoire de Hermes (NOUS) dans la mémoire locale.
+
+        Accepte une liste de chaînes ou de dictionnaires (clés acceptées :
+        texte/text/content/message + categorie/categorie, importance, tags).
+        Anti-doublon par racines (mêmes stems qu'à la consolidation) : une entrée
+        déjà connue n'est pas réimportée. Chaque entrée importée est tracée avec
+        sa source d'origine dans les tags ("depuis:hermes")."""
+        path = Path(path)
+        data = json.loads(path.read_text(encoding="utf-8"))
+        brut = data.get("memoires", data) if isinstance(data, dict) else data
+        if not isinstance(brut, list):
+            raise ValueError("format d'export Hermes inattendu (liste attendue)")
+        existants = {frozenset(_stems(m.texte)) for m in self.entries if _stems(m.texte)}
+        importes = doublons = 0
+        for item in brut:
+            if isinstance(item, str):
+                texte, categorie, importance, tags = item, "fait", 3, []
+            else:
+                texte = str(item.get("texte") or item.get("text") or item.get("content")
+                            or item.get("message") or "").strip()
+                categorie = item.get("categorie") or item.get("category") or "fait"
+                importance = int(item.get("importance", 3) or 3)
+                tags = item.get("tags") or []
+                if isinstance(tags, str):
+                    tags = [t.strip() for t in tags.split(",") if t.strip()]
+            if not texte:
+                continue
+            cle = frozenset(_stems(texte))
+            if cle and cle in existants:
+                doublons += 1
+                continue
+            if cle:
+                existants.add(cle)
+            self.remember(texte, categorie=categorie, importance=importance,
+                          tags=list(tags) + ["depuis:hermes"], indexer=indexer, espace=espace)
+            importes += 1
+        return {"importes": importes, "doublons_ignores": doublons,
+                "total_apres": len(self.entries)}
