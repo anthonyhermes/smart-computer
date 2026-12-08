@@ -92,7 +92,7 @@ from hermes_local.cli_web import (  # lot8a : handlers importés depuis leur mod
 )
 from hermes_local.cli_memoire import (  # lot8a : handlers importés depuis leur module
     _get_memoire, cmd_memoire_add, cmd_memoire_recall, cmd_memoire_list, cmd_memoire_forget,
-    cmd_memoire_stats, _get_scheduler, cmd_scheduler_add_rappel, cmd_scheduler_add_recurrent,
+    cmd_memoire_stats, cmd_memoire_consolider, _get_scheduler, cmd_scheduler_add_rappel, cmd_scheduler_add_recurrent,
     cmd_scheduler_add_echeances, cmd_scheduler_list, cmd_scheduler_rm, cmd_scheduler_run,
     cmd_scheduler_notifs,
 )
