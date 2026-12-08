@@ -7,12 +7,13 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 
 
-def _run_cli(*args, tmp_path):
+def _run_cli(*args, tmp_path, env_extra=None):
     env = dict(os.environ)
     env["CACHE_DIR"] = str(tmp_path / "cache")
     env["BASE_DIR"] = str(tmp_path / "base")
     env.pop("HERMES_MASTER_KEY", None)
     env.pop("MISTRAL_API_KEY", None)
+    env.update(env_extra or {})
     return subprocess.run(
         [sys.executable, str(ROOT / "cli.py"), *args],
         capture_output=True, text=True, cwd=ROOT, env=env, timeout=120
@@ -140,5 +141,7 @@ def test_cli_ressources_modele_draft_json(tmp_path):
 def test_cli_ressources_bench_si_perime_sans_cache(tmp_path):
     # pas de cache de bench sous le BASE_DIR temporaire -> le bench se lance,
     # Ollama étant absent en test -> erreur propre (exit 1, message clair)
-    r = _run_cli("ressources", "bench", "--si-perime", tmp_path=tmp_path)
+    # test hermétique : Ollama rendu indisponible (port fermé) même si un serveur tourne localement
+    r = _run_cli("ressources", "bench", "--si-perime", tmp_path=tmp_path,
+                 env_extra={"OLLAMA_HOST": "http://127.0.0.1:9"})
     assert r.returncode == 1 and "Ollama" in r.stderr

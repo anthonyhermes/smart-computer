@@ -73,7 +73,7 @@ check "requests" "python3 -c 'import requests'"
 check "argostranslate" "python3 -c 'import argostranslate'"
 check "pymupdf" "python3 -c 'import pymupdf'"
 check "python-docx" "python3 -c 'import docx'"
-check "python-pptx" "python3 -c 'import python_pptx'"
+check "python-pptx" "python3 -c 'import pptx'"
 check "beautifulsoup4" "python3 -c 'import bs4'"
 check "chromadb (optionnel, fallback SQLite sinon)" "python3 -c 'import chromadb' || true"
 check "rapidocr (OCR par défaut, pack latin téléchargé au 1er usage)" "python3 -c 'import rapidocr_onnxruntime' || true"
@@ -91,10 +91,10 @@ check "Ollama serveur" "curl -s http://127.0.0.1:11434/api/tags | grep -q models
 if command -v ollama &> /dev/null; then
     echo ""
     echo "Modèles Ollama requis (hermes_local/core/config.py) :"
-    REQUIRED_MODELS=$(python3 -c "from config import Config; print('\n'.join(Config.OLLAMA_MODELS_REQUIRED))" 2>/dev/null || echo "qwen3.5:2b\nbge-m3\nglm-ocr")
-    echo "$REQUIRED_MODELS" | while read -r model; do
+    REQUIRED_MODELS=$(python3 -c "from hermes_local.core.config import Config; print('\n'.join(Config.OLLAMA_MODELS_REQUIRED))" 2>/dev/null || echo "qwen3.5:2b\nbge-m3\nglm-ocr")
+    echo "$REQUIRED_MODELS" | tr -d '\r' | while read -r model; do
         if [ -z "$model" ]; then continue; fi
-        if curl -s http://127.0.0.1:11434/api/tags 2>/dev/null | grep -q "\"name\": \"$model\""; then
+        if curl -s http://127.0.0.1:11434/api/tags 2>/dev/null | grep -qE "\"name\": ?\"$model(:latest)?\""; then
             echo -e "  ${GREEN}✓${NC} $model"
         else
             echo -e "  ${RED}✗${NC} $model manquant (ollama pull $model)"
@@ -123,12 +123,12 @@ echo "-------------------------------------------"
 
 # Vérifier que le code peut être importé
 check "package" "python3 -c 'import sys; sys.path.insert(0, \".\"); from hermes_local.core.ia_local import ia_manager'"
-check "hermes_integration" "python3 -c 'import sys; sys.path.insert(0, \".\"); from hermes_integration import bridge'"
-check "config" "python3 -c 'import sys; sys.path.insert(0, \".\"); from config import Config'"
-check "knowledge_base" "python3 -c 'import sys; sys.path.insert(0, \".\"); from knowledge_base import KnowledgeBase, chunk_text'"
-check "taches" "python3 -c 'import sys; sys.path.insert(0, \".\"); from taches import TaskManager'"
-check "crypto" "python3 -c 'import sys; sys.path.insert(0, \".\"); from crypto import LocalCrypto'"
-check "office_addin" "python3 -c 'import sys; sys.path.insert(0, \".\"); from office_addin import build_manifest, assist, safe_addin_path'"
+check "hermes_integration" "python3 -c 'import sys; sys.path.insert(0, \".\"); from hermes_local.core.hermes_integration import bridge'"
+check "config" "python3 -c 'import sys; sys.path.insert(0, \".\"); from hermes_local.core.config import Config'"
+check "knowledge_base" "python3 -c 'import sys; sys.path.insert(0, \".\"); from hermes_local.knowledge.knowledge_base import KnowledgeBase, chunk_text'"
+check "taches" "python3 -c 'import sys; sys.path.insert(0, \".\"); from hermes_local.espaces.taches import TaskManager'"
+check "crypto" "python3 -c 'import sys; sys.path.insert(0, \".\"); from hermes_local.securite.crypto import LocalCrypto'"
+check "office_addin" "python3 -c 'import sys; sys.path.insert(0, \".\"); from hermes_local.interfaces.office_addin import build_manifest, assist, safe_addin_path'"
 check "cli" "python3 cli.py status > /dev/null"
 
 echo ""
