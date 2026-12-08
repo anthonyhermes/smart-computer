@@ -23,6 +23,15 @@ Ollama + modèles adaptés à la machine, clés API). Connexion Internet requise
 au moment de l'installation. Sur macOS sans Homebrew, Ollama s'installe
 manuellement (<https://ollama.com/download/mac>).
 
+## v0.6.2-installer
+
+- **Sécurité** (PR #113) : garde-fou **anti path-traversal (C183)** —
+  `hermes_local/core/safe_path.py` (`assert_within`/`safe_join`) et vérification
+  `assert_within(Config.BASE_DIR, …)` sur toutes les destinations de tri construites
+  depuis des noms/catégories issus de documents (tri, sas d'attente, secours,
+  validation, reclassement, `chemin_cible`). 7 tests dédiés.
+- Docs : architecture d'ensemble (imbrication des dépôts, PR #115).
+
 ## v0.6.1-installer
 
 - **Nouveautés depuis v0.6.0** (PR #107–#112) :
