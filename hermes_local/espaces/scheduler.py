@@ -36,7 +36,7 @@ logger = logging.getLogger(__name__)
 DEFAULT_FILE = Config.SCHEDULER_FILE
 DEFAULT_NOTIFICATIONS = Config.NOTIFICATIONS_FILE
 
-ACTIONS_RECURRENTES = {"rapport_journalier", "ingest_dossier", "backup", "veille", "surveillance_ressources", "consolidation_memoire"}
+ACTIONS_RECURRENTES = {"rapport_journalier", "ingest_dossier", "backup", "veille", "surveillance_ressources", "consolidation_memoire", "rescan_photos"}
 FREQUENCES_RECURRENTES = {"horaire", "quotidien", "hebdomadaire"}
 TYPES_JOB = {"rappel", "recurrent", "echeances"}
 
@@ -174,6 +174,18 @@ class Scheduler:
     def _exec_recurrent(self, job: Dict[str, Any], now: datetime) -> Optional[Dict[str, Any]]:
         action = job["action"]
         params = job.get("params", {})
+        if action == "rescan_photos":
+            from hermes_local.espaces.photos import rescan_photos
+            try:
+                res = rescan_photos(params)
+                msg = (f"{res['traites']} nouveau(x) fichier(s) scanné(s) "
+                       f"({res['scannes']} en cache), {res['groupes']} groupe(s) de doublons")
+                if res.get("plan"):
+                    msg += f" — plan régénéré : {res['plan']}"
+            except Exception as e:
+                logger.error("rescan_photos : %s", e)
+                return self._notifier("Rescan photos", f"ERREUR : {e}")
+            return self._notifier("Rescan photos", msg)
         if action == "rapport_journalier":
             try:
                 from examples.prive.organisateur_notes import NotesOrganizer

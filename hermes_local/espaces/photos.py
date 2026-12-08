@@ -621,6 +621,40 @@ def appliquer(plan_csv, mode: str = 'copier', workers: int = 8) -> Dict[str, Any
     return {'ok': state['ok'], 'err': state['err'], 'mode': mode, 'total': len(plan)}
 
 
+def rescan_photos(params: Dict[str, Any]) -> Dict[str, Any]:
+    """Action récurrente (daemon/scheduler) : rescan incrémental des sources photos,
+    rapport de doublons, et plan régénéré si params['dst'] est fourni.
+
+    params : sources (liste de dossiers), cache, out (rapports), dst (plan, optionnel),
+             lieux, hamming, workers, exclude. Jamais d'apply automatique : le plan
+             reste un dry-run à valider manuellement."""
+    from hermes_local.core.config import Config
+    sources = params.get("sources") or []
+    cache_path = params.get("cache") or str(Config.PHOTOS_CACHE_FILE)
+    out = params.get("out") or str(Config.PHOTOS_RAPPORTS_DIR)
+    scan = scanner(sources, cache_path, workers=int(params.get("workers", 8)),
+                   exclude=params.get("exclude"))
+    cache = json.loads(Path(cache_path).read_text(encoding='utf-8'))
+    records = list(cache.values())
+    groups, _p2g = build_groups(records, int(params.get("hamming", HAMMING_DEFAUT)))
+    ecrire_doublons(groups, out)
+    plan_path = None
+    if params.get("dst"):
+        lieux = {}
+        lieux_file = params.get("lieux") or str(Config.PHOTOS_LIEUX_FILE)
+        if Path(lieux_file).exists():
+            lieux = json.loads(Path(lieux_file).read_text(encoding='utf-8'))
+        rows = planifier(records, params["dst"], lieux,
+                         hamming=int(params.get("hamming", HAMMING_DEFAUT)),
+                         dst_par_src=bool(params.get("dst_par_src", False)),
+                         skip_src=params.get("skip_src"))
+        plan_path = str(ecrire_plan(rows, out))
+    return {"scannes": scan["total"], "traites": scan["traites"],
+            "groupes": len(groups),
+            "membres_doublons": sum(len(g) for g in groups),
+            "rapports": out, "plan": plan_path}
+
+
 def stats_cache(cache: Dict[str, Any]) -> Dict[str, Any]:
     records = list(cache.values())
     annees = Counter((r.get('date') or '????')[:4] for r in records)

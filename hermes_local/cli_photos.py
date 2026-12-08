@@ -127,6 +127,30 @@ def cmd_photos_visages_cluster(args) -> int:
     return 0
 
 
+def cmd_photos_planifier_rescan(args) -> int:
+    """Enregistre un job récurrent 'rescan_photos' (exécuté par le daemon local)."""
+    from hermes_local.espaces.scheduler import Scheduler
+    params = {
+        "sources": args.src or [],
+        "cache": args.cache,
+        "out": args.out,
+        "workers": args.workers,
+        "hamming": args.hamming,
+    }
+    if args.dst:
+        params["dst"] = args.dst
+        params["lieux"] = args.lieux
+        if args.dst_par_src:
+            params["dst_par_src"] = True
+        if args.skip_src:
+            params["skip_src"] = args.skip_src
+    job = Scheduler().add_recurrent(args.frequence, "rescan_photos", params)
+    print(f"✓ Job récurrent [{job['id']}] {job['frequence']} → rescan_photos "
+          f"({len(params['sources'])} source(s), cache {args.cache}) — exécuté par le daemon "
+          f"(`daemon start`) ; plan dry-run si --dst fourni, jamais d'apply auto")
+    return 0
+
+
 def register(sub) -> None:
     """Enregistre les sous-commandes photos sur le parser principal."""
     p = sub.add_parser("photos", help="Tri de photos local (scan, doublons, plan année/lieu, apply, visages)")
@@ -186,3 +210,17 @@ def register(sub) -> None:
     p_clu.add_argument("--out", default="clusters_visages.json")
     p_clu.add_argument("--json", action="store_true")
     p_clu.set_defaults(func=cmd_photos_visages_cluster)
+
+    p_rescan = ph_sub.add_parser("planifier-rescan",
+                                 help="Job récurrent rescan incrémental (daemon) : scan + doublons (+ plan dry-run)")
+    p_rescan.add_argument("--frequence", choices=["horaire", "quotidien", "hebdomadaire"], default="quotidien")
+    p_rescan.add_argument("--src", action="append", default=[], help="dossier source (répétable)")
+    p_rescan.add_argument("--cache", default="photos_cache.json")
+    p_rescan.add_argument("--out", default="rapports_photos")
+    p_rescan.add_argument("--dst", help="générer aussi le plan (dry-run) vers ce dossier")
+    p_rescan.add_argument("--lieux", default="lieux.json")
+    p_rescan.add_argument("--dst-par-src", action="store_true")
+    p_rescan.add_argument("--skip-src")
+    p_rescan.add_argument("--hamming", type=int, default=10)
+    p_rescan.add_argument("--workers", type=int, default=8)
+    p_rescan.set_defaults(func=cmd_photos_planifier_rescan)

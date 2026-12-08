@@ -153,6 +153,37 @@ def test_ecrire_clusters_avec_noms(tmp_path):
 
 # ---------------------------------------------------------------- CLI
 
+def test_rescan_photos_action_daemon(tmp_path):
+    # deux "photos" au même contenu -> 1 groupe de doublons par MD5 (sans Pillow)
+    src = tmp_path / "src"
+    src.mkdir()
+    (src / "a.jpg").write_bytes(b"contenu-photo" * 100)
+    (src / "b.jpg").write_bytes(b"contenu-photo" * 100)
+    params = {"sources": [str(src)], "cache": str(tmp_path / "cache.json"),
+              "out": str(tmp_path / "rap"), "dst": str(tmp_path / "dst")}
+    res = photos.rescan_photos(params)
+    assert res["scannes"] == 2 and res["traites"] == 2
+    assert res["groupes"] == 1 and res["membres_doublons"] == 2
+    assert res["plan"] and (tmp_path / "rap" / "plan.csv").exists()
+    assert (tmp_path / "rap" / "doublons.csv").exists()
+
+
+def test_scheduler_rescan_photos_via_run_due(tmp_path):
+    from hermes_local.espaces.scheduler import Scheduler, ACTIONS_RECURRENTES
+    assert "rescan_photos" in ACTIONS_RECURRENTES
+    src = tmp_path / "src"
+    src.mkdir()
+    (src / "a.jpg").write_bytes(b"x" * 500)
+    sc = Scheduler(jobs_file=tmp_path / "jobs.json",
+                   notifications_file=tmp_path / "notifs.jsonl")
+    sc.add_recurrent("quotidien", "rescan_photos",
+                     {"sources": [str(src)], "cache": str(tmp_path / "c.json"),
+                      "out": str(tmp_path / "rap")})
+    notifs = sc.run_due()
+    assert notifs and "Rescan photos" in notifs[0]["titre"]
+    assert "scanné" in notifs[0]["message"]
+
+
 def test_cli_photos_handlers(tmp_path):
     cache = {"a.jpg": _rec("a.jpg", md5="m1"), "b.jpg": _rec("b.jpg", md5="m2")}
     cache_file = tmp_path / "cache.json"
