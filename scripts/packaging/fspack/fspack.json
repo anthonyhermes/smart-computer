@@ -1,0 +1,45 @@
+{
+  "$schema": "hermes-local packaging spec v1 (fspack)",
+  "product": {
+    "name": "hermes-local",
+    "display_name": "Hermes Local",
+    "version_from": "pyproject.toml#project.version",
+    "license": "MIT",
+    "publisher": "anthonyhermes",
+    "description": "Assistant local 100 % offline — atelier traitement des eaux inclus (skills déterministes, fiche_calcul traçable)"
+  },
+  "payload": {
+    "wheel": "dist/*.whl",
+    "scripts": ["scripts/install.sh", "scripts/setup_hermes.sh", "scripts/update.sh", "scripts/verify.sh"],
+    "docs": ["README.md", "docs/distribution.md", "SECURITY.md"],
+    "entrypoint": {
+      "unix": "scripts/install.sh",
+      "windows": "scripts/windows/setup_hermes.ps1"
+    }
+  },
+  "targets": [
+    {
+      "os": "linux",
+      "format": "deb",
+      "arch": ["amd64", "arm64"],
+      "depends": ["python3 (>= 3.12)"],
+      "install_dir": "/opt/hermes-local",
+      "post_install": "scripts/install.sh"
+    },
+    {
+      "os": "windows",
+      "format": "nsis-exe",
+      "arch": ["x64"],
+      "install_dir": "%LOCALAPPDATA%\\hermes-local",
+      "post_install": "scripts\\windows\\setup_hermes.ps1",
+      "note": "NSIS requis ; l'exécutable ps2exe existant (scripts/windows/build_exe.ps1 -> setup_hermes.exe) reste une alternative autonome sans droit admin"
+    }
+  ],
+  "output_dir": "dist-installers",
+  "manifest": "SHA256SUMS",
+  "rules": [
+    "aucun secret ni clé embarqué",
+    ".hermes_local/ jamais embarqué",
+    "vérification d'intégrité SHA256SUMS jointe à chaque release (scripts/verify_release.sh)"
+  ]
+}

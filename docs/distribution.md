@@ -1,4 +1,4 @@
-# Distribution — domaine futur `distribution` (Phase 4)
+# Distribution — domaine `distribution` (livré, Phase 4)
 
 Objectif : passer de « dépôt à cloner » à « package installable », 100 % local.
 
@@ -24,7 +24,9 @@ présence dans chaque wheel de `skills_registry.json` et du schéma
   `build-installer-exe.yml`, testé en CI avec smoke autonome).
 - Unix : `scripts/install.sh` + `scripts/setup_hermes.sh` (template
   `scripts/unix/setup_hermes_unix_template.sh`).
-- fspack (NSIS/.deb) : **reste à faire** — le script `build_wheels.sh` produit les
+- fspack (NSIS/.deb) : spec déclarative livrée (`scripts/packaging/fspack/fspack.json`) +
+  `scripts/packaging/build_installers.sh` (dry-run par défaut, `--apply` avec fspack/makensis/dpkg-deb) +
+  `check_installers.py` (validation spec + artifacts + SHA256SUMS). Le script `build_wheels.sh` produit les
   wheels, l'empaquetage en installateur natif suivra sur une release.
 
 ## 3. Extras d'installation
