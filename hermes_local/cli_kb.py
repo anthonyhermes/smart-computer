@@ -36,16 +36,24 @@ def cmd_kb_add(args) -> int:
 
 def cmd_kb_search(args) -> int:
     kb = _get_kb(args)
-    if getattr(args, "expand", False):
-        from hermes_local.knowledge.recherche import expansion_requete, rerank_local
-        requetes = [args.requete] + expansion_requete(args.requete)
+    mode_rerank = getattr(args, "rerank", None)
+    if getattr(args, "expand", False) or mode_rerank == "cross":
+        from hermes_local.knowledge.recherche import (
+            expansion_requete, rerank_cross_encoder, rerank_local,
+        )
+        requetes = [args.requete]
+        if getattr(args, "expand", False):
+            requetes += expansion_requete(args.requete)
         pool = []
         for q in requetes:
-            for r in kb.search(q, top_k=args.top_k):
+            for r in kb.search(q, top_k=max(args.top_k * 3, args.top_k)):
                 r.setdefault("text", "")
                 pool.append({"score": r.get("score", 0.0), "text": r.get("text", ""),
                              "source": r.get("source", ""), "chunk_index": r.get("chunk_index", 0)})
-        results = rerank_local(args.requete, pool, top_k=args.top_k)
+        if mode_rerank == "cross":
+            results = rerank_cross_encoder(args.requete, pool, top_k=args.top_k)
+        else:
+            results = rerank_local(args.requete, pool, top_k=args.top_k)
     else:
         results = kb.search(args.requete, top_k=args.top_k)
     if args.json:

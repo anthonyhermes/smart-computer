@@ -22,7 +22,8 @@ class IAConfig:
     MODELES = {
         "generation": "qwen3.5:2b",
         "embedding": "bge-m3",
-        "vision": "glm-ocr"
+        "vision": "glm-ocr",
+        "rerank": "bge-reranker-v2-m3"
     }
     
     # API externe (Mistral)
@@ -59,6 +60,8 @@ class IAConfig:
             cls.API_MISTRAL_KEY = os.environ["MISTRAL_API_KEY"]
         if os.environ.get("OLLAMA_HOST"):
             cls.OLLAMA_HOST = os.environ["OLLAMA_HOST"]
+        if os.environ.get("HERMES_RERANK_MODEL"):
+            cls.MODELES["rerank"] = os.environ["HERMES_RERANK_MODEL"]
         if os.environ.get("CACHE_DIR"):
             cls.CACHE_DIR = Path(os.environ["CACHE_DIR"])
             cls.CACHE_DB = cls.CACHE_DIR / "ia_cache.db"

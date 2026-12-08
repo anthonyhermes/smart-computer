@@ -104,6 +104,13 @@ class Config:
     MEMOIRE_FILE = MEMOIRE_DIR / "memoire.json"
     SESSIONS_DIR = BASE_DIR / "sessions"
 
+    # Contexte conversationnel de travail (budget + compaction, inspiré de Letta) :
+    # messages actifs (travail) en JSON, archives tracées en JSONL, optionnel RAG.
+    CONTEXTE_DIR = BASE_DIR / "contexte"
+    CONTEXTE_FILE = CONTEXTE_DIR / "travail.json"
+    CONTEXTE_ARCHIVE_FILE = CONTEXTE_DIR / "archives.jsonl"
+    CONTEXTE_BUDGET_CAR = int(os.environ.get("HERMES_CONTEXTE_BUDGET", "8000"))
+
     # Planificateur local (rappels, tâches récurrentes)
     SCHEDULER_DIR = BASE_DIR / "scheduler"
     SCHEDULER_FILE = SCHEDULER_DIR / "jobs.json"
@@ -225,7 +232,8 @@ class Config:
     OLLAMA_MODELS_REQUIRED = [
         "qwen3.5:2b",
         "bge-m3",
-        "glm-ocr"
+        "glm-ocr",
+        "bge-reranker-v2-m3"
     ]
     
     # ========================================================================
