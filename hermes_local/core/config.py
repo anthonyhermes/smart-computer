@@ -122,6 +122,13 @@ class Config:
     # Registre de skills
     SKILLS_DIR = BASE_DIR / "skills"
 
+    # Domaine photos (tri local : scan/doublons/plan + visages)
+    PHOTOS_DIR = BASE_DIR / "photos"
+    PHOTOS_CACHE_FILE = PHOTOS_DIR / "cache.json"
+    PHOTOS_RAPPORTS_DIR = PHOTOS_DIR / "rapports"
+    PHOTOS_LIEUX_FILE = PHOTOS_DIR / "lieux.json"
+    PHOTOS_VISAGES_FILE = PHOTOS_DIR / "visages.json"
+
     # Agenda, projets, contacts (pro) — chemins exprimés via BASE_DIR car
     # PRO_DIR / PRIVE_DIR sont définis plus bas dans cette classe
     AGENDA_DIR = BASE_DIR / "agenda"

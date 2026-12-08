@@ -173,7 +173,7 @@ def test_compat_handlers_lot9_importes_depuis_leurs_modules():
             assert getattr(cli, n) is getattr(mod, n), f"cli.{n} != {mod_name}.{n}"
 
 
-# Arbre complet des commandes (272 chemins) figé avant le découpage lot8a, étendu lot9 + contexte + memoire sync + daemon + photos.
+# Arbre complet des commandes (273 chemins) figé avant le découpage lot8a, étendu lot9 + contexte + memoire sync + daemon + photos + planifier-rescan.
 COMMANDES_ATTENDUES = [
     "addin",
     "addin manifest",
@@ -348,6 +348,7 @@ COMMANDES_ATTENDUES = [
     "photos apply",
     "photos doublons",
     "photos plan",
+    "photos planifier-rescan",
     "photos scan",
     "photos stats",
     "photos visages",
