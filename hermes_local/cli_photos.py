@@ -151,6 +151,27 @@ def cmd_photos_planifier_rescan(args) -> int:
     return 0
 
 
+def cmd_photos_verifier(args) -> int:
+    """Vérifie la cohérence du rapport de doublons avec les fichiers réels disque."""
+    from hermes_local.espaces import photos
+    res = photos.verifier_rapport(args.cache, groupes_path=args.groupes,
+                                  plan_path=args.plan, hamming=args.hamming)
+    if args.json:
+        _print_json(res)
+    else:
+        st = res["stats"]
+        print(f"Cache : {st['entrees_cache']} entrées ({st['fichiers_absents']} absentes du disque) | "
+              f"{st['groupes']} groupes ({st['membres_groupes']} membres) | "
+              f"{st['lignes_plan']} lignes de plan | {st['hash_md5_verifies']} MD5 revérifiés")
+        if res["ok"]:
+            print("✓ Rapport cohérent avec les fichiers réels — aucune anomalie.")
+        else:
+            print(f"✗ {len(res['anomalies'])} anomalie(s) :")
+            for a in res["anomalies"][:30]:
+                print(f"  - {a}")
+    return 0 if res["ok"] else 1
+
+
 def register(sub) -> None:
     """Enregistre les sous-commandes photos sur le parser principal."""
     p = sub.add_parser("photos", help="Tri de photos local (scan, doublons, plan année/lieu, apply, visages)")
@@ -224,3 +245,11 @@ def register(sub) -> None:
     p_rescan.add_argument("--hamming", type=int, default=10)
     p_rescan.add_argument("--workers", type=int, default=8)
     p_rescan.set_defaults(func=cmd_photos_planifier_rescan)
+
+    p_ver = ph_sub.add_parser("verifier", help="Vérifier le rapport de doublons/plan contre les fichiers réels du disque")
+    p_ver.add_argument("--cache", default="photos_cache.json")
+    p_ver.add_argument("--groupes", help="groupes.json du rapport doublons")
+    p_ver.add_argument("--plan", help="plan.csv à contrôler")
+    p_ver.add_argument("--hamming", type=int, default=10)
+    p_ver.add_argument("--json", action="store_true")
+    p_ver.set_defaults(func=cmd_photos_verifier)

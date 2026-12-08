@@ -184,6 +184,43 @@ def test_scheduler_rescan_photos_via_run_due(tmp_path):
     assert "scanné" in notifs[0]["message"]
 
 
+def test_verifier_rapport_coherent_puis_anomalies(tmp_path):
+    src = tmp_path / "src"
+    src.mkdir()
+    f1 = src / "a.jpg"
+    f2 = src / "b.jpg"
+    f1.write_bytes(b"photo" * 200)
+    f2.write_bytes(b"photo" * 200)  # même contenu -> doublon MD5
+    rec1 = _rec(str(f1), md5=photos.md5_of(f1), phash="f" * 16, size=f1.stat().st_size)
+    rec2 = _rec(str(f2), md5=photos.md5_of(f2), phash="f" * 16, size=f2.stat().st_size)
+    cache = {str(f1): rec1, str(f2): rec2}
+    cache_file = tmp_path / "cache.json"
+    cache_file.write_text(json.dumps(cache), encoding="utf-8")
+    groupes_file = tmp_path / "groupes.json"
+    groupes, p2g = photos.build_groups(list(cache.values()))
+    photos.ecrire_doublons(groupes, str(tmp_path / "rap"))
+    # rapport cohérent
+    res = photos.verifier_rapport(cache_file, groupes_path=tmp_path / "rap" / "groupes.json")
+    assert res["ok"] is True and res["stats"]["groupes"] == 1
+    assert res["stats"]["hash_md5_verifies"] == 2
+    # anomalie 1 : fichier supprimé du disque
+    f2.unlink()
+    res2 = photos.verifier_rapport(cache_file, groupes_path=tmp_path / "rap" / "groupes.json")
+    assert res2["ok"] is False
+    assert any("absent" in a for a in res2["anomalies"])
+    # anomalie 2 : keeper falsifié (f2 plus gros = vrai keeper, rapport dit f1)
+    f2.write_bytes(b"photo" * 400)
+    rec2["size"] = f2.stat().st_size
+    rec2["md5"] = photos.md5_of(f2)
+    cache_file.write_text(json.dumps(cache), encoding="utf-8")
+    data = json.loads((tmp_path / "rap" / "groupes.json").read_text(encoding="utf-8"))
+    data["groupes"][0]["keeper"] = str(f1)
+    groupes_file.write_text(json.dumps(data), encoding="utf-8")
+    res3 = photos.verifier_rapport(cache_file, groupes_path=groupes_file)
+    assert res3["ok"] is False
+    assert any("keeper" in a for a in res3["anomalies"])
+
+
 def test_cli_photos_handlers(tmp_path):
     cache = {"a.jpg": _rec("a.jpg", md5="m1"), "b.jpg": _rec("b.jpg", md5="m2")}
     cache_file = tmp_path / "cache.json"
