@@ -655,6 +655,129 @@ def rescan_photos(params: Dict[str, Any]) -> Dict[str, Any]:
             "rapports": out, "plan": plan_path}
 
 
+def verifier_rapport(cache_path, groupes_path=None, plan_path=None,
+                     hamming: int = HAMMING_DEFAUT, verifier_hash: bool = True) -> Dict[str, Any]:
+    """Vérifie la cohérence d'un rapport de doublons avec les fichiers RÉELS :
+    - chaque entrée du cache existe encore sur le disque ;
+    - chaque groupe : membres présents, keeper = meilleure définition, and (MD5
+      identique OU pHash pairwise <= hamming — pHash recalculé seulement si
+      imagehash est installé, sinon contrôle MD5 seul) ;
+    - si verifier_hash : MD5 recalculé (fichiers <= TAILLE_LECTURE_MAX) == cache ;
+    - plan.csv : actions valides, destinations uniques, sources existantes, et si
+      la destination existe déjà (apply fait) sa taille == source.
+    Retourne {"ok", "anomalies": [...], "stats": {...}}."""
+    cache = json.loads(Path(cache_path).read_text(encoding='utf-8'))
+    anomalies: List[str] = []
+
+    groupes = None
+    if groupes_path and Path(groupes_path).exists():
+        data = json.loads(Path(groupes_path).read_text(encoding='utf-8'))
+        groupes = data.get("groupes", data) if isinstance(data, dict) else data
+
+    plan = None
+    if plan_path and Path(plan_path).exists():
+        plan = list(csv.DictReader(open(plan_path, encoding='utf-8-sig')))
+
+    # 1) entrées du cache : le fichier existe encore
+    manquants = [p for p in cache if not Path(p).exists()]
+    for p in manquants[:50]:
+        anomalies.append(f"cache: fichier absent du disque : {p}")
+
+    # 2) groupes de doublons
+    n_groupes = n_membres = 0
+    hash_verifies = 0
+    phash_dispo = True
+    try:
+        import imagehash  # noqa: F401
+    except Exception:
+        phash_dispo = False
+    if groupes:
+        for g in groupes:
+            n_groupes += 1
+            membres = g.get("membres") or []
+            n_membres += len(membres)
+            recs = []
+            for m in membres:
+                if not Path(m).exists():
+                    anomalies.append(f"{g.get('groupe')}: membre absent du disque : {m}")
+                    continue
+                rec = cache.get(m)
+                if rec is None:
+                    anomalies.append(f"{g.get('groupe')}: membre hors cache : {m}")
+                    continue
+                recs.append(rec)
+            if len(recs) >= 2:
+                if g.get("keeper") and recs:
+                    attendu = keeper_of(recs)["path"]
+                    if g["keeper"] != attendu:
+                        anomalies.append(
+                            f"{g.get('groupe')}: keeper rapport={g['keeper']} "
+                            f"attendu={attendu}")
+                md5s = {r.get("md5") for r in recs if r.get("md5") and not r.get("md5_partiel")}
+                phs = [r.get("phash") for r in recs if r.get("phash")]
+                ok_md5 = len(md5s) <= 1
+                ok_ph = True
+                if phs and len(set(phs)) > 1:
+                    ok_ph = all(
+                        _hamming(int(a, 16), int(b, 16)) <= hamming
+                        for i, a in enumerate(phs) for b in phs[i + 1:])
+                if not (ok_md5 or ok_ph):
+                    anomalies.append(f"{g.get('groupe')}: membres ni même MD5 ni pHash <= {hamming}")
+                if phash_dispo:
+                    for r in recs[:20]:  # recheck pHash réel sur échantillon
+                        try:
+                            reel = phash_of(r["path"])
+                            if reel != r.get("phash"):
+                                anomalies.append(f"{r['path']}: pHash cache={r.get('phash')} reel={reel}")
+                        except Exception as e:
+                            anomalies.append(f"{r['path']}: pHash illisible ({e})")
+            # 3) hash réel vs cache (échantillon de petits fichiers)
+            if verifier_hash:
+                for r in recs:
+                    p = Path(r["path"])
+                    if p.exists() and r.get("size", 0) <= TAILLE_LECTURE_MAX and r.get("md5") \
+                            and not r.get("md5_partiel"):
+                        if md5_of(p) != r["md5"]:
+                            anomalies.append(f"{r['path']}: MD5 cache={r['md5'][:12]} != réel")
+                        hash_verifies += 1
+
+    # 4) plan.csv
+    n_plan = 0
+    dsts = {}
+    if plan:
+        for row in plan:
+            n_plan += 1
+            action = row.get("action")
+            if action not in ("CONSERVER", "DOUBLON", "IGNORER"):
+                anomalies.append(f"plan: action inconnue {action!r} pour {row.get('src')}")
+                continue
+            if action == "IGNORER":
+                continue
+            src, dst = row.get("src", ""), row.get("dst", "")
+            if not src or not dst:
+                anomalies.append(f"plan: ligne incomplète {row}")
+                continue
+            if dst in dsts:
+                anomalies.append(f"plan: destination en double {dst} ({dsts[dst]} et {src})")
+            dsts[dst] = src
+            if not Path(src).exists():
+                anomalies.append(f"plan: source absente du disque : {src}")
+            elif Path(dst).exists():
+                if Path(dst).stat().st_size != Path(src).stat().st_size:
+                    anomalies.append(f"plan: taille dst != src : {dst}")
+
+    return {
+        "ok": not anomalies,
+        "anomalies": anomalies,
+        "stats": {
+            "entrees_cache": len(cache), "fichiers_absents": len(manquants),
+            "groupes": n_groupes, "membres_groupes": n_membres,
+            "lignes_plan": n_plan, "hash_md5_verifies": hash_verifies,
+            "phash_recalcule": phash_dispo,
+        },
+    }
+
+
 def stats_cache(cache: Dict[str, Any]) -> Dict[str, Any]:
     records = list(cache.values())
     annees = Counter((r.get('date') or '????')[:4] for r in records)
