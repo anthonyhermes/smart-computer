@@ -8,9 +8,7 @@
     "4": "modèles physiques/cinétiques/heuristiques non calés sur site"
   },
   "domaines_futurs": {
-    "distribution": "cibuildwheel / fspack — wheels multi-OS et installateurs natifs",
-    "cli_moderne": "Typer + Rich — refonte CLI (sous-commandes typées, autocomplétion)",
-    "ui_web": "Streamlit/Dash — interface web locale"
+    "distribution": "fspack — installateurs NSIS/.deb (wheels cibuildwheel cp312/cp313 déjà en place et vérifiés)"
   },
   "skills": [
     {

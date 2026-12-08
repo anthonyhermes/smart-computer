@@ -119,8 +119,47 @@ def main() -> None:
     st.caption("Couche lecture seule : aucune logique métier côté UI, base SQLite en mode=ro.")
 
     registre = _charger_registre()
-    onglet = st.sidebar.radio("Vue", ["Audit Site", "Balayages", "Suivi longitudinal", "Registre skills", "Supervision"])
+    onglet = st.sidebar.radio("Vue", ["Exécuter un skill", "Audit Site", "Balayages", "Suivi longitudinal", "Registre skills", "Supervision"])
     _section_consentement_api(st)
+
+    if onglet == "Exécuter un skill":
+        # Exécution d'un skill via la couche skills (jamais de SQL direct) :
+        # la base reste ouverte en mode=ro côté UI ; l'archivage passe par archiver_fiche.
+        from hermes_local.espaces.skills import run_skill, SkillsError
+        calcul_skills = [s for s in registre["skills"] if not s.get("write")]
+        choix = st.selectbox("Skill", [s["id"] for s in calcul_skills],
+                             format_func=lambda i: f"{i} (conf {next(s['confiance'] for s in calcul_skills if s['id'] == i)})")
+        spec = next(s for s in calcul_skills if s["id"] == choix)
+        st.write(spec["description"])
+        params = {}
+        cols = st.columns(2)
+        for i, (pname, ptype) in enumerate(spec["params"].items()):
+            with cols[i % 2]:
+                if ptype == "float":
+                    params[pname] = st.number_input(pname, value=1.0, format="%.6f")
+                elif ptype == "int":
+                    params[pname] = int(st.number_input(pname, value=1, step=1))
+                else:
+                    params[pname] = st.text_input(pname, value="")
+        if st.button("Exécuter le calcul"):
+            try:
+                out = run_skill(choix, params, allow_write=False)
+                fiche = out["result"]
+                st.success(f"OK — confiance {fiche['confiance']} — id_fiche {fiche['id_fiche']}")
+                st.write("**Entrées**", fiche.get("entrees"))
+                st.write("**Résultat**", fiche.get("resultat"))
+                if fiche.get("warnings"):
+                    st.warning(" | ".join(fiche["warnings"]))
+                st.session_state["derniere_fiche"] = fiche
+            except SkillsError as e:
+                st.error(str(e))
+        fiche = st.session_state.get("derniere_fiche")
+        if fiche and st.button("Archiver cette fiche (SQLite local)"):
+            import json as _json
+            from hermes_local.espaces.eaux_phase3 import archiver_fiche
+            r = archiver_fiche(_json.dumps(fiche, ensure_ascii=False))
+            st.success(f"Archivée : {r['id_fiche']} ({r['total_fiches_en_base']} fiches en base)")
+        return
 
     if onglet == "Registre skills":
         st.header(f"Registre v{registre['version']} — {len(registre['skills'])} skills")

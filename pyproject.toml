@@ -17,6 +17,7 @@ trad = ["argostranslate>=1.9"]
 voice = ["faster-whisper>=1.0"]
 eaux = ["watertap>=0.5", "pyomo>=6.7", "chempy>=0.8"]
 reseaux = ["wntr>=1.0", "pyswmm>=0.7"]
+cli = ["typer>=0.12", "rich>=13"]
 dev = ["pytest>=8", "pytest-xdist>=3.5", "pip-audit>=2.7"]
 
 [tool.setuptools.packages.find]
