@@ -12,6 +12,8 @@
 #   ~/.ollama            -> .ollama            (modèles Ollama, OLLAMA_MODELS=.ollama/models)
 #   ~/.local/bin/uv      -> .local/bin/uv      (binaire uv)
 #   ~/.local/share/uv    -> .local/share/uv    (Python managés par uv)
+#   ~/.ia/hermes_local   -> .hermes_local      (legacy : racine "ia/" des anciens postes)
+#   ~/.ia/ollama         -> .ollama            (legacy : modèles Ollama dans ~/.ia)
 #
 # Si la destination existe déjà, les contenus sont fusionnés (cp -a) puis la
 # source est supprimée uniquement après copie réussie. Rien n'est bloquant :
@@ -77,9 +79,24 @@ echo ""
 
 move_dir "$HOME/.hermes"          "$REPO_DIR/.hermes"
 move_dir "$HOME/.hermes_local"    "$REPO_DIR/.hermes_local"
-move_dir "$HOME/.ollama"          "$REPO_DIR/.ollama"
 move_dir "$HOME/.local/bin/uv"    "$REPO_DIR/.local/bin/uv"
 move_dir "$HOME/.local/share/uv"  "$REPO_DIR/.local/share/uv"
+# Legacy "ia/" : racine utilisée sur les anciens postes (les variables
+# utilisateur Windows HERMES_BASE_DIR / OLLAMA_MODELS pointaient vers ~/.ia)
+move_dir "$HOME/.ia/hermes_local" "$REPO_DIR/.hermes_local"
+move_dir "$HOME/.ia/ollama"       "$REPO_DIR/.ollama"
+# ~/.ollama n'est souvent qu'un symlink vers ~/.ia/ollama : une fois les
+# modèles migrés, le lien est cassé et on le retire (sans toucher la cible)
+if [ -L "$HOME/.ollama" ]; then
+    if [ "$MODE" = "check" ]; then
+        info "[check] $HOME/.ollama est un symlink -> sera supprimé après migration de ~/.ia/ollama"
+    elif [ -d "$REPO_DIR/.ollama/models" ]; then
+        rm "$HOME/.ollama" && ok "symlink ~/.ollama supprimé (modèles désormais dans .ollama/models)" \
+            || warn "impossible de supprimer le symlink ~/.ollama (à retirer à la main)"
+    else
+        move_dir "$HOME/.ollama" "$REPO_DIR/.ollama"
+    fi
+fi
 
 echo ""
 if [ "$MODE" = "apply" ]; then
@@ -90,6 +107,23 @@ if [ "$MODE" = "apply" ]; then
     info "  export HERMES_HOME=$HERMES_HOME"
     info "  export HERMES_BASE_DIR=$HERMES_BASE_DIR"
     info "  export OLLAMA_MODELS=$OLLAMA_MODELS"
+    # Windows : rendre la migration persistante (variables utilisateur du registre)
+    if command -v setx >/dev/null 2>&1; then
+        REPO_DIR_WIN=$(cygpath -w "$REPO_DIR" 2>/dev/null || echo "$REPO_DIR")
+        setx HERMES_HOME "$REPO_DIR_WIN\\.hermes" >/dev/null 2>&1 \
+            && ok "variable utilisateur HERMES_HOME mise à jour" || warn "setx HERMES_HOME a échoué"
+        setx HERMES_BASE_DIR "$REPO_DIR_WIN\\.hermes_local" >/dev/null 2>&1 \
+            && ok "variable utilisateur HERMES_BASE_DIR mise à jour" || warn "setx HERMES_BASE_DIR a échoué"
+        setx OLLAMA_MODELS "$REPO_DIR_WIN\\.ollama\\models" >/dev/null 2>&1 \
+            && ok "variable utilisateur OLLAMA_MODELS mise à jour" || warn "setx OLLAMA_MODELS a échoué"
+        # le binaire uv a été déplacé dans .local/bin : l'ajouter au PATH utilisateur
+        PATH_USER=$(powershell -NoProfile -Command "[Environment]::GetEnvironmentVariable('PATH','User')" 2>/dev/null)
+        case ";$PATH_USER;" in
+            *";$REPO_DIR_WIN\\.local\\bin;"*) info "PATH utilisateur contient déjà .local\\bin" ;;
+            *) setx PATH "$PATH_USER;$REPO_DIR_WIN\\.local\\bin" >/dev/null 2>&1 \
+                   && ok "PATH utilisateur += $REPO_DIR_WIN\\.local\\bin" || warn "setx PATH a échoué" ;;
+        esac
+    fi
     info "Puis : ./scripts/update.sh --apply  (met à jour uv, venv, modèles sans retélécharger)"
 else
     info "Mode check terminé : aucune modification effectuée."

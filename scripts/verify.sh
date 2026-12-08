@@ -151,7 +151,7 @@ echo ""
 echo "Vérification de la configuration..."
 echo "-------------------------------------------"
 
-CONFIG_DIR="${HOME}/.hermes_local"
+CONFIG_DIR="${HERMES_BASE_DIR:-$REPO_DIR/.hermes_local}"
 check "Dossier de configuration" "test -d $CONFIG_DIR"
 check "Dossier de cache" "test -d ${CONFIG_DIR}/cache"
 check "Dossier de logs" "test -d ${CONFIG_DIR}/logs"
