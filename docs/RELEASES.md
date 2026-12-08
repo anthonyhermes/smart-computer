@@ -23,6 +23,23 @@ Ollama + modèles adaptés à la machine, clés API). Connexion Internet requise
 au moment de l'installation. Sur macOS sans Homebrew, Ollama s'installe
 manuellement (<https://ollama.com/download/mac>).
 
+## v0.6.3-installer
+
+- **Réinstallation sans perte de données** : le lanceur `setup_hermes.exe` écrase
+  uniquement les fichiers du dépôt (archive `git archive`, donc sans `.venv`,
+  `.hermes_local`, `.ollama`) — les données, le venv et les modèles Ollama
+  existants sont **conservés** ; Ollama et les LLM déjà installés ne sont pas
+  retouchés (`ollama pull` uniquement sur les modèles manquants).
+- **Tests/verify corrigés** (PR #120) : `scripts/verify.sh` teste les bons imports
+  (`hermes_local.*`, `pptx`) et détecte correctement les modèles Ollama
+  (`"name":"x:latest"`, CRLF Windows) ; 9 tests rendus hermétiques sous Windows
+  (permissions POSIX skippées sur NTFS, symlink POSIX_ONLY, Ollama sur port fermé).
+  Résultat : pytest 210 passed / 12 skipped / 0 failed.
+- **Migration corrigée** (PR #121) : `scripts/migrate_into_smart_computer.sh` gère
+  désormais la racine legacy `~/.ia` (`~/.ia/hermes_local`, `~/.ia/ollama`), retire
+  le symlink `~/.ollama`, et met à jour les variables utilisateur Windows
+  (`HERMES_HOME`, `HERMES_BASE_DIR`, `OLLAMA_MODELS`, `PATH` avec `.local\bin`).
+
 ## v0.6.2-installer
 
 - **Sécurité** (PR #113) : garde-fou **anti path-traversal (C183)** —
