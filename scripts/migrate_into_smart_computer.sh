@@ -116,6 +116,13 @@ if [ "$MODE" = "apply" ]; then
             && ok "variable utilisateur HERMES_BASE_DIR mise à jour" || warn "setx HERMES_BASE_DIR a échoué"
         setx OLLAMA_MODELS "$REPO_DIR_WIN\\.ollama\\models" >/dev/null 2>&1 \
             && ok "variable utilisateur OLLAMA_MODELS mise à jour" || warn "setx OLLAMA_MODELS a échoué"
+        # le binaire uv a été déplacé dans .local/bin : l'ajouter au PATH utilisateur
+        PATH_USER=$(powershell -NoProfile -Command "[Environment]::GetEnvironmentVariable('PATH','User')" 2>/dev/null)
+        case ";$PATH_USER;" in
+            *";$REPO_DIR_WIN\\.local\\bin;"*) info "PATH utilisateur contient déjà .local\\bin" ;;
+            *) setx PATH "$PATH_USER;$REPO_DIR_WIN\\.local\\bin" >/dev/null 2>&1 \
+                   && ok "PATH utilisateur += $REPO_DIR_WIN\\.local\\bin" || warn "setx PATH a échoué" ;;
+        esac
     fi
     info "Puis : ./scripts/update.sh --apply  (met à jour uv, venv, modèles sans retélécharger)"
 else
