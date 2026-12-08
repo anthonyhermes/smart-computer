@@ -6,7 +6,10 @@ Schéma : Fernet (AES-128-CBC + HMAC-SHA256) via le package `cryptography`.
 Résolution de la clé maître (dans l'ordre) :
     1. argument `key` passé au constructeur
     2. variable d'environnement HERMES_MASTER_KEY
-    3. fichier `key_file` (défaut : Config.BASE_DIR/.master_key, créé avec chmod 600)
+    3. keyring de l'OS (si HERMES_KEYRING=1 et package `keyring` installé) :
+       la clé ne repose alors plus dans le dossier des données
+    4. fichier `key_file` (défaut : Config.MASTER_KEY_FILE, surchargeable via
+       HERMES_MASTER_KEY_FILE ; créé avec chmod 600 / ACL restreinte)
 
 Alternative par mot de passe : `LocalCrypto(password="...")` dérive la clé
 par PBKDF2-HMAC-SHA256 ; le sel aléatoire est stocké dans l'en-tête du fichier
@@ -33,7 +36,77 @@ ENC_SUFFIX = ".enc"
 PASSWORD_MAGIC = b"HPWD"
 BINARY_MAGIC = b"HBIN"  # préfixe des fichiers binaires chiffrés (base64 du token Fernet)
 SALT_SIZE = 16
-DEFAULT_KEY_FILE = Config.BASE_DIR / ".master_key"
+DEFAULT_KEY_FILE = Config.MASTER_KEY_FILE
+KEYRING_SERVICE = "hermes-local"
+KEYRING_USERNAME = "master_key"
+
+
+def _keyring_actif() -> bool:
+    """Keyring OS utilisé uniquement si explicitement demandé (HERMES_KEYRING=1)."""
+    return os.environ.get("HERMES_KEYRING", "").lower() in ("1", "true", "yes", "oui")
+
+
+def _lire_keyring() -> Optional[str]:
+    if not _keyring_actif():
+        return None
+    try:
+        import keyring
+    except ImportError:
+        return None
+    try:
+        return keyring.get_password(KEYRING_SERVICE, KEYRING_USERNAME)
+    except Exception as e:  # backend keyring indisponible (ex: pas de session)
+        logger.warning("Keyring indisponible (%s) : repli sur le fichier clé", e)
+        return None
+
+
+def _ecrire_keyring(cle: str) -> bool:
+    if not _keyring_actif():
+        return False
+    try:
+        import keyring
+    except ImportError:
+        return False
+    try:
+        keyring.set_password(KEYRING_SERVICE, KEYRING_USERNAME, cle)
+        return True
+    except Exception as e:
+        logger.warning("Écriture keyring impossible (%s) : clé conservée dans le fichier", e)
+        return False
+
+
+def _restreindre_fichier(path: Union[str, Path]) -> None:
+    """Restreint un fichier secret au propriétaire :
+    chmod 600 (POSIX) ou icacls (Windows, où chmod est sans effet réel)."""
+    path = Path(path)
+    if os.name == "nt":
+        import subprocess
+        try:
+            subprocess.run(
+                ["icacls", str(path), "/inheritance:r", "/grant:r",
+                 f"{os.environ.get('USERNAME', 'user')}:(R,W)"],
+                capture_output=True, check=False)
+        except OSError:
+            pass
+        return
+    try:
+        path.chmod(stat.S_IRUSR | stat.S_IWUSR)
+    except OSError:
+        pass
+
+
+def migrer_cle_vers_keyring(key_file: Optional[Union[str, Path]] = None) -> Dict[str, Any]:
+    """Copie la clé maître du fichier vers le keyring de l'OS (HERMES_KEYRING=1).
+
+    Le fichier local est conservé (pas de suppression automatique) : la source
+    de vérité devient le keyring tant que HERMES_KEYRING=1.
+    """
+    key_file = Path(key_file or DEFAULT_KEY_FILE)
+    if not key_file.exists():
+        raise CryptoError(f"Pas de clé maître à migrer : {key_file}")
+    cle = key_file.read_text(encoding="ascii").strip()
+    ok = _ecrire_keyring(cle)
+    return {"key_file": str(key_file), "keyring": ok}
 
 
 class CryptoError(Exception):
@@ -73,15 +146,17 @@ class LocalCrypto:
         return Fernet.generate_key().decode("ascii")
 
     def _resolve_fernet(self, key: Optional[str]):
-        raw = key or os.environ.get("HERMES_MASTER_KEY")
+        raw = key or os.environ.get("HERMES_MASTER_KEY") or _lire_keyring()
         if not raw and self._key_file.exists():
             raw = self._key_file.read_text(encoding="ascii").strip()
         if not raw:
             raw = self.generate_key()
-            self._key_file.parent.mkdir(parents=True, exist_ok=True)
-            self._key_file.write_text(raw + "\n", encoding="ascii")
-            self._key_file.chmod(stat.S_IRUSR | stat.S_IWUSR)
-            logger.info("Nouvelle clé maître créée : %s", self._key_file)
+            if not _ecrire_keyring(raw):
+                self._key_file.parent.mkdir(parents=True, exist_ok=True)
+                self._key_file.write_text(raw + "\n", encoding="ascii")
+                _restreindre_fichier(self._key_file)
+            logger.info("Nouvelle clé maître créée : %s",
+                        "keyring OS" if _keyring_actif() else self._key_file)
         try:
             return self._Fernet(raw.encode("ascii") if isinstance(raw, str) else raw)
         except (ValueError, TypeError) as e:
@@ -174,7 +249,7 @@ class LocalCrypto:
             dst.write_text(BINARY_MAGIC.decode("ascii") + token.decode("ascii") + "\n", encoding="ascii")
         else:
             dst.write_text(self.encrypt_text(texte, password=password) + "\n", encoding="ascii")
-        dst.chmod(stat.S_IRUSR | stat.S_IWUSR)
+        _restreindre_fichier(dst)
         return dst
 
     def decrypt_file(self, src, dst=None, password: Optional[str] = None) -> Path:
@@ -192,7 +267,7 @@ class LocalCrypto:
             dst.write_bytes(data)
         else:
             dst.write_text(self.decrypt_text(token, password=password), encoding="utf-8")
-        dst.chmod(stat.S_IRUSR | stat.S_IWUSR)
+        _restreindre_fichier(dst)
         return dst
 
     @staticmethod
@@ -233,10 +308,10 @@ def rotate_master_key(key_file: Optional[Union[str, Path]] = None,
         old_enc = Fernet(new_raw.encode("ascii")).encrypt(old_raw.encode("ascii")).decode("ascii")
         old_file = key_file.with_name(key_file.name + ".old.enc")
         old_file.write_text(old_enc + "\n", encoding="ascii")
-        old_file.chmod(stat.S_IRUSR | stat.S_IWUSR)
+        _restreindre_fichier(old_file)
     key_file.parent.mkdir(parents=True, exist_ok=True)
     key_file.write_text(new_raw + "\n", encoding="ascii")
-    key_file.chmod(stat.S_IRUSR | stat.S_IWUSR)
+    _restreindre_fichier(key_file)
     logger.info("Clé maître pivotée : %s", key_file)
     return {"key_file": str(key_file), "ancienne_conservee": bool(old_raw)}
 

@@ -107,3 +107,45 @@ def test_serveur_ecriture_refusee_sans_confirmation(tmp_path):
     finally:
         srv.shutdown()
         srv.server_close()
+
+
+def test_cli_skills_run_ecriture_opt_in(tmp_path, monkeypatch, capsys):
+    """Un skill d'écriture est refusé sans --allow-write (anti-injection)."""
+    from hermes_local.espaces import skills as skills_mod
+    from hermes_local.cli_skills_exec import cmd_skills_run
+
+    class Args:
+        nom = "maj_fichier"
+        params = "{}"
+        allow_write = False
+        no_write = False
+
+    # remplace par un vrai skill d'écriture si dispo, sinon on simule
+    write_names = [s["nom"] for s in skills_mod.list_skills(inclure_write=True) if s["write"]]
+    if not write_names:
+        pytest.skip("aucun skill d'écriture enregistré")
+    args = Args()
+    args.nom = write_names[0]
+    rc = cmd_skills_run(args)
+    assert rc == 1
+    assert "allow-write" in capsys.readouterr().err
+    args.allow_write = True
+    # l'exécution peut échouer sur les params, mais ne doit PAS être refusée pour écriture
+    try:
+        cmd_skills_run(args)
+    except SystemExit:
+        pass
+
+
+def test_web_resume_balise_non_fiable(monkeypatch):
+    """Le résumé web balise le contenu comme NON FIABLE dans le prompt."""
+    from hermes_local.interfaces import web
+    from hermes_local.core.ia_local import ia_manager
+    capture = {}
+    monkeypatch.setattr(web, "fetch_url", lambda *a, **k: "contenu page externe")
+    def fake_generate(prompt, **kw):
+        capture["prompt"] = prompt
+        return "resume", "ollama"
+    monkeypatch.setattr(ia_manager, "generate", fake_generate)
+    web.summarize_url("http://exemple.local", local_only=True)
+    assert "NON FIABLE" in capture["prompt"]

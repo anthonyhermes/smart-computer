@@ -175,12 +175,12 @@ def test_ingest_cli_json(tmp_path):
     env.pop("MISTRAL_API_KEY", None)
     r = subprocess.run(
         [sys.executable, str(ROOT / "cli.py"), "ingest", "--dossier", str(inbox),
-         "--no-ia", "--no-index", "--json"],
+         "--no-ia", "--no-index", "--mode-sensible", "dossier", "--json"],
         capture_output=True, text=True, cwd=ROOT, env=env, timeout=120)
     assert r.returncode == 0, r.stderr
     data = json.loads(r.stdout)
     assert data[0]["categorie"] == "banque" and data[0]["sensible"] is True
-    # mode par défaut "dossier" : verrouillé, en clair, PAS chiffré .enc
+    # mode explicite "dossier" : verrouille, en clair, PAS chiffre .enc
     assert data[0]["verrouille"] is True and data[0]["chiffre"] is False
     assert "verrouille" in data[0]["destination"]
 

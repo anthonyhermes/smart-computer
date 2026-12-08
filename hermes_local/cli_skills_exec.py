@@ -25,10 +25,18 @@ def cmd_skills_list(args) -> int:
 
 def cmd_skills_run(args) -> int:
     import json as _json
-    from hermes_local.espaces.skills import run_skill, SkillsError
+    from hermes_local.espaces.skills import run_skill, get_skill, SkillsError
     params = _json.loads(args.params) if args.params else {}
+    # Les skills d'écriture sont OPT-IN (--allow-write) : un contenu non fiable
+    # (page web, mail) injecté dans un prompt ne doit pas pouvoir modifier l'état.
+    allow_write = bool(getattr(args, "allow_write", False)) and not getattr(args, "no_write", False)
     try:
-        res = run_skill(args.nom, params, allow_write=not args.no_write)
+        skill = get_skill(args.nom)
+        if skill.write and not allow_write:
+            print(f"Erreur : le skill '{args.nom}' modifie l'état local — "
+                  "relancez avec --allow-write après vérification.", file=sys.stderr)
+            return 1
+        res = run_skill(args.nom, params, allow_write=allow_write)
     except SkillsError as e:
         print(f"Erreur : {e}", file=sys.stderr)
         return 1
@@ -47,5 +55,7 @@ def register(sub) -> None:
     sk_run = sk_sub.add_parser("run", help="Exécuter un skill")
     sk_run.add_argument("nom")
     sk_run.add_argument("--params", help="JSON des paramètres")
-    sk_run.add_argument("--no-write", action="store_true", help="Refuser les skills d'écriture")
+    sk_run.add_argument("--allow-write", action="store_true",
+                        help="Autoriser les skills d'écriture (opt-in requis pour toute modification)")
+    sk_run.add_argument("--no-write", action="store_true", help="Refuser les skills d'écriture (défaut)")
     sk_run.set_defaults(func=cmd_skills_run)

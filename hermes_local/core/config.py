@@ -61,7 +61,10 @@ class Config:
     VECTOR_DB_DIR = KB_DIR / "vector_db"
     
     # Chiffrement local (clé maître Fernet, jamais commitée)
-    MASTER_KEY_FILE = BASE_DIR / ".master_key"
+    # Surchargeable via HERMES_MASTER_KEY_FILE (keyring OS : HERMES_KEYRING=1,
+    # voir securite/crypto.py) pour ne pas garder la clé dans le dossier de données
+    MASTER_KEY_FILE = Path(os.environ.get(
+        "HERMES_MASTER_KEY_FILE", str(BASE_DIR / ".master_key")))
     
     # Logs
     LOGS_DIR = BASE_DIR / "logs"
@@ -196,11 +199,14 @@ class Config:
     # Ancienne inbox (avant la section tri/) : migrée automatiquement vers tri/input
     LEGACY_INGEST_DIR = BASE_DIR / "inbox"
     # Mode de protection des documents sensibles triés :
-    #   "dossier" (défaut) : le dossier espace_prive/verrouille/<categorie>/ est
+    #   "fichier" (défaut) : chaque fichier sensible est chiffré .enc
     #     verrouillé (chmod 700), les fichiers restent EN CLAIR et accessibles
     #     (indexés dans la KB privée locale) ;
-    #   "fichier" : chaque fichier sensible est chiffré .enc (LocalCrypto), non indexé
-    SENSIBLE_MODE = os.environ.get("HERMES_SENSIBLE_MODE", "dossier")
+    #   "dossier" : verrouille/ en chmod 700 / ACL, fichiers EN CLAIR indexés KB
+    # Défaut "fichier" : les documents sensibles sont chiffrés au repos (.enc),
+    # jamais en clair. "dossier" (historique, déconseillé) ne verrouille que le
+    # dossier verrouille/ (chmod 700 / ACL) et laisse les fichiers en clair.
+    SENSIBLE_MODE = os.environ.get("HERMES_SENSIBLE_MODE", "fichier")
 
     # Catalogue du scan disque (découverte des fichiers utiles, lecture seule) :
     # `cli.py scan` y persiste le dernier résultat (voir scan.py)
@@ -498,7 +504,8 @@ class Config:
         cls.MODELS_DIR = cls.BASE_DIR / "models"
         cls.KB_DIR = cls.BASE_DIR / "kb"
         cls.VECTOR_DB_DIR = cls.KB_DIR / "vector_db"
-        cls.MASTER_KEY_FILE = cls.BASE_DIR / ".master_key"
+        cls.MASTER_KEY_FILE = Path(os.environ.get(
+            "HERMES_MASTER_KEY_FILE", str(cls.BASE_DIR / ".master_key")))
         cls.LOGS_DIR = cls.BASE_DIR / "logs"
         cls.LOG_FILE = cls.LOGS_DIR / "hermes_local.log"
         cls.LOCAL_API_TOKEN_FILE = cls.BASE_DIR / ".api_token"

@@ -17,18 +17,17 @@ automatiquement). `ingérer()` scanne chaque fichier déposé :
        IA locale en appoint seulement si rien ne matche → espace "pro" ou
        "prive", catégorie, indicateur "sensible" (fiscal/banque/paie/médical)
     3. DÉPLACEMENT vers espace_pro/documents/<categorie>/,
-       espace_prive/<categorie>/ ou — si sensible et mode "dossier" (défaut) —
+       espace_prive/<categorie>/ ou — si sensible et mode "dossier" —
        espace_prive/verrouille/<categorie>/
     4. INDEXATION dans la base de connaissances : collection `hermes_kb_pro` ou
        `hermes_kb_prive` selon l'espace (ou collection explicite). En mode
        "dossier", les sensibles sont AUSSI indexés (KB locale) : ils restent
        accessibles une fois triés.
     5. PROTECTION des sensibles selon Config.SENSIBLE_MODE :
-       - "dossier" (défaut) : le dossier verrouille/ est verrouillé (chmod 700),
-         les fichiers restent EN CLAIR (le verrouillage porte sur le dossier,
-         pas sur chaque document) ;
-       - "fichier" : chiffrement au repos (.enc, LocalCrypto), non indexé
-         (comportement historique, `cli.py ingest --mode-sensible fichier`).
+       - "fichier" (défaut) : chiffrement au repos (.enc, LocalCrypto), non
+         indexé — le contenu sensible ne reste jamais en clair ;
+       - "dossier" (historique, déconseillé) : le dossier verrouille/ est
+         verrouillé (chmod 700 / ACL), les fichiers restent EN CLAIR.
 
 Le scheduler (action "ingest_dossier" sans paramètre) pointe par défaut
 sur tri/input/. `cli.py ingest --dry-run` classe sans rien déplacer.
@@ -462,7 +461,7 @@ def ingerer(dossier: Optional[Path] = None, dry_run: bool = False,
             continue
 
         if cls["sensible"] and mode == "dossier":
-            # Mode "dossier" (défaut) : fichier EN CLAIR dans espace_prive/verrouille/
+            # Mode "dossier" (historique) : fichier EN CLAIR dans espace_prive/verrouille/
             # <categorie>/ dont le dossier est verrouillé (chmod 700) — le document
             # reste accessible une fois trié, et il est indexé dans la KB privée.
             dest = _destination(f, cls["espace"], cls["categorie"],
@@ -490,7 +489,7 @@ def ingerer(dossier: Optional[Path] = None, dry_run: bool = False,
             dest.parent.mkdir(parents=True, exist_ok=True)
 
             if cls["sensible"] and chiffrer_sensibles:
-                # Mode "fichier" (historique) : chiffré au repos (.enc), le clair est
+                # Mode "fichier" (défaut) : chiffré au repos (.enc), le clair est
                 # supprimé, PAS indexé (kb add manuel possible).
                 try:
                     from hermes_local.securite.crypto import LocalCrypto

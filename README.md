@@ -137,6 +137,9 @@ chmod +x scripts/setup_hermes.sh
 
 # Configurer aussi Hermes (provider + modèle par défaut, sans interaction) :
 ./scripts/setup_hermes.sh --hermes-provider mistral --hermes-model mistral/mistral-small
+# ⚠️ --hermes-provider mistral configure l'AGENT Hermes (NOUS) avec un provider
+# DISTANT : ce que vous lui écrivez peut alors sortir de la machine.
+# Le garde-fou HERMES_LOCAL_ONLY ne couvre que hermes_local, pas l'agent Hermes.
 
 # Toutes les options (--skip-keys, --skip-models, --with-vision, -y, ...) :
 ./scripts/setup_hermes.sh --help
@@ -165,7 +168,7 @@ Deux modes :
 - **Autonome** (double-clic depuis n'importe où, **aucun prérequis**) : l'exe embarque une
   **archive zip du dépôt** (générée au build par `build_exe.ps1` via `git archive`) et l'extrait
   dans `%LOCALAPPDATA%/hermes-local/smart-computer` (surchargeable : `HERMES_SETUP_DIR`), puis lance
-  l'installation depuis là — aucun accès réseau requis pour le code lui-même (le dépôt étant privé).
+  l'installation depuis là — aucun accès réseau requis pour le code lui-même (le dépôt étant public).
   Le shell POSIX (`sh.exe`) vient de **Git for Windows s'il est installé**, sinon **PortableGit est
   téléchargé et extrait automatiquement** dans `%LOCALAPPDATA%/hermes-local/PortableGit`
   (aucun droit administrateur requis ; `HERMES_FORCE_PORTABLE_GIT=1` force ce chemin).
@@ -569,14 +572,14 @@ python cli.py classer --regles --json         # règles actives (défaut + perso
 Pour chaque fichier : extraction du contenu → règles (mots-clés) + IA locale en
 appoint → espace `pro` (`espace_pro/documents/<categorie>/`) ou `prive`
 (`espace_prive/<categorie>/`) → indexation dans la KB (`kb search` le retrouve)
-→ les fichiers **sensibles** (fiscal, banque, paie, médical) partent dans
-`espace_prive/verrouille/<categorie>/` : le **dossier est verrouillé (chmod 700)**
-mais les fichiers restent **en clair et accessibles** (indexés dans la KB privée
-locale, retrouvables via `kb search --espace prive`). Le verrouillage porte sur le
-dossier, pas sur chaque document. Mode historique disponible : `cli.py ingest
---mode-sensible fichier` (ou `HERMES_SENSIBLE_MODE=fichier`) chiffre chaque
-fichier en `.enc` (non indexé). En l'absence de correspondance, le fichier part
-en `prive/autres` (défaut sûr).
+→ les fichiers **sensibles** (fiscal, banque, paie, médical) sont **chiffrés au
+repos en `.enc`** par défaut (`HERMES_SENSIBLE_MODE=fichier`, non indexés) : leur
+contenu ne reste jamais en clair. Mode historique `dossier` (`cli.py ingest
+--mode-sensible dossier` / `HERMES_SENSIBLE_MODE=dossier`) : les fichiers partent
+dans `espace_prive/verrouille/<categorie>/` avec le **dossier verrouillé
+(chmod 700 / ACL Windows)** mais restent **en clair et accessibles** (indexés dans
+la KB privée locale) — déconseillé pour fiscal/banque/médical. En l'absence de
+correspondance, le fichier part en `prive/autres` (défaut sûr).
 
 Le scheduler peut traiter l'inbox automatiquement :
 `python cli.py scheduler add-recurrent quotidien ingest_dossier` (sans paramètre
@@ -647,7 +650,7 @@ print(f"Embedding : {embedding[:5]}...")  # Premier 5 valeurs
 ### 2. Intégration avec Hermes
 
 ```python
-from hermes_local.core.hermes_integration import bridge, TaskConfig, TaskType
+from hermes_local.core.hermes_integration import bridge, TaskConfig, TaskType, TaskPriority
 
 # Créer une tâche
 config = TaskConfig(
@@ -665,7 +668,7 @@ print(result.to_dict())
 ### 3. Utilisation des workflows
 
 ```python
-from hermes_local.core.hermes_integration import HermesWorkflow, TaskConfig, TaskType
+from hermes_local.core.hermes_integration import HermesWorkflow, TaskConfig, TaskType, TaskPriority
 
 # Créer un workflow
 workflow = HermesWorkflow("analyse_document")
@@ -845,7 +848,7 @@ c2 = LocalCrypto(password="mon-mot-de-passe")
 c2.encrypt_file("secret.txt", password="mon-mot-de-passe")
 ```
 
-La clé maître est résolue dans l'ordre : argument → variable `HERMES_MASTER_KEY` → fichier `<smart-computer>/.hermes_local/.master_key` (créé automatiquement, jamais commité grâce à `.gitignore`).
+La clé maître est résolue dans l'ordre : argument → variable `HERMES_MASTER_KEY` → **keyring de l'OS** (`HERMES_KEYRING=1`, package `keyring`) puis fichier `HERMES_MASTER_KEY_FILE` (défaut `<smart-computer>/.hermes_local/.master_key`, créé automatiquement, jamais committé grâce à `.gitignore`). Le keyring évite de garder la clé dans le dossier des données ; les sauvegardes chiffrées n'embarquent jamais la clé (à sauvegarder séparément).
 
 ### 1. Cache intelligent
 
@@ -921,15 +924,12 @@ Les tests couvrent le cache SQLite, le découpage en chunks, le vector store, la
 ### Ajouter un nouveau type de tâche
 
 ```python
-from hermes_local.core.hermes_integration import TaskType, TaskConfig, bridge
+from hermes_local.core.hermes_integration import TaskType, TaskConfig, TaskPriority, bridge
 
-# Définir un nouveau type de tâche
-class CustomTaskType(TaskType):
-    ANALYSE_SENTIMENT = "analyse_sentiment"
-
-# Créer une configuration pour la nouvelle tâche
+# TaskType est un Enum avec membres : on ne peut PAS le sous-classer.
+# Utiliser TaskType.CUSTOM pour une tâche personnalisée :
 config = TaskConfig(
-    task_type=CustomTaskType.ANALYSE_SENTIMENT,
+    task_type=TaskType.CUSTOM,
     name="analyse_sentiment",
     priority=TaskPriority.NORMAL
 )
@@ -1028,6 +1028,12 @@ Vérification : `python cli.py status` affiche `local_only: true` et `mistral.av
 quand le garde-fou est actif. Les tests (`tests/test_local_only.py`) prouvent qu'avec
 `HERMES_LOCAL_ONLY=1`, aucune fonction ne peut appeler l'API externe ni le réseau.
 
+> ⚠️ **Périmètre du garde-fou** : `HERMES_LOCAL_ONLY` ne s'applique qu'à **hermes_local**
+> (ce dépôt). L'**agent Hermes (NOUS) lui-même** n'est pas couvert : s'il est configuré
+> avec un provider distant (`--hermes-provider mistral`), ce que vous lui écrivez peut
+> sortir de la machine. Pour un traitement strictement local de l'agent, configurez-le
+> avec un provider local (Ollama).
+
 ### API locale (`cli.py serve`) — règles de sécurité
 
 Le serveur n'écoute **que sur `127.0.0.1`** (il refuse de démarrer sur `0.0.0.0` ou toute
@@ -1048,7 +1054,7 @@ adresse non-loopback) : aucune exposition réseau, aucun tunnel. De plus :
 2. **Fallback API désactivé par défaut** : aucune donnée n'est envoyée vers `api.mistral.ai` sauf si vous définissez `HERMES_ALLOW_API_FALLBACK=1` (chaque appel API est alors loggé en WARNING)
 3. **Cache protégé** : les embeddings sont stockés en JSON (jamais en `pickle`, qui serait une exécution de code arbitraire si le fichier est modifié) ; le répertoire `~/.hermes_cache` et la base sont en `0700`/`0600` (POSIX)
 4. **Ne pointez jamais `OLLAMA_HOST` vers un hôte non local** sans le savoir (un avertissement est loggé sinon)
-5. **Chiffrer les données sensibles** : Utilisez des outils comme `gpg` pour les données critiques
+5. **Chiffrer les données sensibles** : utilisez `hermes_local/securite/crypto.py` / `python cli.py encrypt --fichier ...` (Fernet/AES, clé maître locale ou keyring OS avec `HERMES_KEYRING=1`) — ne pas utiliser d'outil externe contradictoire
 6. **Chiffrer les fichiers sensibles** : utiliser `hermes_local/securite/crypto.py` / `python cli.py encrypt --fichier ...` pour les notes privées et documents confidentiels ; la clé maêtre reste dans `<smart-computer>/.hermes_local/.master_key` (hors dépôt, chmod 600)
 7. **Mettre à jour régulièrement** : Maintenez Ollama et les modèles à jour
 8. **Sauvegarder le cache** : Le cache contient des données précieuses

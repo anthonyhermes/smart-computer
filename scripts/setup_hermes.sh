@@ -403,6 +403,33 @@ run() {
     fi
 }
 
+# Restreint un fichier/dossier secret au compte courant.
+# Sous Windows 11 (git-bash/MSYS), chmod est quasi sans effet : on utilise
+# icacls (ACL explicite). Sous POSIX : chmod 600 / 700.
+_windows() {
+    case "$(uname -s 2>/dev/null)" in MINGW*|MSYS*|CYGWIN*) return 0;; esac
+    [ -n "${OS:-}" ] && case "$OS" in Windows*) return 0;; esac
+    return 1
+}
+
+restreindre_fichier() {
+    if [ "$DRY_RUN" -eq 1 ]; then printf '[dry-run] restreint %s (600 / ACL)\n' "$1"; return 0; fi
+    if _windows && command -v icacls >/dev/null 2>&1; then
+        icacls "$1" /inheritance:r /grant:r "%USERNAME%:(R,W)" >/dev/null 2>&1
+    else
+        chmod 600 "$1" 2>/dev/null
+    fi
+}
+
+restreindre_dossier() {
+    if [ "$DRY_RUN" -eq 1 ]; then printf '[dry-run] restreint %s (700 / ACL)\n' "$1"; return 0; fi
+    if _windows && command -v icacls >/dev/null 2>&1; then
+        icacls "$1" /inheritance:r /grant:r "%USERNAME%:(OI)(CI)(R,W)" >/dev/null 2>&1
+    else
+        chmod 700 "$1" 2>/dev/null
+    fi
+}
+
 pipe() {
     if [ "$DRY_RUN" -eq 1 ]; then
         if [ "$UI" -eq 1 ]; then
@@ -480,7 +507,7 @@ upsert_env() {
     fi
     printf '%s=%s\n' "$_k" "$_v" >> "$_t"
     mv "$_t" "$_f"
-    chmod 600 "$_f"
+    restreindre_fichier "$_f"
 }
 
 step_prereqs() {
@@ -740,8 +767,8 @@ step_dirs() {
         "$HERMES_BASE_DIR/espace_pro/documents" "$HERMES_BASE_DIR/espace_pro/notes" "$HERMES_BASE_DIR/espace_pro/projets" \
         "$HERMES_BASE_DIR/espace_prive/notes" "$HERMES_BASE_DIR/espace_prive/taches" "$HERMES_BASE_DIR/espace_prive/idees" \
         "$HERMES_BASE_DIR/tri/input" "$HERMES_BASE_DIR/espace_prive/verrouille"
-    run chmod 700 "$HERMES_BASE_DIR"
-    run chmod 700 "$HERMES_BASE_DIR/espace_prive/verrouille"
+    run restreindre_dossier "$HERMES_BASE_DIR"
+    run restreindre_dossier "$HERMES_BASE_DIR/espace_prive/verrouille"
     say "Dossiers prêts sous $HERMES_BASE_DIR"
 }
 
@@ -813,8 +840,8 @@ organisateur_notes.py...) existent, mais la CLI unifiée est la voie recommandé
 ## Secrets
 Clés API dans <smart-computer>/.hermes/.env (chmod 600) — renseignées via ./scripts/setup_hermes.sh.
 SKILL_EOF
-        chmod 700 "$_skill_dir"
-        chmod 600 "$_skill_file"
+        restreindre_dossier "$_skill_dir"
+        restreindre_fichier "$_skill_file"
         ok "Skill 'hermes-local' installé (méthodologie apprise par Hermes) : $_skill_file"
     fi
     _cl="$HERMES_BASE_DIR/config_local.py"
@@ -832,7 +859,7 @@ from config import Config
 # Config.MISTRAL_API_KEY = "votre_cle_api"
 # Config.BASE_DIR = "chemin/vers/votre/dossier"
 CL_EOF
-        chmod 600 "$_cl"
+        restreindre_fichier "$_cl"
         ok "Fichier de configuration local créé : $_cl"
     fi
 }
@@ -880,7 +907,7 @@ step_keys() {
     ENV_FILE="$HERMES_HOME/.env"
     PROJ_ENV="$REPO_DIR/.env"
     run mkdir -p "$HERMES_HOME"
-    run chmod 700 "$HERMES_HOME"
+    run restreindre_dossier "$HERMES_HOME"
     say ""
     say "Hermes (Nous) sépare les secrets de la configuration :"
     say "  - clés API et tokens  ->  $ENV_FILE  (chmod 600, jamais commité)"
@@ -890,7 +917,7 @@ step_keys() {
     say "ou non interactif :  ./scripts/setup_hermes.sh --hermes-provider <p> --hermes-model <m>"
     say ""
     run touch "$ENV_FILE"
-    run chmod 600 "$ENV_FILE"
+    run restreindre_fichier "$ENV_FILE"
     ask_provider_key 'MISTRAL_API_KEY' 'https://console.mistral.ai/api-keys/' 'Mistral AI — provider Hermes + fallback API du projet (dernier recours)' 1 2
     ask_provider_key 'OPENROUTER_API_KEY' 'https://openrouter.ai/keys' 'OpenRouter — accès multi-modèles (clés en sk-or-)' 2 2
     if ask_yn "Ajouter une autre clé API (fournisseur personnalisé) ?" n; then
@@ -911,8 +938,8 @@ step_keys() {
         fi
         say ""
     fi
-    run chmod 600 "$ENV_FILE"
-    if [ -f "$PROJ_ENV" ]; then run chmod 600 "$PROJ_ENV"; fi
+    run restreindre_fichier "$ENV_FILE"
+    if [ -f "$PROJ_ENV" ]; then run restreindre_fichier "$PROJ_ENV"; fi
     say "Pour charger ces clés dans le shell courant :"
     say "  set -a; . $ENV_FILE; set +a"
     say ""
