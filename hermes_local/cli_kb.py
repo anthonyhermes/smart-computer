@@ -4,6 +4,7 @@ cli.py importe ces handlers : l'interface CLI reste identique.
 """
 
 import json
+import sys
 
 from hermes_local.core.ia_local import ia_manager
 
@@ -35,7 +36,18 @@ def cmd_kb_add(args) -> int:
 
 def cmd_kb_search(args) -> int:
     kb = _get_kb(args)
-    results = kb.search(args.requete, top_k=args.top_k)
+    if getattr(args, "expand", False):
+        from hermes_local.knowledge.recherche import expansion_requete, rerank_local
+        requetes = [args.requete] + expansion_requete(args.requete)
+        pool = []
+        for q in requetes:
+            for r in kb.search(q, top_k=args.top_k):
+                r.setdefault("text", "")
+                pool.append({"score": r.get("score", 0.0), "text": r.get("text", ""),
+                             "source": r.get("source", ""), "chunk_index": r.get("chunk_index", 0)})
+        results = rerank_local(args.requete, pool, top_k=args.top_k)
+    else:
+        results = kb.search(args.requete, top_k=args.top_k)
     if args.json:
         _print_json(results)
         return 0
@@ -104,4 +116,38 @@ def cmd_kb_dedup(args) -> int:
 def cmd_kb_clear(args) -> int:
     _get_kb(args).clear()
     print("Base vidée.")
+    return 0
+
+
+def _get_graph(args):
+    from hermes_local.knowledge.graphe import KnowledgeGraph
+    return KnowledgeGraph(db_path=getattr(args, "db", None))
+
+
+def cmd_kb_graph_link(args) -> int:
+    g = _get_graph(args)
+    rel = g.add_relation(args.sujet, args.predicat, args.objet)
+    print(f"✓ {rel['sujet']} --[{rel['predicat']}]--> {rel['objet']}")
+    return 0
+
+
+def cmd_kb_graph_show(args) -> int:
+    g = _get_graph(args)
+    ent = g.get_entite(args.entite)
+    if not ent:
+        print(f"Entité inconnue : {args.entite}", file=sys.stderr)
+        return 1
+    if args.json:
+        _print_json({"entite": ent, "relations": g.relations_de(args.entite),
+                     "voisins": g.voisins(args.entite, profondeur=args.profondeur, sens=args.sens)})
+        return 0
+    print(f"[{ent['nom']}] ({ent['type']})")
+    for r in g.relations_de(args.entite):
+        fleche = "-->" if r["sens"] == "sortant" else "<--"
+        print(f"  {fleche} [{r['predicat']}] {r['cible']}")
+    return 0
+
+
+def cmd_kb_graph_stats(args) -> int:
+    _print_json(_get_graph(args).stats())
     return 0

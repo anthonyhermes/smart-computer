@@ -124,9 +124,12 @@ pour les opérations élevées), `src/guardian_sentinel.rs`.
 **Licence** : AGPL-3.0.
 
 **Décision** : **S'inspirer**. Le pattern « journal d'audit chaîné par hash » est petit et
-hautement réutilisable en Python (à ajouter à `securite/autorisation.py`). Le sandbox
-seccomp/namespaces est spécifique Linux/Rust ; le sandbox Python existant de Smart Computer
-reste pertinent. Pas d'intégration de code (AGPL + Rust).
+hautement réutilisable en Python. **Mise à jour après audit du code interne** : ce pattern
+existe déjà dans Smart Computer (`hermes_local/systeme/observabilite.py` : `log_event`
+avec `prev`/`hash`, `verifier_chaine`, couvert par `tests/test_audit_chaine.py`) — aucune
+brique à ajouter de ce côté. Le sandbox seccomp/namespaces est spécifique Linux/Rust ; le
+sandbox Python existant (`securite/sandbox.py`) reste pertinent. Pas d'intégration de code
+(AGPL + Rust).
 
 ## 6. Matrice de synthèse
 

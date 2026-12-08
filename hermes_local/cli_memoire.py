@@ -54,6 +54,17 @@ def cmd_memoire_stats(args) -> int:
     return 0
 
 
+def cmd_memoire_consolider(args) -> int:
+    res = _get_memoire(args).consolider(seuil=args.seuil, budget=args.budget)
+    if args.json:
+        _print_json(res)
+    else:
+        print(f"Consolidation : {res['avant']} -> {res['apres']} entrées "
+              f"({res['doublons_fusionnes']} doublon(s) fusionné(s), "
+              f"{res['archivees']} archivée(s) vers la KB)")
+    return 0
+
+
 def _get_scheduler(args):
     from hermes_local.espaces.scheduler import Scheduler
     return Scheduler(jobs_file=getattr(args, "db", None))
@@ -141,6 +152,12 @@ def register(sub) -> None:
     m_st = m_sub.add_parser("stats", help="Statistiques")
     m_st.add_argument("--db")
     m_st.set_defaults(func=cmd_memoire_stats)
+    m_co = m_sub.add_parser("consolider", help="Consolidation planifiée (doublons + archivage RAG + journal)")
+    m_co.add_argument("--seuil", type=float, default=0.9)
+    m_co.add_argument("--budget", type=int, default=None)
+    m_co.add_argument("--json", action="store_true")
+    m_co.add_argument("--db")
+    m_co.set_defaults(func=cmd_memoire_consolider)
 
     p = sub.add_parser("scheduler", help="Planificateur local (rappels, récurrences, échéances)")
     sc_sub = p.add_subparsers(dest="scheduler_cmd", required=True)
@@ -151,7 +168,7 @@ def register(sub) -> None:
     sc_rappel.set_defaults(func=cmd_scheduler_add_rappel)
     sc_rec = sc_sub.add_parser("add-recurrent", help="Job récurrent (horaire/quotidien/hebdomadaire)")
     sc_rec.add_argument("frequence", choices=["horaire", "quotidien", "hebdomadaire"])
-    sc_rec.add_argument("action", choices=["rapport_journalier", "ingest_dossier", "backup", "veille", "surveillance_ressources"])
+    sc_rec.add_argument("action", choices=["rapport_journalier", "ingest_dossier", "backup", "veille", "surveillance_ressources", "consolidation_memoire"])
     sc_rec.add_argument("--params", help="JSON, ex: {\"dossier\": \"~/Documents\"} ; ingest_dossier sans dossier + {\"tri_strict\": true} = tri strict (sas attente/validation/)")
     sc_rec.add_argument("--db")
     sc_rec.set_defaults(func=cmd_scheduler_add_recurrent)

@@ -1191,6 +1191,19 @@ Ce projet est sous licence **MIT**. Voir le fichier `LICENSE` pour plus de déta
 - **Mistral AI** pour les modèles et l'API
 - **Argos Translate** pour la traduction hors ligne
 
+### Inspirations (projets externes)
+
+Voir `docs/audit-comparatif-projets-externes.md` pour l'audit détaillé. Plusieurs idées
+sont inspirées de projets open source, **sans aucune copie de code** (les projets AGPL
+sont incompatibles avec notre licence MIT : on réimplémente les concepts, qui eux ne
+sont pas brevetables) :
+
+- **Khoj** (AGPL-3.0) — expansion de requête et rerank hybride côté recherche (`kb search --expand`)
+- **Letta** — séparation mémoire de travail / mémoire archivée
+- **Sentient** (AGPL-3.0) — consolidation planifiée de la mémoire (`memoire consolider`, job `consolidation_memoire`)
+- **Thoth** (Apache-2.0) — graphe de connaissances local léger (`kb graph`)
+- **MIRA** (AGPL-3.0) — journal d'audit chaîné par hash (déjà présent : `systeme/observabilite.py`, `verifier_chaine`)
+
 ## 📞 Support
 
 Pour toute question ou problème :
