@@ -173,7 +173,7 @@ def test_compat_handlers_lot9_importes_depuis_leurs_modules():
             assert getattr(cli, n) is getattr(mod, n), f"cli.{n} != {mod_name}.{n}"
 
 
-# Arbre complet des commandes (274 chemins) figé avant le découpage lot8a, étendu lot9 + contexte + memoire sync + daemon + photos.
+# Arbre complet des commandes (280 chemins) figé avant le découpage lot8a, étendu lot9 + contexte + memoire sync + daemon + photos + feedback.
 COMMANDES_ATTENDUES = [
     "addin",
     "addin manifest",
@@ -275,6 +275,13 @@ COMMANDES_ATTENDUES = [
     "encrypt",
     "encrypt-dir",
     "espaces",
+    "feedback",
+    "feedback eval",
+    "feedback historique",
+    "feedback list",
+    "feedback noter",
+    "feedback planifier-eval",
+    "feedback stats",
     "finances",
     "finances add",
     "finances budget",

@@ -87,7 +87,7 @@ jobs:
           python-version: "3.12"
       - name: Vérifier que requirements.lock est à jour (hashs reproductibles)
         run: |
-          python -m pip install --upgrade uv
+          python -m pip install "uv==0.13.13"  # épinglé : le check de lock doit rester reproductible (même résolution que requirements.lock)
           uv pip compile requirements.txt --generate-hashes --python-version 3.12 -o /tmp/requirements.check.lock
           # en-tête (2 lignes, dont la commande génératrice avec le nom du fichier) exclu
           tail -n +3 requirements.lock > /tmp/lock.committed
