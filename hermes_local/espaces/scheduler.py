@@ -36,7 +36,7 @@ logger = logging.getLogger(__name__)
 DEFAULT_FILE = Config.SCHEDULER_FILE
 DEFAULT_NOTIFICATIONS = Config.NOTIFICATIONS_FILE
 
-ACTIONS_RECURRENTES = {"rapport_journalier", "ingest_dossier", "backup", "veille", "surveillance_ressources"}
+ACTIONS_RECURRENTES = {"rapport_journalier", "ingest_dossier", "backup", "veille", "surveillance_ressources", "consolidation_memoire"}
 FREQUENCES_RECURRENTES = {"horaire", "quotidien", "hebdomadaire"}
 TYPES_JOB = {"rappel", "recurrent", "echeances"}
 
@@ -226,6 +226,17 @@ class Scheduler:
             return self._exec_veille(params)
         if action == "surveillance_ressources":
             return self._exec_surveillance_ressources(job, params)
+        if action == "consolidation_memoire":
+            from hermes_local.espaces.memoire import MemoireManager
+            res = MemoireManager().consolider(
+                seuil=float(params.get("seuil", 0.9)),
+                budget=params.get("budget"),
+            )
+            return self._notifier(
+                "Consolidation memoire",
+                f"{res['avant']} -> {res['apres']} entrees "
+                f"({res['doublons_fusionnes']} doublon(s) fusionne(s), "
+                f"{res['archivees']} archivee(s) vers la KB)")
         return None
 
     def _exec_surveillance_ressources(self, job: Dict[str, Any],

@@ -55,6 +55,7 @@ from hermes_local.cli_chat import (  # C7 : domaine chat/sessions extrait
 from hermes_local.cli_kb import (  # C7 : domaine kb (base de connaissances) extrait
     _get_kb, cmd_kb_add, cmd_kb_search, cmd_kb_ask, cmd_kb_stats,
     cmd_kb_list, cmd_kb_rm, cmd_kb_dedup, cmd_kb_clear,
+    cmd_kb_graph_link, cmd_kb_graph_show, cmd_kb_graph_stats,
 )
 from hermes_local.cli_profils import (  # C20 P3 : profils multi-utilisateurs (ADR-0006)
     cmd_profil_add, cmd_profil_list, cmd_profil_use,
@@ -91,7 +92,7 @@ from hermes_local.cli_web import (  # lot8a : handlers importés depuis leur mod
 )
 from hermes_local.cli_memoire import (  # lot8a : handlers importés depuis leur module
     _get_memoire, cmd_memoire_add, cmd_memoire_recall, cmd_memoire_list, cmd_memoire_forget,
-    cmd_memoire_stats, _get_scheduler, cmd_scheduler_add_rappel, cmd_scheduler_add_recurrent,
+    cmd_memoire_stats, cmd_memoire_consolider, _get_scheduler, cmd_scheduler_add_rappel, cmd_scheduler_add_recurrent,
     cmd_scheduler_add_echeances, cmd_scheduler_list, cmd_scheduler_rm, cmd_scheduler_run,
     cmd_scheduler_notifs,
 )
@@ -366,6 +367,8 @@ def build_parser() -> argparse.ArgumentParser:
     kb_search.add_argument("--top-k", type=int, default=5)
     kb_search.add_argument("--collection", default="hermes_kb")
     kb_search.add_argument("--json", action="store_true")
+    kb_search.add_argument("--expand", action="store_true",
+                           help="Élargir la requête en sous-requêtes (modèle local) puis re-classer")
     kb_search.set_defaults(func=cmd_kb_search)
     kb_ask = kb_sub.add_parser("ask", help="Poser une question à la base (RAG)")
     kb_ask.add_argument("question")
@@ -392,6 +395,24 @@ def build_parser() -> argparse.ArgumentParser:
     kb_clear = kb_sub.add_parser("clear", help="Vider la base")
     kb_clear.add_argument("--collection", default="hermes_kb")
     kb_clear.set_defaults(func=cmd_kb_clear)
+    kb_graph = kb_sub.add_parser("graph", help="Graphe de connaissances local (entités/relations)")
+    graph_sub = kb_graph.add_subparsers(dest="graph_cmd", required=True)
+    g_link = graph_sub.add_parser("link", help="Créer une relation sujet --[prédicat]--> objet")
+    g_link.add_argument("sujet")
+    g_link.add_argument("predicat")
+    g_link.add_argument("objet")
+    g_link.add_argument("--db")
+    g_link.set_defaults(func=cmd_kb_graph_link)
+    g_show = graph_sub.add_parser("show", help="Montrer une entité et ses relations")
+    g_show.add_argument("entite")
+    g_show.add_argument("--profondeur", type=int, default=1)
+    g_show.add_argument("--sens", choices=["sortant", "entrant", "mixte"], default="mixte")
+    g_show.add_argument("--json", action="store_true")
+    g_show.add_argument("--db")
+    g_show.set_defaults(func=cmd_kb_graph_show)
+    g_stats = graph_sub.add_parser("stats", help="Statistiques du graphe")
+    g_stats.add_argument("--db")
+    g_stats.set_defaults(func=cmd_kb_graph_stats)
     for _sp in (kb_add, kb_search, kb_ask, kb_stats, kb_list, kb_rm, kb_dedup, kb_clear):
         _sp.add_argument("--espace", choices=["pro", "prive"],
                          help="Raccourci collection : pro=hermes_kb_pro, prive=hermes_kb_prive")

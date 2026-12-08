@@ -84,6 +84,36 @@ def rerank_local(query: str, candidats: List[Dict[str, Any]], top_k: int = 5,
     return [r for _, _, r in classes[:top_k]]
 
 
+def expansion_requete(query: str, max_sous_requetes: int = 3) -> List[str]:
+    """Expansion de requête par le modèle local (inspiré de Khoj, réimplémentation) :
+    génère jusqu'à max_sous_requetes reformulations de la requête pour élargir le
+    rappel. Hors-ligne par défaut (Ollama local) ; retourne [] si indisponible."""
+    try:
+        from hermes_local.core.ia_local import ia_manager
+        prompt = (
+            "Reformule la requête suivante en " + str(max_sous_requetes) +
+            " sous-requêtes courtes et complémentaires (une par ligne, sans numérotation).\n"
+            f"Requête : {query}"
+        )
+        texte, _source = ia_manager.generate(
+            prompt, system="Tu es un moteur d'expansion de requêtes. Réponds uniquement par les sous-requêtes.",
+            temperature=0.3, max_tokens=200, use_cache=True,
+        )
+        if not texte:
+            return []
+        sous = []
+        for ligne in texte.splitlines():
+            l = ligne.strip().lstrip("-•0123456789. ").strip()
+            if l and l.lower() != query.lower() and l not in sous:
+                sous.append(l)
+            if len(sous) >= max_sous_requetes:
+                break
+        return sous
+    except Exception as e:
+        logger.info("Expansion de requête indisponible (%s)", e)
+        return []
+
+
 class RechercheUnifiee:
     """Recherche transversale sur toutes les sources locales."""
 
@@ -200,20 +230,33 @@ class RechercheUnifiee:
         except Exception as e:
             logger.info("Recherche projets indisponible (%s)", e)
 
-    def search(self, query: str, top_k: int = 10) -> List[Dict[str, Any]]:
-        """Recherche sur toutes les sources, triée par score décroissant."""
+    def search(self, query: str, top_k: int = 10, expand: bool = False) -> List[Dict[str, Any]]:
+        """Recherche sur toutes les sources, triée par score décroissant.
+
+        expand=True : la requête est d'abord élargie en sous-requêtes (modèle local),
+        chaque variante interroge les sources, puis le pool est fusionné et re-classé
+        par rerank_local. Aucun impact sur l'index existant."""
+        requetes = [query]
+        if expand:
+            requetes += expansion_requete(query)
         out: List[Dict[str, Any]] = []
-        self._kb(query, top_k, out)
-        self._memoire(query, top_k, out)
-        self._taches(query, out)
-        self._notes(query, out)
-        self._agenda(query, out)
-        self._contacts(query, out)
-        self._projets(query, out)
-        out.sort(key=lambda r: -r["score"])
-        return out[:top_k]
+        for q in requetes:
+            self._kb(q, top_k, out)
+            self._memoire(q, top_k, out)
+            self._taches(q, out)
+            self._notes(q, out)
+            self._agenda(q, out)
+            self._contacts(q, out)
+            self._projets(q, out)
+        if expand and len(requetes) > 1:
+            out = rerank_local(query, out, top_k=top_k)
+        else:
+            out.sort(key=lambda r: -r["score"])
+            out = out[:top_k]
+        return out
 
 
-def search_all(query: str, top_k: int = 10, kb_collection: str = "hermes_kb") -> List[Dict[str, Any]]:
+def search_all(query: str, top_k: int = 10, kb_collection: str = "hermes_kb",
+               expand: bool = False) -> List[Dict[str, Any]]:
     """Fonction raccourci."""
-    return RechercheUnifiee(kb_collection=kb_collection).search(query, top_k=top_k)
+    return RechercheUnifiee(kb_collection=kb_collection).search(query, top_k=top_k, expand=expand)

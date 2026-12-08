@@ -255,6 +255,31 @@ class MemoireManager:
         lignes = [f"- [{m['categorie']}] {m['texte']}" for m in mems]
         return "Mémoire de l'utilisateur (faits et préférences connus) :\n" + "\n".join(lignes)
 
+    def consolider(self, seuil: float = 0.9, budget: Optional[int] = None) -> Dict[str, Any]:
+        """Consolidation planifiee de la memoire (inspire de Sentient, reimplementation) :
+        fusion des doublons, archivage RAG si le budget est depasse, puis journal
+        JSONL dans LOGS_DIR/consolidation_memoire.jsonl. Aucune suppression brute :
+        les entrees archivees partent vers la KB avec une trace."""
+        avant = len(self.entries)
+        doublons = self.fusionner_doublons(seuil=seuil)
+        archivage = self.archive_vers_rag(budget=budget)
+        apres = len(self.entries)
+        res = {
+            "ts": datetime.now().isoformat(timespec="seconds"),
+            "avant": avant,
+            "apres": apres,
+            "doublons_fusionnes": doublons,
+            "archivees": archivage.get("archivees", 0),
+            "taille_restante": archivage.get("taille_restante", self.taille_totale()),
+        }
+        try:
+            Config.LOGS_DIR.mkdir(parents=True, exist_ok=True)
+            with open(Config.LOGS_DIR / "consolidation_memoire.jsonl", "a", encoding="utf-8") as f:
+                f.write(json.dumps(res, ensure_ascii=False) + "\n")
+        except OSError as e:
+            logger.warning("Journal consolidation illisible (%s)", e)
+        return res
+
     def stats(self) -> Dict[str, Any]:
         return {
             "total": len(self.entries),
