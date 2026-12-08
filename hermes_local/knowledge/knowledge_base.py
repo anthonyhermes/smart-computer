@@ -19,7 +19,6 @@ Compatibilité : Python 3.12+
 import json
 import logging
 import math
-import pickle
 import re
 import sqlite3
 import time
@@ -293,6 +292,28 @@ def text_signature(text: str, buckets: int = SIGNATURE_BUCKETS) -> List[float]:
     return sig
 
 
+def _dumps_vector(vec: List[float]) -> bytes:
+    """Sérialise un vecteur de floats en JSON (jamais de pickle)."""
+    return json.dumps(vec).encode("utf-8")
+
+
+def _loads_vector(blob: Any) -> Optional[List[float]]:
+    """Désérialise un vecteur stocké en JSON.
+
+    Retourne None si le blob est malformé ou dans un ancien format (pickle) :
+    aucune désérialisation pickle n'est jamais tentée.
+    """
+    try:
+        if isinstance(blob, (bytes, bytearray, memoryview)):
+            blob = bytes(blob).decode("utf-8")
+        data = json.loads(blob)
+    except (ValueError, TypeError, UnicodeDecodeError):
+        return None
+    if not isinstance(data, list) or not all(isinstance(x, (int, float)) for x in data):
+        return None
+    return [float(x) for x in data]
+
+
 class SQLiteVectorStore:
     """Vector store maison en SQLite (fallback si ChromaDB absent)."""
 
@@ -332,7 +353,7 @@ class SQLiteVectorStore:
                 conn.execute(
                     "INSERT INTO chunks (chunk_id, doc_id, chunk_index, text, embedding, signature) VALUES (?, ?, ?, ?, ?, ?)",
                     (f"{doc_id}:{i}", doc_id, i, chunk,
-                     pickle.dumps(emb), pickle.dumps(text_signature(chunk)))
+                     _dumps_vector(emb), _dumps_vector(text_signature(chunk)))
                 )
             conn.commit()
 
@@ -344,7 +365,9 @@ class SQLiteVectorStore:
             ).fetchall()
         results = []
         for chunk_id, text, emb_blob, idx, source, metadata in rows:
-            emb = pickle.loads(emb_blob)
+            emb = _loads_vector(emb_blob)
+            if emb is None:
+                continue
             results.append({
                 "chunk_id": chunk_id,
                 "text": text,
@@ -400,7 +423,11 @@ class SQLiteVectorStore:
         """Retourne les chunk_id en double (signature similaire), premier conservé."""
         with sqlite3.connect(self.db_path) as conn:
             rows = conn.execute("SELECT chunk_id, signature FROM chunks").fetchall()
-        sigs = [(cid, pickle.loads(sig)) for cid, sig in rows]
+        sigs = []
+        for cid, sig in rows:
+            parsed = _loads_vector(sig)
+            if parsed is not None:
+                sigs.append((cid, parsed))
         duplicates = []
         for i in range(len(sigs)):
             cid_i, sig_i = sigs[i]
