@@ -95,6 +95,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from hermes_local.core.config import Config
+from hermes_local.core.safe_path import assert_within  # C183 anti path-traversal
 from hermes_local.knowledge import ingestion
 from hermes_local.knowledge.ner import RE_DATE
 from hermes_local.knowledge.recherche import score_mots_cles
@@ -446,18 +447,22 @@ def chemin_cible(c: Candidat) -> Path:
     cat = _slug_dossier(c.categorie)
     if c.axe == AXE_PROJET:
         base = Config.PRO_DOCS_DIR if c.espace == "pro" else Config.PRIVE_DIR
-        return base / "Projets" / cible
-    if c.axe == AXE_PERSONNE:
+        p = base / "Projets" / cible
+    elif c.axe == AXE_PERSONNE:
         if c.espace == "pro":
-            return Config.PRO_DOCS_DIR / "Clients" / cible
-        sous = CATEGORIE_VERS_SOUS_DOSSIER.get(c.categorie, "")
-        p = Config.PRIVE_DIR / "Personnes" / cible
-        return p / sous if sous else p
-    if c.espace == "pro":
-        return Config.PRO_DOCS_DIR / cat
-    if c.sensible:
-        return Config.PRIVE_VERROUILLE_DIR / cat
-    return Config.PRIVE_DIR / cat
+            p = Config.PRO_DOCS_DIR / "Clients" / cible
+        else:
+            sous = CATEGORIE_VERS_SOUS_DOSSIER.get(c.categorie, "")
+            p = Config.PRIVE_DIR / "Personnes" / cible
+            if sous:
+                p = p / sous
+    elif c.espace == "pro":
+        p = Config.PRO_DOCS_DIR / cat
+    elif c.sensible:
+        p = Config.PRIVE_VERROUILLE_DIR / cat
+    else:
+        p = Config.PRIVE_DIR / cat
+    return assert_within(Config.BASE_DIR, p, what="catégorie de tri")  # C183
 
 
 def _relatif(p: Path) -> str:
@@ -763,7 +768,7 @@ def trier(dossier=None, dry_run: bool = False, indexer: bool = True, use_ia: boo
             emetteur = c.get("cible", "") if c and c.get("axe") in (AXE_PROJET, AXE_PERSONNE) else ""
             nom = nom_fichier_normalise(f, res.get("apercu", ""), res["categorie"],
                                         emetteur=emetteur, date=res.get("date"))
-            dest = _eviter_collision(dest_dir / nom)
+            dest = assert_within(Config.BASE_DIR, _eviter_collision(dest_dir / nom), what="destination de tri")  # C183
             if res["sensible"] and mode == "fichier" and chiffrer_sensibles:
                 try:
                     from hermes_local.securite.crypto import LocalCrypto
@@ -793,7 +798,7 @@ def trier(dossier=None, dry_run: bool = False, indexer: bool = True, use_ia: boo
             # nom de fichier ni de contenu en clair dans les logs).
             from hermes_local.espaces.espaces import verrouiller_dossier
             verrouiller_dossier(attente)
-            dest = _eviter_collision(attente / f.name)
+            dest = assert_within(Config.BASE_DIR, _eviter_collision(attente / f.name), what="sas attente")  # C183
             shutil.move(str(f), str(dest))
             res["destination"] = str(dest)
             sidecar = attente / (dest.name + ".tri.json")
@@ -860,7 +865,7 @@ def purger_attente(ttl_jours: Optional[int] = None, dry_run: bool = False) -> Li
                "scores": entry.get("scores", []), "candidat": entry.get("candidat")}
         if not dry_run:
             secours.mkdir(parents=True, exist_ok=True)
-            dest = _eviter_collision(secours / f.name)
+            dest = assert_within(Config.BASE_DIR, _eviter_collision(secours / f.name), what="secours")  # C183
             shutil.move(str(f), str(dest))
             res["destination"] = str(dest)
             (Path(Config.TRI_ATTENTE_DIR) / (f.name + ".tri.json")).unlink(missing_ok=True)
@@ -958,7 +963,7 @@ def valider(fichier, action: str, dans: Optional[str] = None, categorie: Optiona
     emetteur = (nom or cmeta.get("cible", "")) if axe_final in (AXE_PERSONNE, AXE_PROJET) else ""
     nom_cible = nom_fichier_normalise(f, "", res.get("categorie") or meta.get("categorie", ""),
                                       emetteur=emetteur, date=meta.get("date"))
-    dest = _eviter_collision(dest_dir / nom_cible)
+    dest = assert_within(Config.BASE_DIR, _eviter_collision(dest_dir / nom_cible), what="validation")  # C183
 
     if sensible and mode == "fichier" and chiffrer_sensibles:
         from hermes_local.securite.crypto import LocalCrypto
@@ -1022,7 +1027,7 @@ def reclasser(fichier, dans: str, categorie: Optional[str] = None, espace: Optio
     if not cible.is_dir():
         raise ValueError(f"dossier non confirmé (inexistant) : {dans}")
     h = sha256_fichier(f)
-    dest = _eviter_collision(cible / f.name)  # reclassement : nom courant conservé
+    dest = assert_within(Config.BASE_DIR, _eviter_collision(cible / f.name), what="reclassement")  # C183 : nom courant conservé
     res: Dict[str, Any] = {"fichier": str(f), "nom_original": f.name, "hash": h,
                            "etat": ETAT_CLASSE, "destination": None, "indexe": False,
                            "methode": f"reclassement manuel -> {dans}", "seuils": _seuils()}
