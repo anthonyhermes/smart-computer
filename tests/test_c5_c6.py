@@ -1,6 +1,7 @@
 """Tests C5 (rotation cl\u00e9, backup verify, permissions) et C6 (purge avec preuve)."""
 import json
 import os
+import sys
 import sqlite3
 import time
 
@@ -18,6 +19,7 @@ def keys():
     return Fernet.generate_key().decode(), Fernet.generate_key().decode()
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="chmod 0o600 POSIX sans effet sous Windows")
 def test_rotate_master_key_conserve_ancienne_chiffree(tmp_path, keys):
     old, new = keys
     kf = tmp_path / ".master_key"
@@ -31,6 +33,7 @@ def test_rotate_master_key_conserve_ancienne_chiffree(tmp_path, keys):
     assert (os.stat(kf).st_mode & 0o777) == 0o600
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="chmod 0o644 POSIX sans effet sous Windows")
 def test_check_key_permissions_alerte_si_lisible(tmp_path):
     kf = tmp_path / ".master_key"
     kf.write_text("x" * 44)

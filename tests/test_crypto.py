@@ -1,6 +1,10 @@
 import stat
+import sys
 
 import pytest
+
+WINDOWS_SKIP = pytest.mark.skipif(sys.platform == "win32",
+                                 reason="chmod 0o600 POSIX sans effet sous Windows (voir crypto.py : icacls)")
 
 cryptography = pytest.importorskip("cryptography")
 
@@ -15,6 +19,7 @@ def test_roundtrip_texte_avec_cle(tmp_path):
     assert LocalCrypto(key=key).decrypt_text(token) == "donnée secrète éèê"
 
 
+@WINDOWS_SKIP
 def test_cle_maitre_persistee_dans_fichier(tmp_path):
     key_file = tmp_path / ".master_key"
     c1 = LocalCrypto(key_file=key_file)
@@ -46,6 +51,7 @@ def test_mauvaise_cle_maitre(tmp_path):
         LocalCrypto(key=LocalCrypto.generate_key()).decrypt_text(token)
 
 
+@WINDOWS_SKIP
 def test_roundtrip_fichier(tmp_path):
     src = tmp_path / "note.txt"
     src.write_text("contenu sensible", encoding="utf-8")
@@ -58,6 +64,7 @@ def test_roundtrip_fichier(tmp_path):
     assert dec.read_text(encoding="utf-8") == "contenu sensible"
 
 
+@WINDOWS_SKIP
 def test_roundtrip_fichier_binaire(tmp_path):
     """Un PDF/binaire (non UTF-8) est chiffré avec le préfixe HBIN et restauré à l'identique."""
     src = tmp_path / "scan.pdf"
@@ -86,6 +93,7 @@ def test_roundtrip_binaire_avec_mot_de_passe(tmp_path):
     assert dec.read_bytes() == payload
 
 
+@WINDOWS_SKIP
 def test_decrypt_fichier_texte_permissions_600(tmp_path):
     src = tmp_path / "note.txt"
     src.write_text("secret", encoding="utf-8")

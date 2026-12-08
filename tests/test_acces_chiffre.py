@@ -147,6 +147,7 @@ def test_decrypt_dir_echec_partiel_code_retour_1(tmp_path):
     assert (tmp_path / "w" / "good.txt").read_text(encoding="utf-8") == "ok"  # le bon est déchiffré
 
 
+@POSIX_ONLY
 def test_decrypt_dir_ignore_symlink_hors_dossier(tmp_path):
     """Red team : un symlink .enc pointant hors du dossier ne doit pas être suivi."""
     if not hasattr(os, "symlink"):

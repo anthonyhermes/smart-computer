@@ -222,6 +222,10 @@ def test_serveur_addin_sans_token(tmp_path, monkeypatch):
 
 
 def test_serveur_post_erreurs_et_routes(tmp_path, monkeypatch):
+    # Ollama indisponible (port fermé) : test hermétique même si un serveur tourne localement.
+    # Le host est capturé à l'import dans le singleton ia_manager -> on patche l'instance.
+    from hermes_local.core.ia_local import ia_manager
+    monkeypatch.setattr(ia_manager.ollama, "host", "http://127.0.0.1:9")
     srv, token = _serveur(tmp_path, monkeypatch)
     try:
         # JSON invalide -> 400
