@@ -84,6 +84,50 @@ def rerank_local(query: str, candidats: List[Dict[str, Any]], top_k: int = 5,
     return [r for _, _, r in classes[:top_k]]
 
 
+def rerank_cross_encoder(query: str, candidats: List[Dict[str, Any]], top_k: int = 5,
+                         model: Optional[str] = None) -> List[Dict[str, Any]]:
+    """Reranking par cross-encoder local (inspiré de Khoj, réimplémentation MIT-safe).
+
+    Le score de pertinence croisée requête/document est calculé par un modèle de
+    rerank servi par Ollama local (endpoint /api/rerank, modèle MODELES['rerank'],
+    surchargeable via HERMES_RERANK_MODEL). Toujours local : aucun appel externe.
+
+    Repli déterministe : si Ollama ou le modèle de rerank est indisponible, la
+    fonction retombe sur rerank_local (lexical + vectoriel) et marque chaque
+    résultat "rerank_mode": "lexical_fallback" ; sinon "rerank_mode":
+    "cross-encoder" avec le score brut du modèle dans "score_cross".
+
+    Tri stable par score décroissant (à égalité, ordre d'entrée conservé), puis
+    troncature à top_k. Les dictionnaires d'entrée ne sont pas modifiés.
+    """
+    if top_k <= 0 or not candidats:
+        return []
+    documents = [str(c.get("text", "")) for c in candidats]
+    scores = None
+    try:
+        from hermes_local.core.ia_local import ia_manager
+        scores = ia_manager.ollama.rerank(query, documents, model=model)
+    except Exception as e:
+        logger.info("Rerank cross-encoder indisponible (%s), repli lexical", e)
+        scores = None
+    if scores is None:
+        out = rerank_local(query, candidats, top_k=top_k)
+        for r in out:
+            r["rerank_mode"] = "lexical_fallback"
+        return out
+    par_index = {s["index"]: s["relevance_score"] for s in scores}
+    classes = []
+    for i, c in enumerate(candidats):
+        r = dict(c)
+        sc = float(par_index.get(i, 0.0))
+        r["score_cross"] = round(sc, 6)
+        r["score_rerank"] = round(sc, 6)
+        r["rerank_mode"] = "cross-encoder"
+        classes.append((sc, i, r))
+    classes.sort(key=lambda t: (-t[0], t[1]))
+    return [r for _, _, r in classes[:top_k]]
+
+
 def expansion_requete(query: str, max_sous_requetes: int = 3) -> List[str]:
     """Expansion de requête par le modèle local (inspiré de Khoj, réimplémentation) :
     génère jusqu'à max_sous_requetes reformulations de la requête pour élargir le

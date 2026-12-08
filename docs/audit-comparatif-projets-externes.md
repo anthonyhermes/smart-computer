@@ -143,6 +143,14 @@ sandbox Python existant (`securite/sandbox.py`) reste pertinent. Pas d'intégrat
 
 ## 7. Plan d'intégration priorisé (sans réécrire le socle)
 
+> **Mise à jour (intégration réalisée)** : les points 1, 2, 3 et 5 sont livrés —
+> `rerank_cross_encoder()` dans `knowledge/recherche.py` (cross-encoder local via
+> Ollama `/api/rerank`, repli `rerank_local` marqué `lexical_fallback`, exposé par
+> `kb search --rerank cross`), `MemoireManager.consolider()` + job scheduler,
+> `knowledge/graphe.py` (SQLite pur), `expansion_requete()`. La gestion explicite du
+> budget de fenêtre de contexte conversationnelle est livrée à part dans
+> `espaces/contexte.py` (commande CLI `contexte`) — tests : `tests/test_rerank_contexte.py`.
+
 1. **P1 — Rerank cross-encoder local** derrière `cli_kb.py` : ajouter un rerank par
    cross-encoder (petit modèle HF local via Ollama/HF) dans `knowledge/recherche.py`, en
    complément du `rerank_local` lexical. Tests : pertinence sur un corpus de test avant/après.

@@ -170,6 +170,51 @@ class OllamaClient:
             logger.error(f"Erreur Ollama embeddings : {e}")
             return None
 
+    def rerank(self, query: str, documents: List[str], model: str = None) -> Optional[List[Dict[str, Any]]]:
+        """
+        Classe des documents par pertinence croisée avec la requête (cross-encoder)
+        via l'endpoint /api/rerank d'Ollama.
+
+        Args:
+            query: Requête utilisateur
+            documents: Liste des textes candidats (dans l'ordre du pool)
+            model: Modèle de rerank (par défaut : MODELES['rerank'])
+
+        Returns:
+            Liste de {"index": int, "relevance_score": float} (un par document),
+            ou None si l'endpoint est indisponible (Ollama arrêté, version sans
+            /api/rerank, modèle absent...).
+        """
+        model = model or IAConfig.MODELES.get("rerank")
+        if not documents:
+            return []
+
+        payload = {
+            "model": model,
+            "query": query,
+            "documents": documents
+        }
+
+        try:
+            response = requests.post(
+                f"{self.host}/api/rerank",
+                json=payload,
+                timeout=self.timeout
+            )
+
+            if response.status_code == 200:
+                data = response.json()
+                results = data.get('results', [])
+                return [{"index": int(r['index']), "relevance_score": float(r.get('relevance_score', 0.0))}
+                        for r in results]
+            else:
+                logger.error(f"Ollama rerank error {response.status_code}: {response.text}")
+                return None
+
+        except Exception as e:
+            logger.error(f"Erreur Ollama rerank : {e}")
+            return None
+
 
 class ArgosTranslateClient:
     """Client pour Argos Translate (traduction locale)"""

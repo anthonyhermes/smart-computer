@@ -173,7 +173,7 @@ def test_compat_handlers_lot9_importes_depuis_leurs_modules():
             assert getattr(cli, n) is getattr(mod, n), f"cli.{n} != {mod_name}.{n}"
 
 
-# Arbre complet des commandes (252 chemins) figé avant le découpage lot8a, étendu lot9.
+# Arbre complet des commandes (259 chemins) figé avant le découpage lot8a, étendu lot9 + contexte.
 COMMANDES_ATTENDUES = [
     "addin",
     "addin manifest",
@@ -217,6 +217,13 @@ COMMANDES_ATTENDUES = [
     "contacts list",
     "contacts rm",
     "contacts search",
+    "contexte",
+    "contexte ajouter",
+    "contexte compacter",
+    "contexte prompt",
+    "contexte stats",
+    "contexte vider",
+    "contexte voir",
     "dashboard",
     "dashboard hebdo",
     "dashboard now",

@@ -64,10 +64,10 @@ from hermes_local.cli_skills import cmd_skill_pack, cmd_skill_verify  # lot7c2 :
 
 
 from hermes_local import (  # lot8a (C7) : modules de domaines extraits (handlers + register(sub))
-    cli_agenda, cli_chimie_eaux, cli_contacts, cli_dashboard, cli_espaces, cli_finances, cli_gen,
-    cli_habitudes, cli_import, cli_ingest, cli_journal, cli_mail, cli_mcp, cli_memoire,
-    cli_projets, cli_skills_exec, cli_systeme, cli_taches, cli_tri, cli_vault, cli_veille,
-    cli_vision, cli_voix, cli_web
+    cli_agenda, cli_chimie_eaux, cli_contacts, cli_contexte, cli_dashboard, cli_espaces,
+    cli_finances, cli_gen, cli_habitudes, cli_import, cli_ingest, cli_journal, cli_mail,
+    cli_mcp, cli_memoire, cli_projets, cli_skills_exec, cli_systeme, cli_taches, cli_tri,
+    cli_vault, cli_veille, cli_vision, cli_voix, cli_web
 )
 from hermes_local import (  # lot9 : domaines industriels (handlers + register(sub))
     cli_automatisme, cli_electricite, cli_electromecanique, cli_maintenance, cli_materiaux,
@@ -369,6 +369,9 @@ def build_parser() -> argparse.ArgumentParser:
     kb_search.add_argument("--json", action="store_true")
     kb_search.add_argument("--expand", action="store_true",
                            help="Élargir la requête en sous-requêtes (modèle local) puis re-classer")
+    kb_search.add_argument("--rerank", choices=["local", "cross"], default=None,
+                           help="cross = rerank par cross-encoder local (Ollama /api/rerank, "
+                                "repli lexical si indisponible) sur un pool élargi")
     kb_search.set_defaults(func=cmd_kb_search)
     kb_ask = kb_sub.add_parser("ask", help="Poser une question à la base (RAG)")
     kb_ask.add_argument("question")
@@ -464,6 +467,8 @@ def build_parser() -> argparse.ArgumentParser:
     cli_web.register(sub)  # lot8a : search, run-code, web
 
     cli_memoire.register(sub)  # lot8a : memoire, scheduler
+
+    cli_contexte.register(sub)  # contexte conversationnel (budget + compaction + archivage)
 
     p = sub.add_parser("sessions", help="Sessions de conversation persistantes")
     s_sub = p.add_subparsers(dest="sessions_cmd", required=True)
