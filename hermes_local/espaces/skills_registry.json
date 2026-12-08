@@ -7,9 +7,7 @@
     "3": "dimensionnement préliminaire déterministe (abaques, corrélations, régime permanent)",
     "4": "modèles physiques/cinétiques/heuristiques non calés sur site"
   },
-  "domaines_futurs": {
-    "distribution": "fspack — installateurs NSIS/.deb (wheels cibuildwheel cp312/cp313 déjà en place et vérifiés)"
-  },
+  "domaines_futurs": {},
   "skills": [
     {
       "id": "automatisme_capteur_4_20ma",

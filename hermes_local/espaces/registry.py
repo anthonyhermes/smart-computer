@@ -98,7 +98,6 @@ CAS_USAGE_AUDIT = {"eaux_ingerer_labo", "eaux_coherence_analyse", "eaux_conforme
 DOMAINES_FUTURS: Dict[str, str] = {
     # lot9x C28 : "reseau_avance" (WNTR/EPANET) et "assainissement" (PySWMM)
     # sont activés -> domaines "reseaux" / "assainissement" de DOMAINES ci-dessus.
-    "distribution": "fspack — installateurs NSIS/.deb (wheels cibuildwheel cp312/cp313 déjà en place et vérifiés)",
 }
 
 NIVEAUX_CONFIANCE_TEXTE = {
