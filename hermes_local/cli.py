@@ -64,10 +64,10 @@ from hermes_local.cli_skills import cmd_skill_pack, cmd_skill_verify  # lot7c2 :
 
 
 from hermes_local import (  # lot8a (C7) : modules de domaines extraits (handlers + register(sub))
-    cli_agenda, cli_chimie_eaux, cli_contacts, cli_contexte, cli_dashboard, cli_espaces,
-    cli_finances, cli_gen, cli_habitudes, cli_import, cli_ingest, cli_journal, cli_mail,
-    cli_mcp, cli_memoire, cli_projets, cli_skills_exec, cli_systeme, cli_taches, cli_tri,
-    cli_vault, cli_veille, cli_vision, cli_voix, cli_web
+    cli_agenda, cli_chimie_eaux, cli_contacts, cli_contexte, cli_dashboard, cli_daemon,
+    cli_espaces, cli_finances, cli_gen, cli_habitudes, cli_import, cli_ingest, cli_journal,
+    cli_mail, cli_mcp, cli_memoire, cli_projets, cli_skills_exec, cli_systeme, cli_taches,
+    cli_tri, cli_vault, cli_veille, cli_vision, cli_voix, cli_web
 )
 from hermes_local import (  # lot9 : domaines industriels (handlers + register(sub))
     cli_automatisme, cli_electricite, cli_electromecanique, cli_maintenance, cli_materiaux,
@@ -470,6 +470,8 @@ def build_parser() -> argparse.ArgumentParser:
     cli_memoire.register(sub)  # lot8a : memoire, scheduler
 
     cli_contexte.register(sub)  # contexte conversationnel (budget + compaction + archivage)
+
+    cli_daemon.register(sub)  # boucle autonome locale (jobs dus du scheduler, état persisté)
 
     p = sub.add_parser("sessions", help="Sessions de conversation persistantes")
     s_sub = p.add_subparsers(dest="sessions_cmd", required=True)
