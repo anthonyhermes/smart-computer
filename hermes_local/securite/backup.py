@@ -27,6 +27,10 @@ logger = logging.getLogger(__name__)
 DEFAULT_SRC = Config.BASE_DIR
 DEFAULT_DEST_ROOT = Config.BACKUP_DIR
 MANIFEST = "manifest.json"
+# Matériel de clé JAMAIS embarqué dans une sauvegarde : la clé maître et le
+# token API restent séparés des données (vol de disque/backup = données
+# illisibles). À sauvegarder séparément (keyring OS, support externe).
+EXCLUSIONS = {".master_key", ".master_key.old.enc", ".api_token"}
 
 
 def _hash(data: bytes) -> str:
@@ -51,11 +55,15 @@ def backup(src: Optional[Union[str, Path]] = None,
     dest.mkdir(parents=True, exist_ok=True)
 
     manifest: List[Dict[str, Any]] = []
+    exclusions: List[str] = []
     taille = 0
     for f in sorted(src.rglob("*")):
         if not f.is_file():
             continue
         rel = f.relative_to(src)
+        if f.name in EXCLUSIONS:
+            exclusions.append(rel.as_posix())
+            continue
         data = f.read_bytes()
         chiffre = crypto.encrypt_bytes(data)
         (dest / rel).parent.mkdir(parents=True, exist_ok=True)
@@ -72,7 +80,9 @@ def backup(src: Optional[Union[str, Path]] = None,
         "version": 1,
         "date": datetime.now().isoformat(timespec="seconds"),
         "source": str(src),
-        "fichiers": manifest
+        "fichiers": manifest,
+        "exclusions": exclusions,
+        "note_exclusions": "clés/tokens jamais embarqués : à sauvegarder séparément",
     }
     # Lot 8d (C6 finition) : les preuves de suppression (logs/suppressions.jsonl,
     # hash chaînés, jamais de contenu) sont incluses dans le manifeste, et les

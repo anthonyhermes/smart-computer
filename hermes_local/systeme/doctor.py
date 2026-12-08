@@ -3,7 +3,7 @@
 Diagnostic de sante de Hermes Local (chantier C16) : `cli.py doctor [--json]`.
 
 Verifications : Ollama + modeles requis, dependances optionnelles (ChromaDB,
-Argos, OCR), cle maitre (lisibilite + permissions), token API, port loopback,
+Argos, OCR), clé maître (lisibilité + permissions), token API, port loopback,
 espace disque, integrite du dernier backup, politique de cache, appels API
 externes du jour, sandbox, integrite de la chaine d'audit du journal (C16).
 
@@ -146,7 +146,7 @@ def run_doctor() -> Dict[str, Any]:
         "audit": _check_audit(),
         "suppressions": _check_suppressions(),
     }
-    # cle maitre : existe + lisible + permissions
+    # clé maître : existe + lisible + permissions
     kf = Config.MASTER_KEY_FILE
     checks["master_key"] = {
         "existe": kf.exists(),

@@ -70,11 +70,21 @@ def _b(rel: str) -> Path:
 
 
 def verrouiller_dossier(dossier: Path) -> None:
-    """Verrouille un dossier (chmod 700) : les fichiers \u00e0 l'int\u00e9rieur restent
-    en clair et accessibles \u2014 le verrouillage porte sur le dossier, pas sur
-    chaque document. Best effort (Windows : chmod limit\u00e9)."""
+    """Verrouille un dossier au propri\u00e9taire : chmod 700 (POSIX) ou icacls
+    (Windows 11, o\u00f9 chmod est sans effet r\u00e9el). Best effort. Les fichiers
+    \u00e0 l'int\u00e9rieur restent en clair (mode "dossier" historique)."""
     dossier = Path(dossier)
     dossier.mkdir(parents=True, exist_ok=True)
+    if os.name == "nt":
+        import subprocess
+        try:
+            subprocess.run(
+                ["icacls", str(dossier), "/inheritance:r", "/grant:r",
+                 f"{os.environ.get('USERNAME', 'user')}:(OI)(CI)(R,W)"],
+                capture_output=True, check=False)
+        except OSError:
+            logger.info("icacls indisponible sur %s", dossier)
+        return
     try:
         os.chmod(dossier, 0o700)
     except OSError:
