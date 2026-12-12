@@ -287,11 +287,15 @@ def parse_paires(texte: str) -> Dict[str, float]:
         if "=" not in bloc:
             raise ReactifsError(f"paire attendue 'reactif=valeur' : {bloc!r}")
         cle, val = bloc.split("=", 1)
+        if not cle.strip():
+            raise ReactifsError(f"nom de réactif vide : {bloc!r}")
         code = normaliser_reactif(cle.strip())
         try:
             v = float(val.strip())
         except ValueError as e:
             raise ReactifsError(f"valeur non numérique pour {cle!r} : {val!r}") from e
+        if not math.isfinite(v):
+            raise ReactifsError(f"valeur finie requise pour {cle!r} (reçu : {val!r})")
         sortie[code] = v
     return sortie
 

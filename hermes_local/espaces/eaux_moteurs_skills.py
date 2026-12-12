@@ -7,7 +7,7 @@ erreur explicite avec la commande d'installation.
 """
 from typing import Any, Dict, List
 
-from hermes_local.espaces.skills import Skill
+from hermes_local.espaces.skill_base import Skill
 from hermes_local.espaces import eaux_moteurs as _mot
 
 

@@ -5,7 +5,25 @@ l'interface CLI reste identique.
 """
 
 import json
+import math
 import sys
+
+def _parse_paires_float(texte: str, label: str = "paramètre") -> dict:
+    """Parse 'A=1.5,B=2' en floats finis ; lève ValueError avec message clair."""
+    out = {}
+    for paire in (texte or "").split(","):
+        if "=" not in paire:
+            continue
+        k, v = paire.split("=", 1)
+        k, v = k.strip(), v.strip()
+        try:
+            f = float(v)
+        except ValueError as e:
+            raise ValueError(f"{label} : valeur non numérique pour {k!r} : {v!r}") from e
+        if not math.isfinite(f):
+            raise ValueError(f"{label} : valeur finie requise pour {k!r} (reçu : {v!r})")
+        out[k] = f
+    return out
 
 def _print_json(obj) -> None:
     print(json.dumps(obj, indent=2, ensure_ascii=False))
@@ -77,12 +95,8 @@ def cmd_chimie_equilibrer(args) -> int:
 
 def cmd_chimie_limitant(args) -> int:
     from hermes_local.core.chimie import reactif_limitant, ChimieError
-    q = {}
-    for paire in (args.quantites or "").split(","):
-        if "=" in paire:
-            f, v = paire.split("=", 1)
-            q[f.strip()] = float(v.strip())
     try:
+        q = _parse_paires_float(args.quantites, "quantites")
         res = reactif_limitant(args.equation, q, unite=args.unite)
     except (ChimieError, ValueError) as e:
         print(f"Erreur : {e}", file=sys.stderr)
@@ -126,12 +140,8 @@ def cmd_eaux_depassement(args) -> int:
 
 def cmd_eaux_bilan(args) -> int:
     from hermes_local.espaces.eaux import bilan_charges, EauxError
-    c = {}
-    for paire in (args.concentrations or "").split(","):
-        if "=" in paire:
-            p, v = paire.split("=", 1)
-            c[p.strip()] = float(v.strip())
     try:
+        c = _parse_paires_float(args.concentrations, "concentrations")
         res = bilan_charges(args.debit, c)
     except (EauxError, ValueError) as e:
         print(f"Erreur : {e}", file=sys.stderr)
@@ -159,12 +169,8 @@ def cmd_eaux_dose(args) -> int:
 
 def cmd_eaux_comparer(args) -> int:
     from hermes_local.espaces.eaux import comparer_filieres, CRITERES, EauxError
-    p = {}
-    for paire in (args.poids or "").split(","):
-        if "=" in paire:
-            c, v = paire.split("=", 1)
-            p[c.strip()] = float(v.strip())
     try:
+        p = _parse_paires_float(args.poids, "poids")
         res = comparer_filieres(p)
     except (EauxError, ValueError) as e:
         print(f"Erreur : {e}", file=sys.stderr)
@@ -351,10 +357,14 @@ def cmd_eaux_dim(args) -> int:
     for paire in (args.params or "").split(","):
         if "=" in paire:
             k, v = paire.split("=", 1)
+            k, v = k.strip(), v.strip()
             try:
-                params[k.strip()] = float(v.strip())
+                f = float(v)
+                if not math.isfinite(f):
+                    raise ValueError
+                params[k] = f
             except ValueError:
-                params[k.strip()] = v.strip()
+                params[k] = v
     try:
         res = fonc(**params)
     except (EauxError, TypeError, ValueError) as e:

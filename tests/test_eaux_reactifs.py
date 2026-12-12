@@ -299,3 +299,12 @@ def test_skills_reactifs_handlers_erreurs():
             debit_m3_j=-1.0, doses_mg_l="FeCl3=30")
     with pytest.raises(ReactifsError):
         SKILLS_REACTIFS_PAR_NOM["eaux_fds"].handler(produit="inconnu")
+
+
+def test_parse_paires_rejette_nan_inf_et_cle_vide():
+    with pytest.raises(ReactifsError):
+        parse_paires("FeCl3=nan")
+    with pytest.raises(ReactifsError):
+        parse_paires("FeCl3=inf")
+    with pytest.raises(ReactifsError):
+        parse_paires("=30")

@@ -13,7 +13,6 @@ Compatibilité : Python 3.12+
 
 import json
 import logging
-from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional
 
@@ -225,25 +224,9 @@ def verifier_registre(chemin: Optional[Path] = None, strict: bool = False) -> Di
     return _verifier_registre_data(data, strict=strict)
 
 
-@dataclass
-class Skill:
-    nom: str
-    description: str
-    params: Dict[str, str] = field(default_factory=dict)  # nom -> type ("str", "int", ...)
-    write: bool = False
-    handler: Optional[Callable[..., Any]] = None
-    confiance: int = 0  # 0 = pas de fiche_calcul ; 1-4 = niveau (voir core.fiche)
-    confiance_fn: Optional[Callable[[Dict[str, Any]], int]] = None  # confiance dynamique selon params
-    alias: Dict[str, str] = field(default_factory=dict)  # ancien nom -> nouveau nom (déprécié)
-
-    def to_dict(self) -> Dict[str, Any]:
-        return {
-            "nom": self.nom,
-            "description": self.description,
-            "params": self.params,
-            "write": self.write,
-            "confiance": self.confiance,
-        }
+# Skill vit dans le module feuille skill_base (pas de cycle d'import avec les
+# modules <domaine>_skills.py) ; ré-exporté ici pour compatibilité.
+from hermes_local.espaces.skill_base import Skill  # noqa: E402  (ré-export)
 
 
 def _skill_kb_ask(question: str, top_k: int = 3) -> Dict[str, Any]:
