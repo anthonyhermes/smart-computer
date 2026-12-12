@@ -26,7 +26,7 @@ Compatibilité : Python 3.12+.
 
 from typing import Any, Dict, List
 
-from hermes_local.espaces.skills import Skill
+from hermes_local.espaces.skill_base import Skill
 
 
 def _skill_eaux_bilan_energetique(debit_m3_j: float = 1000.0, kwh_total_j: float = 0.0,

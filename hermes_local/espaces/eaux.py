@@ -9,6 +9,7 @@ Compatibilité : Python 3.12+
 """
 
 import logging
+import math
 from typing import Any, Dict, List
 
 from hermes_local.core.chimie import ChimieError, equilibrer, masse_molaire
@@ -20,9 +21,24 @@ class EauxError(Exception):
     """Erreur de calcul de traitement des eaux (paramètres invalides...)."""
 
 
+def _fini(v: Any, nom: str) -> float:
+    """Coerce en float et rejette NaN/inf (les comparaisons NaN passent sinon tous les gardes `<= 0`)."""
+    if isinstance(v, bool):
+        raise EauxError(f"{nom} doit être un nombre (reçu : {v!r})")
+    try:
+        f = float(v)
+    except (TypeError, ValueError) as e:
+        raise EauxError(f"{nom} doit être un nombre (reçu : {v!r})") from e
+    if not math.isfinite(f):
+        raise EauxError(f"{nom} doit être fini, pas NaN/inf (reçu : {v!r})")
+    return f
+
+
 def depassement(parametre: str, mesure_mg_l: float, limite_mg_l: float,
                 formule: str = "") -> Dict[str, Any]:
     """Compare une mesure à une limite de rejet et exprime l'écart en mol/L si formule fournie."""
+    mesure_mg_l = _fini(mesure_mg_l, "mesure_mg_l")
+    limite_mg_l = _fini(limite_mg_l, "limite_mg_l")
     if mesure_mg_l < 0 or limite_mg_l <= 0:
         raise EauxError("mesure >= 0 et limite > 0 requis")
     res: Dict[str, Any] = {
@@ -42,8 +58,12 @@ def depassement(parametre: str, mesure_mg_l: float, limite_mg_l: float,
 
 def bilan_charges(debit_m3_j: float, concentrations_mg_l: Dict[str, float]) -> Dict[str, Any]:
     """Charges polluantes journalières (kg/j) : débit (m3/j) x concentration (mg/L)."""
+    debit_m3_j = _fini(debit_m3_j, "debit_m3_j")
     if debit_m3_j <= 0:
         raise EauxError("débit (m3/j) > 0 requis")
+    for p, c in concentrations_mg_l.items():
+        if _fini(c, f"concentration[{p}]") < 0:
+            raise EauxError(f"concentration de {p} négative : {c}")
     charges = {p: round(debit_m3_j * c / 1000.0, 6) for p, c in concentrations_mg_l.items()}
     return {"debit_m3_j": debit_m3_j, "charges_kg_j": charges,
             "total_kg_j": round(sum(charges.values()), 6)}
@@ -55,6 +75,9 @@ def dose_reactif(equation: str, cible: str, reactif: str, mesure_mg_l: float,
     Dose théorique de réactif (kg/j) pour ramener `cible` sous la limite.
     Chaîne : écart (mg/L) -> mol/L (masse molaire) -> stœchiométrie -> kg/j.
     """
+    mesure_mg_l = _fini(mesure_mg_l, "mesure_mg_l")
+    limite_mg_l = _fini(limite_mg_l, "limite_mg_l")
+    debit_m3_j = _fini(debit_m3_j, "debit_m3_j")
     if mesure_mg_l <= limite_mg_l:
         return {"dose_theorique_kg_j": 0.0, "motif": "pas de dépassement, aucune dose nécessaire"}
     if debit_m3_j <= 0:
@@ -104,6 +127,8 @@ def comparer_filieres(poids: Dict[str, float]) -> Dict[str, Any]:
     inconnus = set(poids) - set(CRITERES)
     if inconnus:
         raise EauxError(f"critères inconnus : {sorted(inconnus)} (disponibles : {CRITERES})")
+    for c, w in poids.items():
+        _fini(w, f"poids[{c}]")
     total_poids = sum(poids.values())
     if total_poids <= 0:
         raise EauxError("la somme des poids doit être > 0")
@@ -117,6 +142,12 @@ def production_boues(debit_m3_j: float, mes_entree_g_m3: float, mes_sortie_g_m3:
                      dco_entree_g_m3: float, dco_sortie_g_m3: float,
                      rendement_y: float = 0.45) -> Dict[str, Any]:
     """Production de boues (kg MS/j) : MES retenues + rendement x DCO éliminée."""
+    debit_m3_j = _fini(debit_m3_j, "debit_m3_j")
+    mes_entree_g_m3 = _fini(mes_entree_g_m3, "mes_entree_g_m3")
+    mes_sortie_g_m3 = _fini(mes_sortie_g_m3, "mes_sortie_g_m3")
+    dco_entree_g_m3 = _fini(dco_entree_g_m3, "dco_entree_g_m3")
+    dco_sortie_g_m3 = _fini(dco_sortie_g_m3, "dco_sortie_g_m3")
+    rendement_y = _fini(rendement_y, "rendement_y")
     if debit_m3_j <= 0:
         raise EauxError("débit (m3/j) > 0 requis")
     mes_retenues = (mes_entree_g_m3 - mes_sortie_g_m3) * debit_m3_j / 1000.0
@@ -131,8 +162,13 @@ def production_boues(debit_m3_j: float, mes_entree_g_m3: float, mes_sortie_g_m3:
 def siccite_desydratation(masse_boues_kg: float, siccite_init_pct: float,
                           siccite_cible_pct: float) -> Dict[str, Any]:
     """Eau à retirer (kg) pour passer d'une siccité initiale à une siccité cible (% MS)."""
+    masse_boues_kg = _fini(masse_boues_kg, "masse_boues_kg")
+    siccite_init_pct = _fini(siccite_init_pct, "siccite_init_pct")
+    siccite_cible_pct = _fini(siccite_cible_pct, "siccite_cible_pct")
     if not 0 < siccite_init_pct < siccite_cible_pct <= 100:
         raise EauxError("0 < siccite_init < siccite_cible <= 100 requis")
+    if masse_boues_kg < 0:
+        raise EauxError("masse_boues_kg >= 0 requis")
     ms = masse_boues_kg * siccite_init_pct / 100.0
     eau_init = masse_boues_kg - ms
     masse_cible = ms / (siccite_cible_pct / 100.0)
@@ -147,6 +183,10 @@ def siccite_desydratation(masse_boues_kg: float, siccite_init_pct: float,
 def epaississement(debit_m3_j: float, conc_entree_g_m3: float, conc_sortie_g_m3: float,
                    taux_capture: float = 0.95) -> Dict[str, Any]:
     """Épaississeur gravitaire : débit de sousverse et charge récupérée."""
+    debit_m3_j = _fini(debit_m3_j, "debit_m3_j")
+    conc_entree_g_m3 = _fini(conc_entree_g_m3, "conc_entree_g_m3")
+    conc_sortie_g_m3 = _fini(conc_sortie_g_m3, "conc_sortie_g_m3")
+    taux_capture = _fini(taux_capture, "taux_capture")
     if debit_m3_j <= 0 or conc_entree_g_m3 <= 0 or conc_sortie_g_m3 <= conc_entree_g_m3:
         raise EauxError("débit > 0 et 0 < conc_entree < conc_sortie requis")
     if not 0 < taux_capture < 1:
@@ -164,6 +204,8 @@ def epaississement(debit_m3_j: float, conc_entree_g_m3: float, conc_sortie_g_m3:
 
 def dose_coagulant(debit_m3_j: float, dose_mg_l: float, reactif: str = "FeCl3") -> Dict[str, Any]:
     """Consommation de coagulant (kg/j) + masse molaire vérifiée du réactif."""
+    debit_m3_j = _fini(debit_m3_j, "debit_m3_j")
+    dose_mg_l = _fini(dose_mg_l, "dose_mg_l")
     if debit_m3_j <= 0 or dose_mg_l < 0:
         raise EauxError("débit > 0 et dose >= 0 requis")
     mm = masse_molaire(reactif)["masse_molaire_g_mol"]
@@ -179,6 +221,11 @@ def gac_freundlich(debit_m3_j: float, c0_g_m3: float, ce_g_m3: float,
                    k: float = 5.0, n: float = 2.5, densite_kg_m3: float = 450.0,
                    ebct_min: float = 10.0) -> Dict[str, Any]:
     """Dimensionnement charbon actif (GAC) par isotherme de Freundlich qe = k*Ce^(1/n)."""
+    debit_m3_j = _fini(debit_m3_j, "debit_m3_j")
+    c0_g_m3 = _fini(c0_g_m3, "c0_g_m3")
+    ce_g_m3 = _fini(ce_g_m3, "ce_g_m3")
+    k = _fini(k, "k")
+    n = _fini(n, "n")
     if debit_m3_j <= 0 or c0_g_m3 <= 0 or not 0 <= ce_g_m3 < c0_g_m3:
         raise EauxError("débit > 0 et 0 <= Ce < C0 requis")
     if k <= 0 or n <= 0:
@@ -201,6 +248,10 @@ def gac_freundlich(debit_m3_j: float, c0_g_m3: float, ce_g_m3: float,
 def tour_refroidissement(debit_circulation_m3_h: float, delta_t_c: float,
                          pertes_evap_pct: float = 1.0, cycles: float = 5.0) -> Dict[str, Any]:
     """Tour de refroidissement : appoint et purge selon les cycles de concentration."""
+    debit_circulation_m3_h = _fini(debit_circulation_m3_h, "debit_circulation_m3_h")
+    delta_t_c = _fini(delta_t_c, "delta_t_c")
+    pertes_evap_pct = _fini(pertes_evap_pct, "pertes_evap_pct")
+    cycles = _fini(cycles, "cycles")
     if debit_circulation_m3_h <= 0 or delta_t_c <= 0 or cycles <= 1:
         raise EauxError("débit > 0, deltaT > 0, cycles > 1 requis")
     if not 0 < pertes_evap_pct < 10:
@@ -219,6 +270,10 @@ def tour_refroidissement(debit_circulation_m3_h: float, delta_t_c: float,
 def chaudiere(durete_th_mmol: float = 0.0, salinite_eau_mg_l: float = 100.0,
               purge_pct: float = 5.0, debit_vapeur_t_h: float = 1.0) -> Dict[str, Any]:
     """Eau de chaudière : charge sels et débit de purge."""
+    debit_vapeur_t_h = _fini(debit_vapeur_t_h, "debit_vapeur_t_h")
+    purge_pct = _fini(purge_pct, "purge_pct")
+    durete_th_mmol = _fini(durete_th_mmol, "durete_th_mmol")
+    salinite_eau_mg_l = _fini(salinite_eau_mg_l, "salinite_eau_mg_l")
     if debit_vapeur_t_h <= 0 or not 0 <= purge_pct < 100:
         raise EauxError("débit vapeur > 0 et purge dans [0, 100[ %")
     if durete_th_mmol < 0 or salinite_eau_mg_l < 0:

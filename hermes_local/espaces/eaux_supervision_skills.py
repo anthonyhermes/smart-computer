@@ -16,7 +16,7 @@ Compatibilité : Python 3.12+, stdlib uniquement, 100 % local.
 
 from typing import Any, Dict, List
 
-from hermes_local.espaces.skills import Skill
+from hermes_local.espaces.skill_base import Skill
 from hermes_local.espaces import eaux_supervision as _sup
 
 

@@ -22,7 +22,7 @@ Compatibilité : Python 3.12+
 import json
 from typing import Any, Dict, List
 
-from hermes_local.espaces.skills import Skill
+from hermes_local.espaces.skill_base import Skill
 from hermes_local.espaces import eaux_esg as _esg
 from hermes_local.espaces.eaux_esg import EauxESGError
 

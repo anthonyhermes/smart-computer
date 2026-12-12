@@ -16,7 +16,7 @@ Compatibilité : Python 3.12+
 
 from typing import Any, Dict, List
 
-from hermes_local.espaces.skills import Skill
+from hermes_local.espaces.skill_base import Skill
 
 
 def _skill_capteur_4_20ma(valeur_brute_ma: float = 4.0, etendue_min: float = 0.0,

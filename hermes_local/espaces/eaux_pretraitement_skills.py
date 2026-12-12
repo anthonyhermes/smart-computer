@@ -22,7 +22,7 @@ Compatibilité : Python 3.12+
 
 from typing import Any, Dict, List, Optional
 
-from hermes_local.espaces.skills import Skill
+from hermes_local.espaces.skill_base import Skill
 from hermes_local.espaces import eaux_pretraitement as _pre
 
 

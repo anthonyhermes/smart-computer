@@ -143,3 +143,50 @@ def test_skills_lots_1_5_enregistres():
                 "eaux_tour", "eaux_chaudiere"):
         assert nom in BUILTIN_SKILLS
         assert BUILTIN_SKILLS[nom].write is False
+
+
+# --- Garde-fous : NaN/inf et entrées non finies rejetées (fiabilité) ---
+
+def test_nan_inf_rejetes_partout():
+    nan, inf = float("nan"), float("inf")
+    with pytest.raises(EauxError):
+        depassement("X", nan, 1.0)
+    with pytest.raises(EauxError):
+        depassement("X", 1.0, inf)
+    with pytest.raises(EauxError):
+        bilan_charges(nan, {"MES": 10.0})
+    with pytest.raises(EauxError):
+        bilan_charges(100.0, {"MES": inf})
+    with pytest.raises(EauxError):
+        dose_reactif("2 FeCl3 + 3 H2S -> Fe2S3 + 6 HCl", "H2S", "FeCl3", nan, 0.5, 100.0)
+    with pytest.raises(EauxError):
+        comparer_filieres({"robustesse": nan})
+    with pytest.raises(EauxError):
+        production_boues(100.0, inf, 10.0, 400.0, 50.0)
+    with pytest.raises(EauxError):
+        siccite_desydratation(100.0, nan, 25.0)
+    with pytest.raises(EauxError):
+        epaississement(inf, 5.0, 50.0)
+    with pytest.raises(EauxError):
+        dose_coagulant(100.0, nan)
+    with pytest.raises(EauxError):
+        gac_freundlich(100.0, 10.0, 1.0, k=inf)
+    with pytest.raises(EauxError):
+        tour_refroidissement(100.0, 10.0, cycles=nan)
+    with pytest.raises(EauxError):
+        chaudiere(nan)
+
+
+def test_concentration_negative_rejetee():
+    with pytest.raises(EauxError):
+        bilan_charges(100.0, {"MES": -5.0})
+
+
+def test_masse_boues_negative_rejetee():
+    with pytest.raises(EauxError):
+        siccite_desydratation(-10.0, 20.0, 25.0)
+
+
+def test_valeur_non_numerique_rejetee():
+    with pytest.raises(EauxError):
+        bilan_charges("abc", {"MES": 10.0})  # type: ignore[arg-type]
